@@ -16,7 +16,8 @@ or after merging a milestone.
   the owner
 - Local `/devlog` tools: require `DEVLOG_CHANNEL_ID` in the untracked bot
   `.env`
-- Anticheat: separate sibling project and separate deployment artifact
+- Anticheat: separate sibling project; detection-only Grim bridge is the
+  deployment artifact
 
 ## Current ownership
 
@@ -27,10 +28,17 @@ or after merging a milestone.
 | Map package/import/validation | Unassigned | Planned | Coordinate manifest types with lobby/match owner |
 | Isolated boss arena and portals | Unassigned | Planned | Begin after match/world lifecycle boundaries exist |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
-| Separate anticheat project | Unassigned in this repository | External | Coordinate through its own repository/branch |
+| Grim detection-only anticheat bridge | `codex/anticheat-mvp` | Automated/smoke verified; live calibration pending | Sibling project is local-only; do not deploy its legacy Paper jar |
 
 ## Recently completed
 
+- Replaced the inactive custom anticheat deployment with a GrimAC 2.3.73 bridge
+  that observes only movement simulation, reach, and fast-break signals.
+- Added global flag cancellation, no-setback/no-packet-modification permissions,
+  bounded evidence storage, staff alerts, an authenticated Discord feed, and
+  player-specific Annihilation trusted-action suppression.
+- Updated the local launcher to checksum-pin Grim, deploy only the bridge, and
+  remove the obsolete standalone PacketEvents jar.
 - Initialized and published the repository.
 - Created `main` and the isolated `codex/gameplay-systems` working branch.
 - Excluded private bot state, dependencies, generated output, and unrelated
@@ -51,7 +59,11 @@ On 24 July 2026:
 
 - `gradle clean build --console=plain --warning-mode=all` succeeded from a
   cleaned plugin workspace.
-- `npm ci` and all four Discord notification tests succeeded.
+- `npm ci` and all seven Discord notification tests succeeded after the anticheat
+  feed migration.
+- An isolated Paper 1.21.11 server loaded GrimAC 2.3.73, the bridge, and the
+  game plugin together, reported the three-check allowlist and detection-only
+  safety state, and shut down cleanly with exit code 0.
 - `npm audit --audit-level=low` reported zero vulnerabilities after the
   dependency refresh.
 - Local Markdown links and the tracked-file credential scan passed.
@@ -77,7 +89,8 @@ rewrite match lifecycle, map schema, and boss-world orchestration.
 
 - `AnnihilationPlugin.java` is large and conflict-prone.
 - The Gradle build requires the sibling `AnnihilationAnticheat` repository.
-- The plugin and anticheat produce separate JARs.
+- The game and bridge produce separate local JARs. GrimAC is downloaded
+  separately from its official release and must not be committed.
 - Discord bot changes require a separate Node deployment/restart; GitHub commit
   announcements do not.
 - Live server configuration and player data are not stored in Git.

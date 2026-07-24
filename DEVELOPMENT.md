@@ -121,8 +121,10 @@ Then:
 2. Stop Paper completely.
 3. Remove the previous Annihilation plugin JAR.
 4. Upload the new JAR from `build/libs/`.
-5. Upload the separate anticheat JAR only when that project changed.
-6. Keep PacketEvents installed when the anticheat requires it.
+5. When the anticheat changes, upload its `anticheat-bridge` JAR and the pinned
+   official GrimAC 2.3.73 JAR.
+6. Remove the legacy project-anticheat and standalone PacketEvents JARs; the
+   pinned Grim Bukkit artifact contains its own packet library.
 7. Start Paper normally; do not use `/reload`.
 8. Review startup logs, configuration migration messages, map validation, class
    registration, and Discord/anticheat connectivity.

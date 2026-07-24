@@ -1,8 +1,20 @@
 # AnnihilationPlugin
 
-## Shadow anticheat correction milestone
+## Detection-only anticheat bridge
 
-The separate `AnnihilationAnticheat` project consumes ordered movement, client attack, digging, and held-slot observations in hard-locked SHADOW mode. It now maturity-gates every check, suppresses experimental staff/Discord alerts by default, captures sanitized calibration traces, maintains bounded player combat history, and uses Paper's version-specific break-progress API for an ordered mining state machine. This plugin publishes class/team/phase/match context, exact accepted player teleports and velocities, and exact infinite-resource replacement actions through the optional typed API. Automatic kicks, bans, setbacks, and punishment commands remain disabled. No check is shadow-validated. See `../AnnihilationAnticheat/CorrectionMilestoneReport.md`, `MovementFalsePositiveAudit.md`, and `KnownLimitations.md` before interpreting evidence.
+The separate `AnnihilationAnticheat` project now has a production-candidate
+bridge around pinned GrimAC 2.3.73. It observes only Grim's exact `Simulation`,
+`Reach`, and `FastBreak` flags, cancels every Grim flag, and globally applies
+Grim's no-setback/no-packet-modification permissions. The former custom
+PacketEvents detector remains as research source but is no longer deployed.
+
+This plugin continues to publish class, team, phase, match, exact accepted
+teleports and velocities, and exact infinite-resource replacement actions
+through the optional typed API. Applicable player-specific actions suppress
+only their matching detection family. There are no kicks, bans, setbacks, or
+punishment commands. Private cheat-client and full-match calibration remain
+incomplete; see `../AnnihilationAnticheat/DeploymentGuide.md`,
+`CheckAllowlist.md`, and `TestingMatrix.md`.
 
 AnnihilationPlugin is a Paper reimplementation of Shotbow's Annihilation. The project aims to reproduce the current official game and all 40 current classes as closely as Paper permits, while keeping class behavior isolated, configurable, testable, and easy to extend.
 

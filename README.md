@@ -44,8 +44,10 @@ Minecraft/
 └── AnnihilationAnticheat/
 ```
 
-The anticheat remains a separate project and repository. It is not hidden inside
-this repository and should not be recreated or copied into it by an agent.
+The anticheat remains a separate project. Its deployed `anticheat-bridge`
+depends on the separately installed, pinned GrimAC 2.3.73 release; the legacy
+custom detector and standalone PacketEvents jar are not deployed. Grim and
+other third-party binaries must not be committed here.
 
 ## Build and test
 

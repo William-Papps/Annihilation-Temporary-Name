@@ -39,6 +39,10 @@ Copy `.env.example` to `.env` and fill in the values:
 | `STATS_API_KEY` | Key from the plugin's `stats-api.yml` |
 | `DEVLOG_CHANNEL_ID` | Discord channel that receives development updates |
 | `GITHUB_REPOSITORY` | GitHub repository in `owner/name` form |
+| `ANNIHILATION_AC_FEED_KEY` | Optional anticheat secret; takes precedence over the generated key file |
+| `ANTICHEAT_FEED_URL` | Optional feed URL override |
+| `ANTICHEAT_FEED_KEY_FILE` | Optional path to the generated `feed-secret.key` |
+| `DISCORD_ANTICHEAT_CHANNEL_ID` | Channel that receives anticheat observations; overrides the bridge channel |
 
 Enable Discord Developer Mode and use **Copy Channel ID** to obtain
 `DEVLOG_CHANNEL_ID`.
@@ -52,6 +56,12 @@ The bot needs these permissions in the development-log channel:
 
 Read Message History lets the GitHub workflow avoid posting the same commit
 twice when a workflow is rerun.
+
+The anticheat bridge generates
+`plugins/AnnihilationAnticheat/feed-secret.key` on first start. A bot on the
+same machine reads that untracked file automatically. For a separate bot host,
+copy the value into its private `ANNIHILATION_AC_FEED_KEY` environment
+variable. Never commit the key.
 
 ### 3. Register slash commands
 

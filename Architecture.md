@@ -6,9 +6,18 @@ Discord integration remains outside the Paper runtime under `discord-bot`. The l
 
 Repository push delivery is deliberately independent of the Minecraft server and local bot uptime. `.github/workflows/discord-devlog.yml` runs on every pushed branch, reads commit metadata with GitHub's short-lived workflow token, creates one plain-language embed per commit, and sends it through Discord's REST API using the same bot identity. The workflow uses repository secrets for the bot token and destination channel, suppresses Discord mentions, honors `[skip devlog]`, and checks recent channel history by commit URL to avoid duplicate posts on workflow reruns. Commit bodies are authoritative human-readable explanations; a pure, tested formatter falls back to changed-area descriptions when the body is absent.
 
-## Shadow anticheat integration
+## Detection-only anticheat integration
 
-The game has an API-only composite-build dependency on the separate `AnnihilationAnticheat` project and declares it as a soft runtime dependency. A ten-tick context task publishes each online player's active class, team, game phase, and per-round match ID through Bukkit's services manager. The anticheat remains optional: if its service is absent, the task performs no work and gameplay continues unchanged. Discord-specific code remains confined to `discord-bot`; the game and anticheat share no Discord dependency.
+The game has an API-only composite-build dependency on the separate
+`AnnihilationAnticheat` project and declares its bridge as a soft runtime
+dependency. The deployed detector is GrimAC 2.3.73; the project bridge cancels
+all Grim flag events and forwards only `Simulation`, `Reach`, and `FastBreak`
+into bounded evidence and alert pipelines. A ten-tick context task publishes
+each online player's active class, team, game phase, and per-round match ID
+through Bukkit's services manager. The anticheat remains optional from the
+game's perspective: if its service is absent, publishing is a no-op and gameplay
+continues unchanged. Discord-specific code remains confined to `discord-bot`;
+the game, bridge, and Grim have no Discord dependency.
 
 ## Modular configuration boundary
 
@@ -398,4 +407,11 @@ At no checkpoint should both the legacy handler and new listener activate the sa
 
 Infinite log, gravel, melon, and ore nodes publish an exact-coordinate `RESOURCE_REGENERATION` mining modifier before replacing the block. The modifier has a two-second bounded lifetime and cannot authorize another coordinate. Class/team/phase/match context continues to synchronize every ten ticks. The anticheat owns action expiry and unique handles; this plugin does not query detector thresholds or change behavior based on evidence.
 
-The bridge deliberately distinguishes client attack packets inside the anticheat from this plugin's projectile, ability, environmental, and attributed server damage. Additional class-specific physics should use the typed API (`MovementModifier`, `CombatModifier`, or `MiningModifier`) at the mutation site; broad “ignore checks” windows are prohibited.
+The bridge maps those actions to detection families: movement/teleport/velocity
+actions can suppress `Simulation`, combat modifiers can suppress `Reach`, and
+mining/block-interaction modifiers can suppress `FastBreak`. It deliberately
+distinguishes client attack evidence from this plugin's projectile, ability,
+environmental, and attributed server damage. Additional class-specific physics
+must use the typed API (`MovementModifier`, `CombatModifier`, or
+`MiningModifier`) at the mutation site; broad “ignore checks” windows and
+class-wide exemptions are prohibited.

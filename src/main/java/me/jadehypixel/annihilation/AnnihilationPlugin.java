@@ -461,7 +461,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                         .orElseGet(() -> classFramework.players().selected(player.getUniqueId())).value();
                 String team = getFrameworkTeam(player.getUniqueId()).map(Enum::name).orElse("unknown");
                 anticheat.updatePlayerContext(new PlayerContextRequest(new PlayerKey(player.getUniqueId()),
-                        player.getName(), classId, team, phase, anticheatMatchId));
+                        player.getName(), classId, team, phase, anticheatMatchId,
+                        mapSettings.activeMap().id()));
             }
         }, 1L, 10L);
     }
