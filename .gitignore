@@ -23,5 +23,5 @@ node_modules/
 discord-bot/.env
 discord-bot/.anticheat-cursor
 
-# Unrelated local utility kept beside the plugin
-roblox-shirt-photobasher/
+# Local release staging
+release/

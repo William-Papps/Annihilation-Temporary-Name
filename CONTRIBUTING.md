@@ -3,6 +3,10 @@
 Development work must branch from `main`. Each developer or coding agent should
 use a separate branch and merge through a reviewed pull request.
 
+Read [AGENTS.md](AGENTS.md) and [HANDOFF.md](HANDOFF.md) before beginning.
+Setup, testing, and manual deployment are documented in
+[DEVELOPMENT.md](DEVELOPMENT.md).
+
 ## Commit messages
 
 Every commit should contain:

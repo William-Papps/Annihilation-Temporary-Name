@@ -23,6 +23,7 @@ The research snapshot was taken on 14–15 July 2026. The primary references are
 
 The existing plugin is a playable prototype, not yet an accurate Shotbow implementation.
 
+- The repository now has a clean shared-development baseline: generated output, dependencies, private environment state, IDE files, and unrelated projects are excluded; `README.md` is the entry point; `AGENTS.md` defines mandatory agent boundaries; `DEVELOPMENT.md` defines setup/testing/releases; `HANDOFF.md` records subsystem ownership; and pull requests use a validation/deployment checklist.
 - GitHub pushes on any development branch can now publish one plain-language Discord embed per commit through the shared bot identity. The notification contains its branch, author, clickable commit, change size, and changed files; commit bodies provide the explanation and a tested changed-area summary is used as fallback. Administrator-only `/devlog status`, `/devlog test`, and `/devlog announce` commands support configuration checks and manual notices without weakening `/stats`.
 - All 40 official classes now have selectable framework implementations: Civilian, Miner, Archer, Warrior, Healer, Handyman, Mercenary, Scout, Alchemist, Acrobat, Lumberjack, Pyro, Thor, Berserker, Assassin, Immobilizer, Swapper, Succubus, Scorpio, Vampire, Dasher, Tinkerer, Transporter, Bard, Defender, Enchanter, Farmer, Builder, Neptune, Spider, Rift Walker, Robin Hood, Tank, Sniper, Ninja, Hunter, Engineer, Bloodmage, Spy, and Wizard. No selectable class ability remains in the embedded legacy handler.
 - None yet satisfies every completion criterion in [ImplementedClasses.md](ImplementedClasses.md); Civilian has the common Nexus Compass behavior for configured targets and Paper-facing interaction coverage, but is awaiting four-team map integration and manual multiplayer verification.
@@ -73,6 +74,6 @@ The implementation plan will add focused unit and integration tasks as the frame
 
 ## Scope boundaries
 
-The class project depends on several game-wide features, notably official phases, four-team relationships, nexus protection, protected regions, block ownership, invisibility, and damage categories. Those systems will be extended where a class needs them, but unrelated cosmetics, Discord tooling, Roblox assets, and other side projects are outside this effort.
+The class project depends on several game-wide features, notably official phases, four-team relationships, nexus protection, protected regions, block ownership, invisibility, and damage categories. Those systems will be extended where a class needs them, but unrelated cosmetics, Discord tooling, and other non-Minecraft side projects are outside this effort.
 
 Large rewrites are deliberately avoided. The new framework will be introduced beside the legacy implementation and classes will move across one by one. Legacy handlers are removed only after their replacement is verified.

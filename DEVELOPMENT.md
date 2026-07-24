@@ -1,0 +1,154 @@
+# Development Guide
+
+## Local layout
+
+The plugin currently compiles against the separate anticheat API using a Gradle
+composite build. Both repositories must be siblings:
+
+```text
+Minecraft/
+├── AnnihilationPlugin/
+└── AnnihilationAnticheat/
+```
+
+Do not commit machine-specific absolute paths. `settings.gradle` resolves the
+anticheat through `../AnnihilationAnticheat`.
+
+## Toolchain
+
+- 64-bit Java 21
+- Gradle 9.x
+- Git
+- Node.js 18+ for the Discord bot
+- A stable Paper 1.21.11 server for manual verification
+
+Confirm the toolchain:
+
+```powershell
+java -version
+gradle --version
+node --version
+npm --version
+```
+
+## Initial setup
+
+```powershell
+git clone https://github.com/William-Papps/Annihilation-Temporary-Name.git AnnihilationPlugin
+cd AnnihilationPlugin
+git switch main
+gradle clean build --console=plain --warning-mode=all
+```
+
+Obtain the separate anticheat repository from the project owner and place it in
+the sibling location before running Gradle.
+
+The Discord bot is optional for plugin development:
+
+```powershell
+cd discord-bot
+npm ci
+Copy-Item .env.example .env
+```
+
+Fill `.env` locally. Never commit it.
+
+## Starting work
+
+Synchronize the stable baseline and create one branch per task:
+
+```powershell
+git switch main
+git pull --ff-only
+git switch -c your-name/short-feature
+```
+
+Before editing, record substantial subsystem ownership in `HANDOFF.md`.
+
+Keep commits focused. If a task produces an architectural prerequisite and a
+gameplay feature, prefer separate buildable commits.
+
+## Testing
+
+Run focused tests while developing. Before pushing:
+
+```powershell
+gradle clean build --console=plain --warning-mode=all
+cd discord-bot
+npm ci
+npm test
+```
+
+The Node tests are required only when Discord files or shared notification
+formatting changes, but `npm ci` is safe and reproducible.
+
+Review the final repository state:
+
+```powershell
+git status --short --branch
+git diff --check
+git diff --stat main...HEAD
+```
+
+Scan the staged file list before committing. Private `.env`, build directories,
+JARs, logs, worlds, and dependencies must never appear.
+
+## Push and review
+
+```powershell
+git push -u origin your-name/short-feature
+```
+
+Open a pull request into `main` and complete the repository template. The other
+developer should review changes that touch shared lifecycle, match state,
+configuration schemas, map formats, or `AnnihilationPlugin.java`.
+
+After merging, delete the feature branch only when no one else is using it.
+
+## Manual release
+
+Build releases only from an up-to-date `main`:
+
+```powershell
+git switch main
+git pull --ff-only
+gradle clean build --console=plain --warning-mode=all
+```
+
+Then:
+
+1. Back up the hosted server's plugin data and worlds.
+2. Stop Paper completely.
+3. Remove the previous Annihilation plugin JAR.
+4. Upload the new JAR from `build/libs/`.
+5. Upload the separate anticheat JAR only when that project changed.
+6. Keep PacketEvents installed when the anticheat requires it.
+7. Start Paper normally; do not use `/reload`.
+8. Review startup logs, configuration migration messages, map validation, class
+   registration, and Discord/anticheat connectivity.
+9. Retain the previous known-good JAR for rollback.
+
+Uploading the Paper plugin JAR does not update the Node Discord bot. Deploy bot
+source separately and restart its Node process when `discord-bot/` changes.
+GitHub commit announcements continue independently through GitHub Actions.
+
+## Configuration and data
+
+Tracked files under `src/main/resources` are packaged defaults. Live files under
+`plugins/AnnihilationPlugin` belong to the hosted server and must not be copied
+back into source without review.
+
+When adding configuration:
+
+- assign ownership to the correct domain document;
+- add a typed parser and validation;
+- document activation timing;
+- preserve existing operator values during migration;
+- add parser/migration tests.
+
+## Common build problem
+
+If Gradle reports that `dev.annihilation.anticheat:anticheat-api` cannot be
+resolved, confirm that the sibling `AnnihilationAnticheat` repository exists and
+contains its `anticheat-api` included build. Do not replace the dependency with
+an arbitrary downloaded JAR.

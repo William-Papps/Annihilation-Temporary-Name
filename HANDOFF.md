@@ -1,0 +1,100 @@
+# Shared Development Handoff
+
+This file records stable collaboration state. Update it when ownership of a
+substantial subsystem changes, before handing a branch to the other developer,
+or after merging a milestone.
+
+## Shared baseline
+
+- Stable branch: `main`
+- Collaboration baseline: the commit containing this handoff, published to
+  `main`
+- Paper target: 1.21.11
+- Java target: 21
+- Game plugin version: 0.1.0
+- Discord development log: installed; GitHub repository secrets configured by
+  the owner
+- Local `/devlog` tools: require `DEVLOG_CHANNEL_ID` in the untracked bot
+  `.env`
+- Anticheat: separate sibling project and separate deployment artifact
+
+## Current ownership
+
+| Subsystem | Owner/branch | State | Safe integration point |
+|---|---|---|---|
+| Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
+| Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
+| Map package/import/validation | Unassigned | Planned | Coordinate manifest types with lobby/match owner |
+| Isolated boss arena and portals | Unassigned | Planned | Begin after match/world lifecycle boundaries exist |
+| Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
+| Separate anticheat project | Unassigned in this repository | External | Coordinate through its own repository/branch |
+
+## Recently completed
+
+- Initialized and published the repository.
+- Created `main` and the isolated `codex/gameplay-systems` working branch.
+- Excluded private bot state, dependencies, generated output, and unrelated
+  local projects.
+- Added automatic plain-language GitHub commit announcements to Discord.
+- Added administrator-only `/devlog status`, `/devlog test`, and
+  `/devlog announce`.
+- Registered the Discord guild commands and validated the development-log
+  workflow.
+- Removed the unrelated local web project and all disposable build, dependency,
+  and IDE caches from the shared workspace.
+- Upgraded the Discord dependency lock to patched `discord.js` 14.27.0,
+  `@discordjs/rest` 2.6.3, and `undici` 6.27.0.
+
+## Baseline validation
+
+On 24 July 2026:
+
+- `gradle clean build --console=plain --warning-mode=all` succeeded from a
+  cleaned plugin workspace.
+- `npm ci` and all four Discord notification tests succeeded.
+- `npm audit --audit-level=low` reported zero vulnerabilities after the
+  dependency refresh.
+- Local Markdown links and the tracked-file credential scan passed.
+- Only the intentionally ignored `discord-bot/.env` and anticheat feed cursor
+  remained as local runtime state after final cleanup.
+
+## Next agreed objective
+
+The next major non-class milestone is modular lobby, match, map, and boss-world
+infrastructure:
+
+1. Persistent Annihilation lobby and game selector.
+2. Match-specific voting lobbies and explicit match lifecycle.
+3. Versioned map packages with validation and safe-location resolution.
+4. Coastal migration into the map package format.
+5. Runtime world instances.
+6. Phase 4 portals into isolated queued boss arenas.
+
+Before implementation, divide ownership so one branch does not simultaneously
+rewrite match lifecycle, map schema, and boss-world orchestration.
+
+## Known collaboration constraints
+
+- `AnnihilationPlugin.java` is large and conflict-prone.
+- The Gradle build requires the sibling `AnnihilationAnticheat` repository.
+- The plugin and anticheat produce separate JARs.
+- Discord bot changes require a separate Node deployment/restart; GitHub commit
+  announcements do not.
+- Live server configuration and player data are not stored in Git.
+- Existing class behavior should remain untouched during the non-class
+  infrastructure milestone.
+
+## Handoff checklist
+
+Before another developer or agent continues a branch:
+
+- [ ] Branch is pushed and tracking its remote.
+- [ ] Working tree is clean.
+- [ ] Commit body explains the outcome in plain language.
+- [ ] Relevant automated tests pass.
+- [ ] Full Gradle build status is recorded.
+- [ ] Discord tests are recorded when applicable.
+- [ ] Documentation matches behavior.
+- [ ] Configuration or data migration is described.
+- [ ] Remaining manual tests and known differences are listed.
+- [ ] High-conflict files are called out.
