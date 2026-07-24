@@ -1,0 +1,14 @@
+# Pyro class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Pyro, icon: minecraft:fire_charge, description: Ignite enemies and unleash Firestorm.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  melee: {ignite-chance: 0.25, burn-seconds: 3}
+  bow: {burn-seconds: 20}
+  firestorm:
+    radius: 5.0
+    enemy-burn-seconds: 6
+    burning-bonus-damage: 4.0
+    ally-fire-resistance-seconds: 10
+    cooldown-seconds: 40

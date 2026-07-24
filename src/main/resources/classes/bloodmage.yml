@@ -1,0 +1,21 @@
+# Bloodmage class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Bloodmage, icon: minecraft:fermented_spider_eye, description: Corrupt enemies and reshape the ground.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  poison: {chance: 0.33, duration-seconds: 2}
+  corrupt:
+    radius-blocks: 5.0
+    maximum-health-reduction: 4.0
+    wither-duration-seconds: 5
+    cooldown-seconds: 60
+  terraform:
+    horizontal-radius-blocks: 5
+    vertical-search-blocks: 3
+    depth-blocks: 2
+    lifetime-seconds: 20
+    cooldown-seconds: 90
+    initial-immunity-seconds: 10
+    effect-duration-seconds: 10
+    pulse-period-ticks: 5

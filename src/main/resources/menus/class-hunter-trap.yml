@@ -1,0 +1,5 @@
+# Hunter trap selection.
+config-version: 1
+title: 'Choose Trap'
+rows: 1
+content-slots: [1, 3, 5, 7]

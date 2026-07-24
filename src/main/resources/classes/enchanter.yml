@@ -1,0 +1,18 @@
+# Enchanter class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Enchanter, icon: minecraft:enchanting_table, description: Earn more experience and empower nearby allies.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  experience: {self-multiplier: 2.0}
+  intensifier:
+    ally-multiplier: 1.25
+    radius-blocks: 10.0
+    duration-seconds: 30
+    cooldown-seconds: 120
+  enchant: {upgrade-chance: 0.30}
+  shield:
+    health-threshold: 7.0
+    health-per-level: 1.0
+    maximum-levels-per-damage: 30
+  particles: {period-ticks: 10, count: 8}

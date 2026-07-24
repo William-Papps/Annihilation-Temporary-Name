@@ -1,0 +1,49 @@
+# Ordered match phases. Structural changes activate on the next match.
+config-version: 1
+
+phases:
+  phase-1:
+    order: 1
+    duration-seconds: 600
+    nexus-damage-multiplier: 0
+    diamonds: false
+    witch: false
+    boss: false
+    boss-shop: false
+    netherite: false
+  phase-2:
+    order: 2
+    duration-seconds: 600
+    nexus-damage-multiplier: 1
+    diamonds: false
+    witch: false
+    boss: false
+    boss-shop: false
+    netherite: false
+  phase-3:
+    order: 3
+    duration-seconds: 600
+    nexus-damage-multiplier: 1
+    diamonds: true
+    witch: true
+    boss: false
+    boss-shop: false
+    netherite: false
+  phase-4:
+    order: 4
+    duration-seconds: 600
+    nexus-damage-multiplier: 1
+    diamonds: true
+    witch: true
+    boss: true
+    boss-shop: true
+    netherite: false
+  phase-5:
+    order: 5
+    duration-seconds: 600
+    nexus-damage-multiplier: 2
+    diamonds: true
+    witch: true
+    boss: true
+    boss-shop: true
+    netherite: true

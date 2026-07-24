@@ -1,0 +1,11 @@
+# Warrior class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Warrior, icon: minecraft:stone_sword, description: Enter a self-sustaining combat frenzy.}
+unlock: {type: rank, rank-points: 2000}
+mechanics:
+  frenzy:
+    duration-seconds: 12
+    cooldown-seconds: 60
+    heal-interval-seconds: 4
+    heal-amount: 2.0

@@ -1,0 +1,16 @@
+# Scorpio class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Scorpio, icon: minecraft:nether_star, description: Hook allies or pull enemies to you.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  hook: {lifetime-seconds: 3, cooldown-seconds: 3}
+  enemy:
+    teleport-delay-seconds: 0.3
+    landing-distance-blocks: 0.5
+    fall-immunity-seconds: 10
+  ally: {horizontal-launch-speed: 1.5, fall-immunity-seconds: 5}
+  passive:
+    successes-before-weakness: 3
+    weakness-level: 1
+    weakness-seconds: 2

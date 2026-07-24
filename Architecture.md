@@ -1,0 +1,395 @@
+# Architecture
+
+## Shadow anticheat integration
+
+The game has an API-only composite-build dependency on the separate `AnnihilationAnticheat` project and declares it as a soft runtime dependency. A ten-tick context task publishes each online player's active class, team, game phase, and per-round match ID through Bukkit's services manager. The anticheat remains optional: if its service is absent, the task performs no work and gameplay continues unchanged. Discord-specific code remains confined to `discord-bot`; the game and anticheat share no Discord dependency.
+
+## Modular configuration boundary
+
+`ConfigurationManager` owns the complete operator-configuration bundle. It extracts missing packaged defaults, parses every document into a candidate snapshot, runs file-local and cross-file validators, and only publishes the candidate after every error has been resolved. Runtime systems receive immutable typed settings or dedicated services; they do not retain Bukkit `ConfigurationSection` objects and do not read raw YAML paths.
+
+The bundle is divided by ownership rather than by Java package size:
+
+- `config.yml` contains schema, module and process-level settings;
+- `messages.yml` and `theme.yml` contain semantic presentation;
+- `gameplay.yml`, `phases.yml`, `nexus.yml`, `teams.yml`, `lobby.yml`, `combat.yml`, `progression.yml` and `shops.yml` contain global domain policy;
+- `maps.yml` plus `maps/<id>.yml` contain the map registry and immutable match geometry;
+- `classes/<id>.yml` contains one class's metadata, unlock, loadout, mechanics, messages and presentation;
+- `menus/<id>.yml` contains inventory layout and presentation while Java retains semantic actions.
+
+Every file has an independent `config-version`. Shipped defaults are resources and are copied only when the operator file is absent. Missing keys inherit their packaged default, unknown keys produce diagnostics, and invalid values never silently coerce to an unrelated value.
+
+A `ConfigurationSnapshot` is the immutable, versioned result of one successful bundle load. Reload builds a complete candidate beside the active snapshot. The manager validates MiniMessage templates, placeholders, registry keys, numeric ranges, menu bounds and cross-references before an atomic reference swap. A failed reload returns structured `file:path` problems and leaves the previous snapshot active.
+
+Configuration changes carry one of four activation categories:
+
+- `LIVE` for messages, theme and safe presentation/mechanic values;
+- `NEXT_APPLICATION` for newly created items, menus and loadouts;
+- `NEXT_MATCH` for phase, Nexus, resource and structural match policy;
+- `RESTART` for worlds/templates, listeners, external bind addresses and loaded map sets.
+
+`MessageService` compiles named MiniMessage templates and accepts a typed placeholder context. Empty templates intentionally suppress output. `ThemeService` exposes semantic styles such as error, success, item name and cooldown state. `ItemDefinitionService` and `MenuDefinitionService` create Bukkit objects from validated definitions. Gameplay code depends on these semantic APIs rather than building operator-facing components itself.
+
+The old `config-version: 4` monolithic class tree remains a compatibility input during migration. Its values are mapped explicitly into `classes/<id>.yml`, backed up before writes, validated as a staged bundle and retained for rollback. Player-data YAML is persistence, not operator configuration, and remains outside this boundary.
+
+## July 2026 correction layer
+
+`HeldClassItemDisplay` is the shared action-bar presenter for tagged main-hand class items. It resolves the active class, refreshes every five ticks, and queries player cooldowns through `CooldownService.activeFor`. `ClassItemTagger` assigns every created class item an opaque instance UUID so independently created controllers cannot merge.
+
+`PlayerClassService.select` also emits `onSelectionChangedAway` when selection moves away from the currently active class. This is separate from `onUnequip` because selection may happen immediately while the replacement loadout waits until respawn. Round objects that must disappear at selection time, currently Tinkerer pads and Bard boxes, use this idempotent hook while retaining their documented death lifetime.
+
+`ConcealedEquipmentSession` is now a viewer-only presentation layer. It never removes, caches, duplicates, or restores inventory items. Paper equipment-change packets show empty armor/off-hand slots, plus main hand for Spy, only to applicable viewers; Spy limits those viewers to current enemies and reasserts the fake equipment every tick and around held-slot changes. Closing a session sends each viewer the owner's current real equipment.
+
+The existing match adapter temporarily owns desired-tool enforcement, locked brewing fuel, phase-locked Diamond Ore snapshots, the phase boss bar, concurrent boss scheduling, and recent hostile-player damage attribution. These stay at the current match boundary until the gameplay-audit roadmap extracts dedicated resource, brewing, phase-display, boss, and attribution services.
+
+Builder now registers Resource Drop, placement experience, and Delaying Blocks only. The Replication Cache implementation remains in source solely as unregistered historical code; it is not in the loadout or listener graph.
+
+## Existing architecture
+
+The plugin currently consists primarily of `me.jadehypixel.annihilation.AnnihilationPlugin`, a `JavaPlugin` that is also the global `Listener` and command executor. The class owns almost every runtime concern:
+
+- world discovery and hard-coded Coastal coordinates;
+- waiting, countdown, running, and ending transitions;
+- Red and Blue scoreboard teams, spawns, nexuses, and scores;
+- player joins, deaths, respawns, inventories, kit selection, kit ownership, and YAML persistence;
+- the remaining general game events and compatibility item paths inside shared handlers;
+- item factories, menus, shops, cosmetics, resource regeneration, enchanting, boss/fairy drops, and stat submission.
+
+The original kit names still exist in a nested `Kit` enum only as an unreachable compatibility/presentation fallback for old inventory metadata and colors. Authoritative selection, active class, ownership, rank points, inventory layouts, class commands, and menu identity use stable `ClassId` values backed by the registry. Every currently selectable class ability now uses persistent item identity, lifecycle hooks, shared cooldowns, and focused game-service boundaries; no Transporter or Tinkerer event state remains in the monolith. The formal damage service and non-Nexus phase features remain incomplete.
+
+This structure has allowed a prototype to grow quickly, but it makes event ownership ambiguous. A class can leave blocks, effects, tasks, cooldowns, or hidden state behind when a player dies, disconnects, or changes class. Adding 34 more classes directly to these handlers would make those problems substantially harder to test.
+
+## Arena bootstrap and map-definition boundary
+
+`CoastalMapBootstrap` now establishes the arena before any class or game service is initialized. It uses `WorldTemplateInstaller` to extract the bundled, immutable Coastal archive into a staged sibling directory and then move it into the server world container. The installer validates world names, rejects archive traversal, limits entry count and uncompressed size, requires `level.dat` plus region data, never overwrites an existing world, and cleans failed staging directories.
+
+The arena is loaded as the dedicated `annihilation_coastal` world rather than the default `world`. This prevents a configured default generator such as `VoidWorldGenerator` from replacing the map terrain. `GameMapDefinition` is the immutable game-facing contract for map identity, world, center, one or more playable regions, maximum build height, per-team spawn/Nexus/protection data, and typed points of interest. `TeamMapDefinition`, `MapRegion`, and the point/POI value objects are Bukkit-independent so map validation and feature routing can be tested without a server.
+
+`CoastalMapDefinition` contains only coordinates already verified against the bundled archive: the current outer bounds and center, Y=115 cap, and Red/Blue spawns, Nexuses, and protected base regions. Yellow/Green and feature anchors are deliberately absent. `supportsFourTeamMatch()` and `missingRequiredTeams()` expose that incomplete state, and startup logs it; no quadrant rotation or guessed coordinate is accepted as official data.
+
+`CoastalMapBootstrap` now validates every configured team rather than embedding Red/Blue constants. A missing spawn floor, Nexus support, mismatched world, or incompatible template fails plugin enablement clearly instead of allowing a match over void. The monolithic compatibility layer now resolves existing spawn, Nexus, bounds, protection, arena-center, and build-cap queries through the definition. Resource nodes, shops, Ender Furnaces, class/boss portals, Witch spawns, and locator POIs will be attached to the same contract one audited system at a time.
+
+## Design goals
+
+The class subsystem will provide:
+
+- one authoritative registration point without a giant behavior switch;
+- small class implementations with explicit lifecycle and event ownership;
+- shared services for recurring mechanics instead of duplicated maps and schedulers;
+- source-traceable, configurable defaults;
+- stable identifiers that can be migrated from existing player data;
+- deterministic rules that can be unit tested without booting a full game;
+- safe coexistence with legacy code during incremental migration.
+
+It will not absorb unrelated game logic merely to achieve a visually tidy package tree.
+
+## Target package layout
+
+```text
+me.jadehypixel.annihilation
+├── AnnihilationPlugin.java
+├── classes
+│   ├── AnnihilationClass.java
+│   ├── ClassId.java
+│   ├── ClassMetadata.java
+│   ├── ClassRegistry.java
+│   ├── ClassRuntime.java
+│   ├── PlayerClassService.java
+│   ├── config
+│   ├── cooldown
+│   ├── event
+│   ├── item
+│   ├── lifecycle
+│   ├── menu
+│   ├── unlock
+│   └── impl
+├── combat
+├── game
+├── player
+├── region
+├── resource
+├── team
+└── world
+```
+
+Only packages required by the next migrated class will be introduced. The layout is a direction, not permission for a bulk move.
+
+## Core class model
+
+`ClassId` is a stable lower-case identifier, independent of display text and enum ordinals. Existing names such as `CIVILIAN` are migrated by name. Renames require explicit data aliases.
+
+`ClassMetadata` is immutable and contains:
+
+- identifier, display name, icon, short and long descriptions;
+- unlock requirement;
+- official source links;
+- optional capability tags used for menus and diagnostics, not behavioral branching.
+
+`AnnihilationClass` defines the narrow contract shared by all classes:
+
+```java
+public interface AnnihilationClass {
+    ClassMetadata metadata();
+    ClassLoadout loadout();
+    Collection<? extends Listener> listeners(ClassEnvironment environment);
+
+    default void onEquip(ClassPlayer player) {}
+    default void onUnequip(ClassPlayer player, UnequipReason reason) {}
+}
+```
+
+Passive and active mechanics are normally composed from focused listener or ability objects. A class may implement a small event listener directly when composition would obscure rather than simplify it. Bukkit event types are kept at the boundary; pure calculations are moved into ordinary Java rule objects.
+
+`ClassRegistry` owns an insertion-ordered `Map<ClassId, AnnihilationClass>`. Implementations register during plugin startup. Duplicate IDs, missing metadata, and invalid loadouts fail startup with a clear error. Menus, selection, commands, and persistence query the registry; they do not switch on every class.
+
+Class selection and preference GUI entries carry their class ID in persistent item data instead of deriving identity from icon material. This permits multiple classes to share an icon safely. The legacy catalog replaces any of its six adapters with migrated implementations and appends newly implemented classes in registration order, which allowed Archer to be added without extending the legacy enum.
+
+`PlayerClassService` owns selected and active class state and is the only component allowed to transition between them. A transition follows a fixed order:
+
+1. validate availability and round restrictions;
+2. invoke the old class's `onUnequip` with a reason;
+3. clean class-scoped runtime resources;
+4. update active state;
+5. apply the new loadout at the appropriate spawn boundary;
+6. invoke `onEquip`;
+7. refresh menus and persistence.
+
+The reasons include class change, death, disconnect, round end, plugin disable, and administrative reset. Mechanics that officially persist through death declare a narrower lifetime rather than bypassing cleanup ad hoc.
+
+## Loadouts and class items
+
+`ClassLoadout` describes equipment, inventory slots, quantities, enchantments, potion data, and layout categories. General Annihilation equipment—team-colored leather armor, compass, shield, and the current common basic tools—is assembled by a shared base-loadout policy. A class overrides only documented differences.
+
+`ClassItemDefinition` uses a namespaced persistent-data key containing the class ID and item ID. Material and display name are presentation, not identity. This prevents an ordinary blaze powder, quartz, or dye from activating an ability.
+
+Class items expose policies such as:
+
+- soulbound or normally droppable;
+- movable in inventory;
+- retained or restored after death;
+- usable from the main hand, off hand, or either;
+- usable while silenced, immobilized, in a protected region, or outside a running game.
+
+Inventory layout remains player-configurable. Saved legacy layout keys will be translated when their class migrates.
+
+## Unlock requirements
+
+Unlock rules are values, not hard-coded menu branches. The initial model contains:
+
+- `DefaultUnlock`;
+- `RankUnlock(requiredScore)`;
+- `XpPurchase(cost)`;
+- `RankOrPurchase(requiredScore, cost)`.
+
+The official common purchase price is 15,000 Shotbow XP. Civilian is default. Miner, Archer, Warrior, Healer, and Handyman are rank-only. Alchemist, Mercenary, and Scout support rank or purchase. The ownership store is abstracted because this standalone server does not have Shotbow's account service; the compatibility policy is documented separately.
+
+## Cooldowns and time
+
+`CooldownService` replaces class-specific timestamp maps. A cooldown key contains a namespace, ability ID, and scope. Supported scopes include player, class, target immunity, placed object, portal pair, and global song/spell group.
+
+Cooldown definitions specify when the timer begins:
+
+- on activation;
+- after an active duration ends;
+- after a hit or successful target selection;
+- when a placed object is broken;
+- when a persistent resource is destroyed.
+
+That distinction is required for abilities such as Transporter portals, Assassin Leap, Bard songs, and Tinkerer pads. Runtime durations use server ticks for game behavior and a monotonic clock for service-level tests. Persisted wall-clock timestamps are used only where official behavior explicitly survives a disconnect or restart.
+
+The service provides remaining time, readiness, atomic consume, reduction, reset, and action-bar feedback. It does not decide whether an ability is otherwise legal.
+
+## Event routing and lifecycle resources
+
+Each registered class supplies focused listeners. A `ClassEventRouter` guards player events by active class before invoking class behavior. World objects such as portals, traps, pads, buff boxes, and caches are indexed by their block positions and owning runtime IDs so that interactions do not require scanning all players.
+
+`ClassRuntime` owns resources created by a player or class:
+
+- scheduled tasks;
+- temporary blocks and restoration records;
+- spawned entities, projectiles, holograms, and fake markers;
+- placed persistent objects;
+- temporary potion, visibility, movement, and damage modifiers;
+- target immunities and active ability sessions.
+
+Every resource declares a lifetime such as ability, life, selected class, round, or explicit persistent-object lifetime. Cleanup is centralized and idempotent. This is essential for Shotbow mechanics that intentionally persist after death, including a complete Transporter portal pair, placed Tinkerer pads, and Bard's Buffbox.
+
+Tinkerer is the first migrated round-lifetime placed support object. `TinkererPadAbility` stores one pad in paired base/plate `BlockObjectIndex` entries with the owner UUID, placement-time `TeamId`, pad definition, and exact original `BlockData` for both positions. Its ownership is deliberately independent of active-class lifecycle state, so death, disconnect, and class change do not erase it. Player break removes both indexes atomically before restoring both blocks; round end performs the same idempotent restoration for every survivor. Physics, pistons, and explosion block lists are intercepted because the official object lasts until a player breaks it. The monolithic generic block-break listener now ignores already-cancelled events, preventing class-owned restoration from being recorded as a second ordinary map mutation.
+
+Tinkerer disenchantment is split between `TinkererCraftingAbility` and `TinkererEnchantExtraction`. A namespaced shapeless recipe makes Book-plus-durable-item discoverable to the server, while prepare/craft validation requires the active class, exactly one tagged starter book, exactly one full-durability enchanted non-armor item, and no extra ingredients. The transaction consumes one book, retains the stripped source item, and produces an ordinary untagged enchanted book. Vanilla stored enchantments and the prototype's Auto Smelt, Thor, and Replenish persistent-data formats are moved together so the existing anvil adapter can consume the result. Starter books remain soulbound and are explicitly rejected from Bookshelf output; extracted books are intentionally outside class-item policy.
+
+Transporter is the second round-lifetime placed-object implementation. `TransporterPortalAbility` stores one owner/team/pair identity and up to two `TransporterPortalEndpoint` objects, with each physical endpoint indexed by `BlockPosition` and carrying exact original block data, its optional name, and its TextDisplay identity. A complete pair survives death, disconnect, and class change; an incomplete pair is removed on owner death; every remaining pair restores idempotently at round end. The pair identity is also the `PORTAL_PAIR` cooldown subject, so one successful traversal locks both endpoints regardless of which teammate used it. The configured local default is 0.4 seconds; this is an explicit owner-requested deviation from Shotbow's documented five seconds. Endpoint break, cover, fluid, piston, physics, entity-change, explosion, regeneration, and unexpected-replacement paths reconcile through one removal operation.
+
+Bard is the third round-lifetime placed-object implementation. `BardBoxAbility` indexes one `BardBox` per owner and physical position, snapshots its team and exact original block data, and keeps the selected native Jukebox record looping across death, disconnect, and class changes. Owner recall/break, enemy break, resource regeneration, invalid replacement, and round cleanup converge on one restoration path. Per-song cooldowns use a song-scoped subject, while switching and placement replacement use separate global and owner-scoped cooldowns. Teammates may inspect the current song but cannot destroy the box; environmental mutation is prevented because the official mechanic describes manual owner/enemy destruction.
+
+`BardWeaknessCompensation` isolates a modern-platform mismatch: native Weakness III subtracts 12 attack damage, while the current official Bard page explicitly describes Intimidate as subtracting 1.5. It retains the visible Weakness III effect and adds a transient namespaced attack-damage modifier of +10.5 only while Bard owns that exact effect. Potion mutation, milk, death, disconnect/rejoin, expiry, and round cleanup reconcile the modifier independently of the persistent Buffbox.
+
+Defender adds the first round-owned dropped-item object. `DefenderAlertAbility` consumes the tagged controller and indexes the resulting untagged Prismarine Shard by entity UUID and placement-time team. The item survives owner death, disconnect, and class change, cannot despawn, merge, enter a hopper, or take entity damage, and is removed at round cleanup. Ally and unknown-team pickup remains blocked; an empty-main-hand enemy receives an ordinary shard and atomically removes the index before nearby placement-team members are notified. This deliberately keeps Alert lifetime separate from the active Defender lifecycle, just as placed support objects are separate from their controllers.
+
+`DefenderPassiveAbility` owns one transient namespaced maximum-health modifier and one mutation-tracked Regeneration I effect per active Defender. Its periodic reconciliation derives both from the same immutable friendly-Nexus snapshot, preserves externally owned Regeneration, clamps current health when the bonus shrinks, and removes only state it owns on range exit, class exit, or round cleanup.
+
+Enchanter is the first class to contribute a modifier that can affect a different player's resource reward. `ResourceExperienceService` is the single delivery boundary for regenerating ore, log, gravel, and furnace-extraction experience. Contributors return multiplicative adjustments rather than delivering XP themselves; the service composes them, carries fractional points by recipient for exact long-term 1.25x behavior, validates overflow/non-finite output, and clears fractional carry at round end. The existing map remains responsible for deciding what is a resource and its base point value.
+
+`EnchanterAbility` owns one timed Intensifier session per caster. Reward-time relation, world, active-class, and inclusive spherical range checks make the aura dynamic without snapshotting recipients; the caster is excluded, one qualifying allied aura is applied, and another Enchanter composes its own 2x passive with the 1.25x aura. Its damage listener uses `FinalDamageScaler` against post-modifier final damage so ordinary armor and Absorption calculations precede the configurable seven-health floor. Native `GENERIC_KILL` true damage is deliberately excluded for Succubus compatibility. Enchant mutation occurs after the ordinary enchant handler and changes at most one eligible enchantment without exceeding its native maximum.
+
+Class-specific commands implement `ClassCommandContributor`. The central executor delegates a command before its ordinary handlers, allowing Transporter to own `/portal` and conditionally intercept `/kill` without adding ability logic to the command switch. `ResourceRegenerationAware` provides the inverse boundary for map systems: the ore scheduler announces a regeneration before replacing Cobblestone, allowing a portal pair to close and restore its other endpoint without teaching the resource loop about Transporter internals.
+
+Acrobat owns a narrow movement-permission session outside ordinary item state. Equipping it records the player's prior survival/adventure flight permission, enables the client double-tap input, and cancels every real flight toggle before applying the configured launch vector. Unequip and round cleanup restore the recorded permission; creative and spectator flight are never intercepted. The plugin's world-rule adapter also consults the active-class guard so a respawn or teleport cannot erase Acrobat's input permission after its lifecycle hook runs.
+
+## Shared game services
+
+Classes receive narrow facades rather than the plugin instance.
+
+`GamePhaseState` models official phases 1 through 5 separately from the coarse round state. It exposes monotonic phase transitions and feature flags such as Nexus vulnerability, diamond availability, boss/shop availability, and Phase-5 Nexus damage. The plugin starts it with each round, advances Phases 1 through 4 after ten minutes apiece, leaves Phase 5 active until the game ends, rejects Phase-1 Nexus damage, applies two Nexus damage in Phase 5, and starts its existing Boss system in Phase 4. Resource, witch, and shop flags exist but are not all connected to their legacy systems yet.
+
+`TeamService` provides ally/enemy relationships for all four official teams. Scoreboard representation is an adapter detail. Code must not infer an enemy merely because a player is not Red or Blue. Transporter snapshots the owner's team when the first endpoint is placed, so allies can travel and are protected from breaking it even while the owner is offline. Bard similarly snapshots the Buffbox team for song targeting, teammate inspection, and break protection.
+
+The service is now injected into `ClassEnvironment`; Archer uses it to filter Rain projectiles and Poison clouds, Healer uses it for area selection, direct targeting, and per-viewer health values, Handyman resolves the friendly Nexus without inferring team from colors, Mercenary records the marking team for its focus-fire modifier, Scout starts its Grapple combat tag only for an enemy hit, Alchemist protects cauldron ingredients from allies while allowing enemy theft, Immobilizer filters both target and area modes, Swapper rejects allied targets, Vampire filters every passive and active target through the same enemy relation, Tinkerer snapshots pad ownership while checking every user and breaker, Bard filters every song pulse and box interaction through the placement-time team, and Defender resolves both its live Nexus state and Alert audience without color inference. The current plugin adapter can report only Red and Blue because the map/game layer has not yet been expanded to Yellow and Green.
+
+`NexusHealthService` retains its narrow repair operation and now optionally exposes an immutable `NexusSnapshot`: team, Nexus block location, safe Warp destination, current health, and baseline health. Defender consumes this read model rather than reaching into the monolithic map fields. The current Coastal adapter supplies Red and Blue snapshots and uses each team spawn as the provisional safe destination near its Nexus; future map data can provide all four teams and exact destinations without changing the class.
+
+`RegionService` answers nexus radius, protected-region, boss-arena, void-risk, map-bound, and legal-placement questions. Numeric regions are map configuration, not class constants. Scorpio is the first map-bound consumer; Dasher composes the same boundary with its collision-safe destination resolver and player-aware protection predicate, and Bard rejects Buffbox placement in the reported boss arena. The production adapter exposes the current Coastal playable rectangle, existing protected areas, and a provisional boss-arena cuboid derived from the legacy boss cleanup radius; it treats non-Coastal worlds as unrestricted until map configuration replaces the hard-coded arena owner. It does not yet expose team-sensitive Nexus subregions, so Dasher's documented friendly-Nexus exception and Bard's exact Wither-arena edge remain map-integration verification gates rather than class-local coordinate logic.
+
+`MovementStatusService` is the shared query boundary for custom movement restrictions and immunity. `MovementLockService` contributes temporary reference-counted locks to that query, and its Paper listener cancels voluntary jumps while leaving external knockback intact. Immobilizer owns the first locks: its Slowness XI/negative Jump Boost state supplies the client-visible physical hold while Scout, Acrobat, Assassin, and future class-movement producers consult the shared query and reject activation. Registrations are idempotent and round cleanup clears any orphaned state.
+
+`MovementImmunityService` contributes temporary, reference-counted immunity grants into that same query. Its central listener cancels Paper's native knockback event while a grant exists, and Swapper, Immobilizer, Scorpio, and future Wizard movement producers reject a target for which `isMovementImmune` is true. The production adapter also reports a player with the class-selection inventory open as movement-immune, preventing a Scorpio pull during class change. Berserker owns the first grant: Unbreakable Will holds it for exactly the active session while a focused class listener rejects the five listed negative potion effects. Closing or clearing a grant is idempotent so overlapping immunity sources and round cleanup cannot accidentally expose or strand a player.
+
+`FallDamageImmunityService` is the matching reference-counted boundary for temporary fall protection. Its central listener cancels only fall damage and resets accumulated fall distance while at least one registration exists. `TimedFallDamageImmunityTracker` owns one refreshable registration per player for an ability source, protects a replacement grant from stale expiry callbacks, and closes every grant at round cleanup. Swapper uses it for the enemy's ten-second grant; Scorpio reuses it for the enemy's official ten seconds and the provisional five-second ally-launch grant. Independent sources still reference-count correctly.
+
+Scorpio owns the first framework-thrown projectile lifecycle. It launches a native Snowball with a Nether Star visual, tracks it as an active-class resource for exactly three seconds, and uses current Bukkit's cancellable `ProjectileHitEvent` to let nonmatching relationships continue through the shot without Paper's deprecated collision event. Damage is suppressed, block/valid-player contact closes the resource idempotently, and class change, death, disconnect, shutdown, or round end removes every pending projectile and presentation task.
+
+`PlayerPositionSwapService` is a small transactional teleport primitive. It exchanges coordinates/world while preserving each participant's own yaw, pitch, velocity, and fall-distance state, routes both teleports through Paper's cancellable plugin cause, and rolls the first teleport back if the second is rejected. Swapper validates the official 5.0.0 caster origin before calling it and starts cooldown/effects only after a complete exchange.
+
+`PlayerTargetResolver` is the shared crosshair-selection seam for player-targeted line-of-sight abilities. Its Paper adapter uses the native entity ray trace without making class or team decisions. Healer, Mercenary, Swapper, and Vampire Dispatch compose their own sourced range, relation, visibility, facing, movement, and landing rules around it, while focused tests inject an exact selected player.
+
+`FreshSpawnService` records a monotonic timestamp whenever the game applies a spawn kit. Progression mechanics can query the age against their sourced protection window without duplicating timers or tying eligibility to a particular class. Berserker uses the official approximately-30-second anti-farming window, which originated in the now-superseded leveling-Bow Robin Hood design. The service clears with the round and deliberately does not treat an arbitrary class change as a fresh spawn.
+
+`ConcealedEquipmentSession` is the shared temporary-equipment primitive for visibility classes. It removes armor and the off-hand item, audits replacements once per tick, and restores the newest replacement without overwriting it while returning every displaced item to inventory or dropping overflow. A death-specific close path releases already-concealed equipment into the event drops and avoids duplicating gear that Bukkit captured between audits. Assassin owns the first session; normal expiry, class change, disconnect, death, plugin disable, and round cleanup all close it idempotently. Spy should reuse this boundary instead of maintaining a second armor map.
+
+`PrivateGlowingSession` owns a fixed, deduplicated target set for one viewer and never changes server-global entity Glowing. Its Paper presenter sends viewer-specific fake Glowing for a bounded duration, then restores the target's genuine current Glowing effect or explicitly removes the fake view. Vampire Blood Sense uses it for the activation-time enemy snapshot and tracks the session as an active-class resource, so natural expiry, replacement, death, class change, disconnect, shutdown, and round end all restore client state idempotently.
+
+`PrivateBlockPreview` owns one viewer-specific fake block. Replacing or hiding the marker restores the server's current block data rather than a stale snapshot, and close is idempotent. Dasher refreshes this component every two ticks while its tagged Blink is held, selecting Emerald, Gold, or Diamond from the resolved actual landing distance. The target resolver snapshots mutable Bukkit locations before deriving a centered landing, while Paper-only passability remains behind an injectable collision seam so geometry rules can be tested without weakening the live predicate. Future placement previews should reuse this ownership component instead of sending untracked block-change packets.
+
+`HealthDisplaySession` owns one per-viewer dummy below-name objective, filters and updates entries without leaking team data, removes stale scores, and restores any objective it temporarily displaced. It detects when the monolithic sidebar owner replaces the player's entire scoreboard and rebinds on the next refresh, so phase and boss updates cannot permanently discard the display. Healer uses it for nearby ally/enemy values and Succubus for enemy-only current health; future health-display classes should compose this session rather than register competing objectives directly.
+
+`CombatService` makes damage intent explicit:
+
+- physical damage participates in armor, enchantment, critical, potion, and blocking rules as appropriate;
+- projectile and explosion damage preserve their native mitigation and event taxonomy;
+- magic damage follows Minecraft magic/protection behavior;
+- true damage bypasses mitigation only where the official source explicitly says so;
+- supplemental class damage declares whether it can crit, inherit Strength, ignite, knock back, or award kill credit.
+
+`PaperCombatService` is the first typed-damage implementation. It maps resolved physical, projectile, explosion, magic, fire, drowning, and explicitly sourced true-damage intents onto Paper `DamageType` values and attaches the responsible player when kill credit is requested. A direct-source overload preserves the causing player while allowing a class projectile to remain the native direct entity. Thor uses native `MAGIC`, preserving Protection/Resistance mitigation without ordinary armor mitigation; Pyro uses native `ON_FIRE` for its provisional already-burning Firestorm branch; Hunter uses native `MOB_PROJECTILE` and `PLAYER_EXPLOSION` for Flurry and Blast. Succubus establishes the true-damage policy as native `GENERIC_KILL`: it bypasses armor, enchantment protection, Resistance, Shields, and ordinary invulnerability frames while retaining Paper's event/death pipeline and native Absorption behavior. Unresolved critical/Strength inheritance is still rejected. Tests can inject a recorder or deterministic combat fixture through the same environment boundary instead of relying on unsupported MockBukkit custom-damage application.
+
+`ArmorPointProvider` is the narrow Paper attribute seam for mechanics based on displayed armor points. Berserker uses it for the armor-difference multiplier and Immobilizer uses it for hold duration and the naked-invisible exclusion. Each class owns its sourced clamping/formula while tests can inject exact armor values despite MockBukkit's missing armor attribute.
+
+The planned full service still needs to coordinate combat tags, arrow ownership, and more complex kill attribution. It must avoid recursive re-entry when future class listeners add damage.
+
+`BlockingItemService` is the implemented Annihilation 5.0.0 blocking primitive. It adds Paper's native `blocks_attacks` component to every class-created or later-acquired sword and to only the tagged Lumberjack starter axe. The component has no start delay, uses a 90-degree horizontal arc, and removes 50% of blockable incoming damage. Native item use supplies held state, client animation, release handling, and off-hand action priority; no synthetic timed “blocking” flag is maintained. Inventory acquisition listeners make decoration idempotent, and framework startup validates the component against the running Paper implementation. Shotbow's per-player disable preference and live confirmation of angle/weapon wear remain outside this primitive.
+
+`FireEffectService` is the shared owner and attribution boundary for class-created burning. It fires the ordinary cancellable Bukkit combustion event, never shortens a longer existing burn, records the causing player with a monotonic expiry, supplies that owner to fire-tick kill attribution, and clears ownership when the fire is extinguished, the victim dies or disconnects, or the round ends. Pyro uses it for melee, Bow, and Firestorm ignition rather than maintaining three incompatible burn maps. It intentionally does not decide team eligibility, damage taxonomy, or class-specific duration; those remain with the originating class.
+
+`FinalDamageScaler` handles mutation of an already-running damage event. Bukkit exposes a mutable raw damage value while Mercenary's official 2.5.0 rule multiplies the final value after all calculations. The scaler evaluates the event's active modifier functions and solves for the raw value whose computed final damage equals the requested final result. Mercenary requests a multiplier, Vampire requests exactly one additional post-mitigation health on a successful drain, and Scout requests half final fall damage while its tagged Grapple is held. All three keep armor, enchantment, Resistance, Absorption, attribution, and the ordinary Minecraft damage path intact instead of replacing it with a second damage event. It complements `PaperCombatService`, which originates a new explicitly typed class-damage event.
+
+`PlayerDamageSourceResolver` provides one attribution path for direct players, player-shot projectiles, Paper causing entities, and burn ticks retained by `FireEffectService`. Robin Hood uses it to decide whether a Steed may be damaged; Tank uses the same result to decide whether a negated hit consumes stamina. The utility does not decide team relationships or whether damage should be cancelled, keeping class policy out of shared combat infrastructure.
+
+`ClassMenuService` isolates live-Paper inventory-view construction from class listeners. Civilian uses it for Craft O' Matic. Alchemist reuses the boundary for temporary take-only Tome rewards and a read-only Enhanced Potion guide, keeping inventory construction out of its probability and recipe rules.
+
+Alchemist is the first framework class to combine all three placed/dynamic-item patterns. Its private stand uses `BlockObjectIndex` for constant-time owner lookup, blocks teammate and hopper access, halves the current Paper recipe time, spills contents on cleanup, and returns a newly tagged stand after an owner, enemy, or explosion break. Enhanced Potion recipes and Tome weights are isolated from Bukkit event routing. Dynamically created potions keep a stable class-item ID even though they are not starter-loadout entries; the Alchemist component enforces their soulbound drop/death behavior, container restriction, class-use restriction, and class-change cleanup.
+
+`OreRewardService` preserves the map's single ore regeneration/reward owner while allowing an active registered class to prepare reward amounts and observe items actually inserted into inventory. Miner uses this extension for yield and Blast Furnace progress; future gathering classes can add focused contributors without a class switch in the block handler.
+
+`LogRewardService` is the equivalent narrow extension for the existing regenerating map-log handler. The map still validates and removes the block, records its exact material, owns the ten-second restoration, and grants experience; the service asks only the active registered class for a final item count and inserts that exact material directly into inventory. Lumberjack uses it for the official 80% extra-log roll without duplicating protection, regeneration, or placement rules in a class listener.
+
+`ResourceExperienceService` centralizes vanilla enchanting-experience points earned from the map's regenerating ores, logs, gravel, and furnace extraction. It composes registered multipliers and retains fractional remainders per player, so four one-point rewards under Enchanter's 1.25x Intensifier award exactly five points instead of losing each fraction. It deliberately excludes combat, support-ledger, pad, and portal rewards because the official Enchanter text limits the passive to gathering resources.
+
+Farmer keeps renewable crops as a class-local, block-position-indexed lifecycle because they are neither fixed map resources nor permanent placed objects. A successful mature harvest snapshots the crop material and Farmer team, schedules a one-tick age-zero replant, and owns an 80-second protection record. The low-priority guard blocks allied non-Farmers before generic block handling; the monitor-stage transition creates rewards or releases the record only after every protection/region listener has accepted the break. Enemy breaks cancel ownership instead of leaving an autonomous growth task. This narrow model avoids teaching the monolithic map-resource handler about one class while leaving room for a future shared crop/resource service if Builder or Engineer actually needs it.
+
+Builder separates active-class controllers from round-owned world objects. `BuilderResourceDropAbility` owns the tagged take-only package menu and player cooldown, while `BuilderPlacementExperience` listens only to successful placements by an active Builder. `BuilderReplicationCacheAbility` indexes one Composter-backed cache by owner and `BlockPosition`, stores exact replaced `BlockData`, produces into a bounded integer store, and manages the 60-second overflow stash independently from inventory layout. A placed cache survives death and class change; the controller item is reconciled on equip, respawn, and join so a cache broken while its owner is dead cannot leak a duplicate into the lobby. `BuilderDelayingBlockAbility` similarly snapshots owner, placement-time team, and original block data, but its tagged item is intentionally non-soulbound and usable by every class because Obvious Osmium made Delaying Blocks class-independent. Both object types restore before map-resource regeneration and at round cleanup. The future Engineer implementation can query the narrow charge-defusal predicate without teaching Builder about Engineer explosives.
+
+Neptune keeps temporary terrain, native item mechanics, and aquatic state in separate focused components. `NeptuneGroundFreezeAbility` rasterizes the published 11-by-7 cardinal footprint (with its six-step diagonal bound), snapshots exact Water/Lava `BlockData`, refreshes per-block expiry, permits the generated Ice to be broken, releases ownership on every later successful placement, and otherwise restores only Ice/Air so unrelated construction is never overwritten. `NeptuneTidebringerAbility` changes the tagged Trident between native Riptide and Loyalty enchantments, gates both native launches behind one player cooldown, tracks Curse projectiles only until collision, and schedules attributed drowning pulses that terminate when the victim submerges or reaches rain. `NeptuneAquaticAbility` owns air preservation and a short refreshed Dolphins Grace proxy. `NeptuneEnvironmentProbe` isolates Paper's fluid/weather queries for deterministic lifecycle tests without replacing native production behavior.
+
+Spider separates its three unrelated lifecycles. `SpiderVineAbility` scans a small configurable volume around every enabled Spider, constructs native `MultipleFacing` Vine data only against solid horizontal supports, refreshes nearby records, and silently restores the original air after the official ten-second trail lifetime. `SpiderWebAbility` treats each thrown Snowball or behind placement as one capped owner session, rasterizes a surface-oriented pyramid through `SpiderWebGeometry`, snapshots every replaced air block, prevents harvesting, returns one tagged Web after the official twenty-second deployed lifetime, and restores on death, class change, resource regeneration, or round cleanup without overwriting later construction. `SpiderLandingGraceAbility` uses final fall damage plus current Absorption to decide actual lethality, then leaves one heart and grants the two published native effects. The unpublished vine scan and pyramid dimensions are isolated in `SpiderSettings` rather than embedded in event routing.
+
+Rift Walker keeps target policy, landing policy, presentation, and channel state separate. `RiftDestinationResolver` enumerates friendly-base, enemy-territory, and online-teammate destinations and revalidates dynamic player targets throughout the ten-second channel, including team, playable-map, Nexus-proximity, potion invisibility, and Bukkit visibility checks. `RiftLandingResolver` converts existing typed Nexus/base map data into a configurable enemy-land projection and searches only near the map-authored base height for a solid floor with two-block clearance, avoiding mutable high towers. `RiftWalkerAbility` owns the paged menu and one scheduled session per caster, draws the fixed green ring, cancels on leaving it or lifecycle/manual invalidation, selects sneaking allies only at completion, teleports at most four players, applies Weakness II, and starts one cooldown scaled by successful teleports. Published timings and party size live beside explicitly provisional radius and map-placement values in `RiftWalkerSettings`.
+
+Robin Hood separates its two unrelated active lifecycles. `RobinHoodSteedAbility` owns a round-scoped state per player, indexes each live Horse back to its summoner, uses the requested 20-health Horse, permits immediate manual dismissal without a death cooldown, preserves health across ordinary despawns, and applies a configurable two-second remount lock after an accepted hit ejects its owner. It resolves direct, projectile, attributed-explosion, and owned-fire attackers before allowing damage, filters harmful potion categories, and removes every entity at lifecycle boundaries. The ordinary cooldown service owns the remount timer and 80-second actual-death lockout. `RobinHoodAerialAgilityAbility` owns the cancellable Slow Falling session separately, starts its 30-second cooldown on activation, and restores a displaced prior effect on a best-effort basis. Published values and owner-directed overrides live in `RobinHoodSettings`; mount state does not leak into the central plugin or a class switch.
+
+Tank separates held defense from active movement. `TankDefensiveStanceAbility` owns one stamina state per equipped player, derives stance start/release from native held-use state plus exact sword/off-hand Shield equipment, filters the published fall exception before cancelling damage, consumes stamina only for attributed enemy hits, and composes `MovementLockService` with temporary movement effects at exhaustion. The same component owns nearby ally Arrow/fire cancellation and the tick-exact release-gated Devastating Edge window, applying the double hit through `FinalDamageScaler`. `TankShieldChargeAbility` owns one bounded movement session per Tank, records enemies already crossed, emits attributed physical damage and Nausea once per target, honors movement immunity for knockback, and delegates its 60-second player cooldown to `CooldownService`. Published and explicitly provisional constants are confined to `TankSettings`.
+
+Sniper keeps conversion state on the Bow rather than in a player-mode map. `SniperBowAbility` marks ordinary non-boss Bows as Compound Bows with namespaced mode data, so enchanting, inventory movement, dropping, and handoff retain the selected Normal/Sniper state without a central item switch. Full-draw Sniper shots preserve native arrow consumption, deterministically apply the published durability table, suppress the later one-point vanilla wear, remove gravity, and compensate Paper's velocity-based arrow damage while multiplying speed. One shared monitor owns the published 113-block projectile limit instead of scheduling a task per Arrow. `SniperRules` contains full-draw, durability, damage, and recoil calculations; official values and the provisional recoil angle are isolated in `SniperSettings`.
+
+Ninja separates its four mechanics by lifetime and platform boundary. `NinjaShurikenAbility` owns three-projectile physical/magic volleys, per-consumed-item return tasks, fixed attributed true damage, magic-effect duration stacking, and projectile cleanup; its launcher is injectable because the Paper and test environments represent spawned Snowballs differently. `NinjaSmokeBombAbility` keeps already-thrown fuse state and active smoke fields independent of the caster's later selected class, repeatedly derives ally/enemy recipients from `TeamService`, and never shortens a longer Speed II effect. `NinjaAscensionAbility` owns a refreshable infinite Jump Boost II effect and strips only its best-effort matching potion chain on exit. `NinjaSilentStepsAbility` records and restores the native silent flag; Paper exposes no footstep-sound packet filter, so that adapter and its broader effect are isolated for later replacement. Published and provisional constants remain distinguishable in `NinjaSettings`, while reserve-item, spread, knockback, and stacking calculations are pure `NinjaRules` functions.
+
+Hunter separates persistent trap ownership from transient missile ownership. `HunterTrapAbility` indexes unchanged terrain locations rather than replacing blocks, owns one trap per player/type, derives the automatic surface footprint, and sends recurring marker particles only to current teammates; activation removes the trap before applying its sourced effect. `HunterFlurryAbility` tracks native Shulker Bullets by projectile UUID, supplies their assigned enemy targets and 20-second lifetime, handles punch/projectile-hit ordering idempotently, originates attributed projectile damage with the bullet as direct source, and opens a bounded viewer-only glow session on impact. `HunterMissileLauncher`, `HunterTeamDoorBreaker`, and the private-glow presenter keep Paper spawning, absent map Team Doors, and packet presentation behind replaceable seams. Published and provisional numbers remain distinguishable in `HunterSettings`, while footprint, range, and knockback calculations live in `HunterRules`.
+
+Engineer introduces `RoundBlockOwnership`, a reusable round-scoped record of ordinary player placements and their placement-time teams. Successful breaks, burns, entity changes, and explosions remove records, while natural blocks are absent by construction. Piston movement conservatively forgets moved records so a stale coordinate can never make map terrain destructible; exact falling-block, multi-block, plugin-created-object, and restart semantics remain an explicit integration boundary.
+
+`EngineerBunkerBusterAbility` separates native falling-TNT presentation from controlled block destruction. `EngineerChargeLauncher` is injectable; production charges use native primed TNT with gravity but no native blast, begin their exact tick fuse only after landing, query Builder through the narrow `EngineerChargeDefense` seam, and emit a synthetic `EntityExplodeEvent` containing only enemy-owned eligible blocks. Existing object-protection listeners may remove entries, after which Engineer destroys only the surviving originally eligible set and applies separately attributed enemy-only explosion damage. Charge state is round-owned, while selection and cooldown are player-owned. `EngineerEvertoolAbility` preserves a tagged unbreakable item's metadata while selecting the appropriate Stone tool or Shears, and `EngineerMartyrdomAbility` uses an injected administrative-death predicate so the official `/kill` exclusion does not leak command bookkeeping into the class.
+
+`TerrainMutationProtection` is the narrow composition boundary for temporary class terrain that must preserve round objects. Transporter implements it by exposing only whether a live portal endpoint occupies a location; the temporary-terrain owner does not know what a portal pair is. Protections compose without a class switch, allowing later Team Doors or other placed objects to join the same boundary.
+
+Bloodmage separates direct-hit probability, temporary attributes, and round terrain. `BloodmagePoisonAbility` owns only the sourced direct-enemy-melee roll. `BloodmageCorruptAbility` uses a non-stacking transient maximum-health modifier with death/quit/expiry cleanup, while leaving an already-cast effect alive across an ordinary caster class change. `BloodmageTerraformAbility` owns overlap-safe zones and one exact original-`BlockData` snapshot per coordinate, reference-counts overlapping zones, restores before resource regeneration and at round cleanup, and refuses to overwrite Transporter endpoints, tile entities, protected regions, or Boss arenas. Published values and explicitly provisional Terraform geometry/timing/palette constants are isolated in `BloodmageSettings` and `BloodmageRules` rather than spread through listeners.
+
+Spy composes visibility rather than creating another equipment map. `SpyVanishAbility` owns stationary-sneak charging and one concealment session with independent Vanish/Flee reasons; `ConcealedEquipmentSession` leaves every real slot untouched and sends enemy-only fake empty equipment, including main hand. Native Invisibility retains compatibility with the existing Mercenary, Immobilizer, Rift Walker, Vampire, Swapper, and Succubus eligibility checks. `VanishProtection` is the narrow status boundary through which Mercenary exposes only whether its exact Mark session blocks Vanish. `SpyBackstabAbility` contains direct-enemy-melee routing, while geometry is pure in `SpyRules`. `SpyFleeAbility` owns cooldown/Nexus policy and transient clone scheduling behind `SpyCloneSpawner`; production uses Paper's player-profile `Mannequin`, while tests use a deterministic handle. Published timings and damage live beside explicitly provisional rear-angle and clone-presentation values in `SpySettings`.
+
+Wizard separates spell selection, impact acquisition, target policy, and world mutation. `WizardSpellbookAbility` owns the per-player selection and protected nine-slot menu; Wand input only cycles or delegates a cast. `WizardCastAbility` has independent per-spell keys and a shared kit key, now configured to the requested 45 seconds per used spell and 25 seconds before a different spell. `WizardImpactResolver` is the replaceable Paper ray-trace boundary for the unpublished instant-cast range/collision rule. The cast component applies exact spherical enemy areas, composes shared movement/fall immunity for Whirlwind, and routes Arcane Bolt through `WizardDamageApplicator` as armor-reducible physical damage with ordinary melee kill credit. `WizardSpellImmunityTracker` models the official 20-second target-and-spell immunity globally rather than per caster. `WizardFireBlocks` owns only air converted to temporary Inferno fire and relinquishes a coordinate immediately if another block replaces it.
+
+`NexusDamageService` is the single post-hit extension point for class mechanics. The central Nexus owner reports one validated hit context containing the attacker, target team, actual health removed, and current phase; the service routes it only to the attacker's active registered class. `NexusHealthService` is the controlled write boundary back into plugin-owned Nexus health. Handyman uses both boundaries to roll once per block hit and repair its own living Nexus without adding a class branch to the Nexus handler. Successful repairs also feed the persistent Nexus Heal statistic introduced by official 2.16.0.
+
+`AnnihilationXpService` is the class-facing award boundary for Shotbow-style support rewards. The standalone plugin adapter writes to its existing local XP ledger; Healer uses this boundary for the official per-player healing reward without reaching into persistence or confusing it with vanilla enchanting experience.
+
+`AdminXpCommand` owns the separate administrative currency path. `/givexp` and `/addxp` require the default-operator `annihilation.admin.givexp` permission, resolve only online or previously persisted players, validate positive integer amounts and overflow, update the same local ledger, save synchronously, and notify an online recipient. This keeps permission, parsing, and feedback outside the main command switch while leaving persistence in the existing game adapter.
+
+Other shared abstractions are introduced as demanded by real classes: packet-level visibility/vanish, movement locks, temporary effects, block ownership/restoration, projectiles, targeting, and holograms.
+
+## Configuration
+
+Framework configuration is stored separately from class defaults. Each implementation owns a typed configuration record loaded from a section such as `classes.warrior`. Defaults in the bundled configuration must match the chosen official behavior and cite the corresponding research entry in code comments or metadata.
+
+Configuration can expose balance values needed for a private-server deployment, but changing them makes the server non-canonical. The running configuration is validated at startup for negative durations, impossible probabilities, invalid materials, missing item IDs, and mutually inconsistent ranges.
+
+`PluginConfigurationMigrator` versions generated configuration changes. Version 4 migrates unchanged prior Scout, Robin Hood, and Wizard defaults, adds Robin Hood's remount and Scorpio's teleport-delay keys, and preserves explicitly customized values. Earlier Transporter, Acrobat, Assassin, Bard, and Robin speed migrations remain narrowly value-matched.
+
+Unknown official values are not assigned arbitrary canonical defaults. The affected mechanic remains disabled or the legacy behavior remains isolated until a documented decision is made in `KnownDifferences.md`.
+
+## Persistence
+
+Player data is versioned. The first migration preserves current YAML ownership, selected class, and layout data while translating legacy enum names to stable IDs. Reads tolerate old data; successful writes use the new schema. A backup is made before an irreversible schema migration.
+
+Runtime objects are not assumed to survive a server restart unless an official mechanic requires it and the implementation explicitly serializes them. Official persistence through player death or class changes is distinct from restart persistence.
+
+Berserker maximum-heart progression follows this distinction: it is keyed by player for the active round, remains while the player changes class or disconnects, is reduced by death on any class, and is discarded when the round or plugin ends. Only the active Berserker receives the transient max-health attribute modifier.
+
+## Testing strategy
+
+Testing is layered:
+
+- pure unit tests cover probabilities, damage formulas, cooldown transitions, unlock rules, phase gates, loadout composition, and targeting predicates;
+- service tests cover equip/unequip cleanup, persistent lifetimes, data migration, and duplicate registration;
+- Paper-facing interaction tests cover event cancellation, item identity, projectiles, inventories, blocks, and potion application where the available harness accurately models them;
+- manual scenarios cover visual, movement, timing, and multi-player behavior that a server mock cannot reproduce reliably.
+
+Random mechanics receive an injected random source so tests can exercise every branch deterministically. Schedulers and clocks are injectable for the same reason.
+
+## Incremental migration
+
+The framework is introduced as a strangler layer around the monolith:
+
+1. Bootstrap the registry and services from `AnnihilationPlugin`.
+2. Add a legacy adapter so unmigrated kit selection and loadouts continue to function.
+3. Migrate Civilian end to end and remove only its old branches.
+4. Repeat for one class at a time, compiling and testing after each.
+5. Move shared game behavior out of the monolith only when at least one migrated class needs the boundary.
+6. Delete the legacy `Kit` enum and adapter only when the final class and saved-data migration are verified.
+
+At no checkpoint should both the legacy handler and new listener activate the same ability.
+
+## Anticheat compatibility boundary
+
+`AnticheatCompatibilityBridge` is an optional Bukkit-services adapter, not a gameplay dependency. It observes accepted `PlayerTeleportEvent` and `PlayerVelocityEvent` mutations at MONITOR priority and publishes exact destinations/vectors with the active class and match ID. If the anticheat service is absent, it is a no-op.
+
+Infinite log, gravel, melon, and ore nodes publish an exact-coordinate `RESOURCE_REGENERATION` mining modifier before replacing the block. The modifier has a two-second bounded lifetime and cannot authorize another coordinate. Class/team/phase/match context continues to synchronize every ten ticks. The anticheat owns action expiry and unique handles; this plugin does not query detector thresholds or change behavior based on evidence.
+
+The bridge deliberately distinguishes client attack packets inside the anticheat from this plugin's projectile, ability, environmental, and attributed server damage. Additional class-specific physics should use the typed API (`MovementModifier`, `CombatModifier`, or `MiningModifier`) at the mutation site; broad “ignore checks” windows are prohibited.

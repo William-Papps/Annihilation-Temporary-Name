@@ -1,0 +1,28 @@
+# Semantic presentation styles. Values use MiniMessage tags.
+config-version: 1
+
+styles:
+  error: '<red>'
+  warning: '<yellow>'
+  success: '<green>'
+  info: '<gray>'
+  accent: '<gold>'
+  item-name: '<white><!italic>'
+  item-lore: '<gray><!italic>'
+  cooldown-ready: '<green>'
+  cooldown-active: '<red>'
+
+sidebar:
+  title: '<gold><bold>Annihilation</bold></gold>'
+  divider: '<dark_gray>--------</dark_gray>'
+
+boss-bars:
+  phase:
+    color: YELLOW
+    overlay: PROGRESS
+  final-phase:
+    color: RED
+    overlay: PROGRESS
+  ending:
+    color: PURPLE
+    overlay: PROGRESS

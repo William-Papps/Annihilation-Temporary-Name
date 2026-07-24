@@ -1,0 +1,17 @@
+# Sniper class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Sniper, icon: minecraft:arrow, description: Fire long-range high-velocity shots.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  shot:
+    full-draw-force: 1.0
+    velocity-multiplier: 2.5
+    maximum-range-blocks: 113.0
+    recoil-pitch-degrees: 2.0
+    preserve-vanilla-damage: true
+  durability:
+    standard-cost: 5
+    standard-minimum: 2
+    infinity-cost: 10
+    infinity-minimum: 7

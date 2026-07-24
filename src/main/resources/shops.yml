@@ -1,0 +1,22 @@
+# Shop, brewing and boss reward catalogs.
+config-version: 1
+
+brewing:
+  virtual-fuel:
+    enabled: true
+    material: minecraft:blaze_powder
+    amount: 64
+    movable: false
+bosses:
+  fairy-warlord:
+    spawn-check-seconds: 30
+    maximum-health: 50.0
+    allow-baby-variant: false
+    rewards-menu: boss-loot
+    powers:
+      blessing-cooldown-seconds: 30
+      reprieve-cooldown-seconds: 30
+      haste-cooldown-seconds: 20
+      bow-target-immunity-seconds: 15
+      armor-health-bonus-per-piece: 5.0
+      armor-damage-penalty-per-piece: 0.025

@@ -1,0 +1,18 @@
+# Local standalone progression. Values are not Shotbow network account balances.
+config-version: 1
+
+rewards:
+  kill-xp: 5
+  bow-kill-xp: 12
+  nexus-damage-xp: 10
+  nexus-destroy-xp: 50
+  win-xp: 50
+  ores:
+    coal: 5
+    iron: 10
+    gold: 10
+    redstone: 10
+    lapis: 10
+    diamond: 15
+    emerald: 17
+default-class-purchase-xp: 15000

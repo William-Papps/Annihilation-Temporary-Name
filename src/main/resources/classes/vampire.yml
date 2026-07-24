@@ -1,0 +1,21 @@
+# Vampire class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Vampire, icon: minecraft:music_disc_blocks, description: Sense prey and dispatch enemies from behind.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  passive:
+    daytime-chance: 0.15
+    nighttime-chance: 0.30
+    health-transfer: 1.0
+  blood-sense:
+    horizontal-range-blocks: 10.0
+    vertical-range-blocks: 8.0
+    duration-seconds: 3
+    cooldown-seconds: 3
+  dispatch:
+    range-blocks: 30
+    maximum-rear-angle-degrees: 60.0
+    behind-distance-blocks: 1.0
+    cooldown-seconds: 40
+  death-bat: {duration-seconds: 8}

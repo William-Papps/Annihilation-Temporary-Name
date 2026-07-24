@@ -1,0 +1,20 @@
+# Healer class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Healer, icon: minecraft:popped_chorus_fruit, description: Restore allies with area and direct healing.}
+unlock: {type: rank, rank-points: 10000}
+mechanics:
+  area:
+    radius: 6.0
+    max-targets: 3
+    regeneration-duration-seconds: 3.0
+    healer-regeneration-duration-seconds: 1.5
+    cooldown-seconds: 15
+    weakness-duration-seconds: 5
+  direct:
+    range-blocks: 10
+    heal-amount: 15.0
+    cooldown-seconds: 45
+    weakness-duration-seconds: 15
+  experience-per-player: 2
+  health-display: {radius: 10.0, refresh-ticks: 5}

@@ -1,0 +1,8 @@
+# Custom enchantment information menu.
+config-version: 1
+title: 'Custom Enchants'
+rows: 3
+items:
+  auto-smelt: {slot: 11, material: 'minecraft:furnace', name: '<gold>Auto Smelt</gold>', action: none}
+  replenish: {slot: 13, material: 'minecraft:golden_chestplate', name: '<green>Replenish I-III</green>', action: none}
+  thor: {slot: 15, material: 'minecraft:lightning_rod', name: '<yellow>Thor I-III</yellow>', action: none}

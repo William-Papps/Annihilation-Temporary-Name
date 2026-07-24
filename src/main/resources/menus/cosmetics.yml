@@ -1,0 +1,14 @@
+# Cosmetics overview and category layout.
+config-version: 1
+title: 'Cosmetics'
+rows: 6
+slots:
+  kill-effect: 0
+  kill-sound: 1
+  kill-message: 2
+  nexus-message: 3
+  back: 8
+  overview: 13
+  instructions: 31
+  option-left: 20
+  option-right: 24

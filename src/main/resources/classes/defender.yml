@@ -1,0 +1,13 @@
+# Defender class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Defender, icon: minecraft:prismarine_shard, description: Protect and rapidly return to your Nexus.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  passive:
+    nexus-radius: 50.0
+    missing-health-ratio: 0.10
+    period-ticks: 10
+    regeneration-duration-ticks: 30
+  warp: {cooldown-seconds: 20}
+  alert: {sound-radius: 16.0, particle-count: 16}

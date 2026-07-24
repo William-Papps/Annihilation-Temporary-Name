@@ -1,0 +1,13 @@
+# Tinkerer class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Tinkerer, icon: minecraft:redstone_block, description: Place team pads and extract enchantments.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  pads:
+    redstone: {duration-seconds: 45}
+    coal: {duration-seconds: 45}
+    diamond: {duration-seconds: 20}
+    gold: {duration-seconds: 20}
+    emerald: {duration-seconds: 15}
+  experience-per-new-buff: 1

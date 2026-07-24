@@ -1,0 +1,5 @@
+# Engineer Bunker Buster charge selection.
+config-version: 1
+title: 'Choose Charge'
+rows: 1
+content-slots: [2, 4, 6]

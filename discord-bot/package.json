@@ -1,0 +1,18 @@
+{
+  "name": "annihilation-stats-bot",
+  "version": "1.0.0",
+  "description": "Discord bot for Minecraft Annihilation plugin player stats",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "register": "node src/register-commands.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "discord.js": "^14.26.5",
+    "dotenv": "^16.4.5"
+  }
+}

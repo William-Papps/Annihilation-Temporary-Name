@@ -1,0 +1,145 @@
+package me.jadehypixel.annihilation.map;
+
+import me.jadehypixel.annihilation.config.ConfigurationDocument;
+import me.jadehypixel.annihilation.config.ConfigurationSnapshot;
+import me.jadehypixel.annihilation.team.TeamId;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+
+/** Typed active-map and lobby world settings built from the validated configuration bundle. */
+public record MapConfigurationSettings(
+        GameMapDefinition activeMap,
+        String templateResource,
+        String lobbyWorld,
+        String votingWorld,
+        List<MapPoint> lobbySpawns,
+        MapPoint votingSpawn,
+        MapPoint bossArenaSpawn) {
+
+    public MapConfigurationSettings {
+        Objects.requireNonNull(activeMap, "activeMap");
+        templateResource = requireText(templateResource, "templateResource");
+        lobbyWorld = WorldTemplateInstaller.validateWorldName(lobbyWorld);
+        votingWorld = WorldTemplateInstaller.validateWorldName(votingWorld);
+        lobbySpawns = List.copyOf(lobbySpawns);
+        if (lobbySpawns.isEmpty()) {
+            throw new IllegalArgumentException("At least one lobby spawn is required");
+        }
+        Objects.requireNonNull(votingSpawn, "votingSpawn");
+        Objects.requireNonNull(bossArenaSpawn, "bossArenaSpawn");
+    }
+
+    public static MapConfigurationSettings from(ConfigurationSnapshot snapshot) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        ConfigurationDocument registry = snapshot.require("maps.yml");
+        String mapId = registry.text("default-map");
+        String mapFile = registry.text("maps." + mapId + ".file");
+        ConfigurationDocument map = snapshot.require(mapFile);
+        ConfigurationDocument lobby = snapshot.require("lobby.yml");
+
+        MapPoint center = point(map, "center");
+        int minimumX = integer(map, "bounds.minimum.x");
+        int maximumX = integer(map, "bounds.maximum.x");
+        int minimumZ = integer(map, "bounds.minimum.z");
+        int maximumZ = integer(map, "bounds.maximum.z");
+        List<TeamMapDefinition> teams = teams(map);
+        GameMapDefinition definition = new GameMapDefinition(
+                map.text("id"),
+                map.text("display-name"),
+                map.text("world.name"),
+                center,
+                List.of(MapRegion.verticalColumn(minimumX, maximumX, minimumZ, maximumZ)),
+                map.integer("maximum-build-y"),
+                teams,
+                List.of());
+
+        List<MapPoint> lobbySpawns = new ArrayList<>();
+        for (Object value : lobby.list("spawns.lobby")) {
+            lobbySpawns.add(pointMap(value, "lobby.yml:spawns.lobby"));
+        }
+        return new MapConfigurationSettings(
+                definition,
+                map.text("world.template"),
+                lobby.text("worlds.lobby"),
+                lobby.text("worlds.voting"),
+                lobbySpawns,
+                point(lobby, "spawns.voting"),
+                point(map, "points.boss-arena-spawn"));
+    }
+
+    private static List<TeamMapDefinition> teams(ConfigurationDocument map) {
+        Object value = map.value("teams").orElseThrow(() ->
+                new IllegalArgumentException("Missing map teams"));
+        if (!(value instanceof Map<?, ?> configured)) {
+            throw new IllegalArgumentException("Map teams must be a section");
+        }
+        List<TeamMapDefinition> teams = new ArrayList<>();
+        for (Object key : configured.keySet()) {
+            String id = String.valueOf(key);
+            TeamId team;
+            try {
+                team = TeamId.valueOf(id.toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException exception) {
+                throw new IllegalArgumentException("Unknown map team " + id, exception);
+            }
+            String prefix = "teams." + id + ".";
+            MapPoint spawn = point(map, prefix + "spawn");
+            MapBlockPosition nexus = blockPoint(map, prefix + "nexus");
+            String protection = prefix + "protection.";
+            MapRegion region = new MapRegion(
+                    integer(map, protection + "minimum.x"),
+                    integer(map, protection + "maximum.x"),
+                    integer(map, protection + "minimum.y"),
+                    integer(map, protection + "maximum.y"),
+                    integer(map, protection + "minimum.z"),
+                    integer(map, protection + "maximum.z"));
+            teams.add(new TeamMapDefinition(team, spawn, nexus, List.of(region)));
+        }
+        return teams;
+    }
+
+    private static MapPoint point(ConfigurationDocument document, String path) {
+        return new MapPoint(
+                document.decimal(path + ".x"),
+                document.decimal(path + ".y"),
+                document.decimal(path + ".z"));
+    }
+
+    private static MapBlockPosition blockPoint(ConfigurationDocument document, String path) {
+        return new MapBlockPosition(
+                integer(document, path + ".x"),
+                integer(document, path + ".y"),
+                integer(document, path + ".z"));
+    }
+
+    private static int integer(ConfigurationDocument document, String path) {
+        return document.integer(path);
+    }
+
+    private static MapPoint pointMap(Object value, String context) {
+        if (!(value instanceof Map<?, ?> point)) {
+            throw new IllegalArgumentException(context + " entries must be coordinate sections");
+        }
+        return new MapPoint(number(point, "x", context), number(point, "y", context), number(point, "z", context));
+    }
+
+    private static double number(Map<?, ?> values, String key, String context) {
+        Object value = values.get(key);
+        if (!(value instanceof Number number) || !Double.isFinite(number.doubleValue())) {
+            throw new IllegalArgumentException(context + "." + key + " must be a finite number");
+        }
+        return number.doubleValue();
+    }
+
+    private static String requireText(String value, String name) {
+        String checked = Objects.requireNonNull(value, name).trim();
+        if (checked.isEmpty() || checked.startsWith("/") || checked.contains("..") || checked.contains("\\")) {
+            throw new IllegalArgumentException(name + " must be a safe relative resource path");
+        }
+        return checked;
+    }
+}

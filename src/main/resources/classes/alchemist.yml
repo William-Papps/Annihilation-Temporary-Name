@@ -1,0 +1,16 @@
+# Alchemist class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Alchemist, icon: minecraft:brewing_stand, description: Brew faster and conjure ingredients.}
+unlock: {type: rank-or-xp, rank-points: 5000, xp: 15000}
+mechanics:
+  tome:
+    cooldown-seconds: 90
+    minimum-rewards: 1
+    maximum-rewards: 3
+    weights: {very-common: 32, common: 28, uncommon: 15, rare: 7, extremely-rare: 3, junk: 15}
+  stand:
+    brew-time-multiplier: 0.5
+  enhanced:
+    cauldron-water-levels-consumed: 1
+    duration-seconds: {speed: 80, strength: 80, regeneration: 80, invisibility: 1200, slowness: 90, weakness: 180}

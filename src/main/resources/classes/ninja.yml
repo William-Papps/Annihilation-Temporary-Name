@@ -1,0 +1,29 @@
+# Ninja class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Ninja, icon: minecraft:firework_star, description: Use smoke, shuriken and ascension.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  smoke:
+    cooldown-seconds: 40
+    fuse-seconds: 2
+    radius-blocks: 7.0
+    speed-level: 2
+    speed-linger-seconds: 2
+    field-duration-seconds: 4
+    enemy-effect-level: 2
+    enemy-effect-duration-seconds: 4
+  shuriken:
+    cooldown-seconds: 2
+    return-delay-seconds: 15
+    projectile-lifetime-seconds: 10
+    projectiles-per-volley: 3
+    damage: 1.0
+    velocity: 1.6
+    spread-degrees: 5.0
+    physical-knockback: 0.65
+    magic-knockback: 0.15
+    vertical-knockback: 0.18
+    magic-slowness-seconds: 3
+    magic-poison-seconds: 2
+  ascension: {toggle-lock-seconds: 5, jump-boost-level: 2}

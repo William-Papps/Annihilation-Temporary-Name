@@ -1,0 +1,5 @@
+# Dynamic enabled-map voting menu.
+config-version: 1
+title: 'Vote Map'
+rows: 1
+content-slots: [0, 1, 2, 3, 4, 5, 6, 7, 8]

@@ -1,0 +1,11 @@
+# Thor class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Thor, icon: minecraft:golden_axe, description: Strike enemies with a magical hammer.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  hammer:
+    radius: 10.0
+    magic-damage: 5.0
+    resistance-seconds: 20
+    cooldown-seconds: 40

@@ -1,0 +1,9 @@
+# Enabled map registry. Loaded world/template changes require a restart.
+config-version: 1
+
+default-map: coastal
+maps:
+  coastal:
+    enabled: true
+    file: maps/coastal.yml
+    vote-icon: minecraft:filled_map

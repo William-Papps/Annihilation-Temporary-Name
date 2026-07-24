@@ -1,0 +1,5414 @@
+package me.jadehypixel.annihilation;
+
+import dev.annihilation.anticheat.api.AnticheatIntegration;
+import dev.annihilation.anticheat.api.PlayerContextRequest;
+import dev.annihilation.anticheat.api.PlayerKey;
+
+import me.jadehypixel.annihilation.classes.ClassFramework;
+import me.jadehypixel.annihilation.classes.ClassId;
+import me.jadehypixel.annihilation.classes.ClassMetadata;
+import me.jadehypixel.annihilation.classes.OfficialClassIds;
+import me.jadehypixel.annihilation.classes.legacy.LegacyClassCatalog;
+import me.jadehypixel.annihilation.classes.lifecycle.UnequipReason;
+import me.jadehypixel.annihilation.classes.unlock.PlayerClassAccess;
+import me.jadehypixel.annihilation.classes.unlock.RankOrPurchase;
+import me.jadehypixel.annihilation.classes.unlock.UnlockRequirement;
+import me.jadehypixel.annihilation.classes.unlock.XpPurchase;
+import me.jadehypixel.annihilation.classes.impl.civilian.CivilianClass;
+import me.jadehypixel.annihilation.classes.impl.archer.ArcherClass;
+import me.jadehypixel.annihilation.classes.impl.alchemist.AlchemistClass;
+import me.jadehypixel.annihilation.classes.impl.acrobat.AcrobatClass;
+import me.jadehypixel.annihilation.classes.impl.lumberjack.LumberjackClass;
+import me.jadehypixel.annihilation.classes.impl.pyro.PyroClass;
+import me.jadehypixel.annihilation.classes.impl.thor.ThorClass;
+import me.jadehypixel.annihilation.classes.impl.berserker.BerserkerClass;
+import me.jadehypixel.annihilation.classes.impl.assassin.AssassinClass;
+import me.jadehypixel.annihilation.classes.impl.immobilizer.ImmobilizerClass;
+import me.jadehypixel.annihilation.classes.impl.swapper.SwapperClass;
+import me.jadehypixel.annihilation.classes.impl.succubus.SuccubusClass;
+import me.jadehypixel.annihilation.classes.impl.scorpio.ScorpioClass;
+import me.jadehypixel.annihilation.classes.impl.vampire.VampireClass;
+import me.jadehypixel.annihilation.classes.impl.dasher.DasherClass;
+import me.jadehypixel.annihilation.classes.impl.tinkerer.TinkererClass;
+import me.jadehypixel.annihilation.classes.impl.transporter.TransporterClass;
+import me.jadehypixel.annihilation.classes.impl.bard.BardClass;
+import me.jadehypixel.annihilation.classes.impl.builder.BuilderClass;
+import me.jadehypixel.annihilation.classes.impl.defender.DefenderClass;
+import me.jadehypixel.annihilation.classes.impl.enchanter.EnchanterClass;
+import me.jadehypixel.annihilation.classes.impl.engineer.EngineerClass;
+import me.jadehypixel.annihilation.classes.impl.bloodmage.BloodmageClass;
+import me.jadehypixel.annihilation.classes.impl.farmer.FarmerClass;
+import me.jadehypixel.annihilation.classes.impl.handyman.HandymanClass;
+import me.jadehypixel.annihilation.classes.impl.healer.HealerClass;
+import me.jadehypixel.annihilation.classes.impl.hunter.HunterClass;
+import me.jadehypixel.annihilation.classes.impl.mercenary.MercenaryClass;
+import me.jadehypixel.annihilation.classes.impl.miner.MinerClass;
+import me.jadehypixel.annihilation.classes.impl.neptune.NeptuneClass;
+import me.jadehypixel.annihilation.classes.impl.scout.ScoutClass;
+import me.jadehypixel.annihilation.classes.impl.spider.SpiderClass;
+import me.jadehypixel.annihilation.classes.impl.spy.SpyClass;
+import me.jadehypixel.annihilation.classes.impl.riftwalker.RiftWalkerClass;
+import me.jadehypixel.annihilation.classes.impl.robinhood.RobinHoodClass;
+import me.jadehypixel.annihilation.classes.impl.sniper.SniperClass;
+import me.jadehypixel.annihilation.classes.impl.ninja.NinjaClass;
+import me.jadehypixel.annihilation.classes.impl.tank.TankClass;
+import me.jadehypixel.annihilation.classes.impl.warrior.WarriorClass;
+import me.jadehypixel.annihilation.classes.impl.wizard.WizardClass;
+import me.jadehypixel.annihilation.config.AnniAdminCommand;
+import me.jadehypixel.annihilation.config.ConfigurationManager;
+import me.jadehypixel.annihilation.config.ConfigurationReloadResult;
+import me.jadehypixel.annihilation.config.ConfigurationSnapshot;
+import me.jadehypixel.annihilation.config.PluginConfigurationMigrator;
+import me.jadehypixel.annihilation.classes.item.InventoryPosition;
+import me.jadehypixel.annihilation.classes.config.SnapshotClassConfigurationSource;
+import me.jadehypixel.annihilation.game.GamePhase;
+import me.jadehypixel.annihilation.game.GlobalGameplaySettings;
+import me.jadehypixel.annihilation.game.NexusTarget;
+import me.jadehypixel.annihilation.nexus.NexusRepairResult;
+import me.jadehypixel.annihilation.nexus.NexusHealthService;
+import me.jadehypixel.annihilation.nexus.NexusSnapshot;
+import me.jadehypixel.annihilation.movement.MovementStatusService;
+import me.jadehypixel.annihilation.map.CoastalMapBootstrap;
+import me.jadehypixel.annihilation.map.MapConfigurationSettings;
+import me.jadehypixel.annihilation.map.MapBlockPosition;
+import me.jadehypixel.annihilation.map.MapPoint;
+import me.jadehypixel.annihilation.progression.AdminXpCommand;
+import me.jadehypixel.annihilation.presentation.MessageService;
+import me.jadehypixel.annihilation.presentation.MenuDefinition;
+import me.jadehypixel.annihilation.presentation.MenuDefinitionService;
+import me.jadehypixel.annihilation.presentation.ThemeService;
+import me.jadehypixel.annihilation.team.TeamId;
+import me.jadehypixel.annihilation.region.RegionService;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.UUID;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.GameMode;
+import org.bukkit.GameRule;
+import org.bukkit.Tag;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.WorldCreator;
+import org.bukkit.Chunk;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.block.Block;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockFromToEvent;
+import org.bukkit.event.block.BlockPhysicsEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.ItemSpawnEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.BrewEvent;
+import org.bukkit.event.enchantment.EnchantItemEvent;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.inventory.PrepareAnvilEvent;
+import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.Mob;
+import org.bukkit.entity.Zombie;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.CraftingInventory;
+import org.bukkit.inventory.BrewerInventory;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.boss.BossBar;
+import org.bukkit.scoreboard.Criteria;
+import org.bukkit.scoreboard.DisplaySlot;
+import org.bukkit.scoreboard.Objective;
+import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.scoreboard.Team;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.Vector;
+
+public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor, Listener {
+    private static final String RED_TEAM = "annihilation_red";
+    private static final String BLUE_TEAM = "annihilation_blue";
+    private static final String NEXUS_OBJECTIVE = "annihilation_nexus";
+    // Fixed fake-player keys for each sidebar row — never change, only customName()
+    // changes
+    private static final String[] SIDEBAR_KEYS = {
+            "sb_a", "sb_b", "sb_c", "sb_d", "sb_e",
+            "sb_f", "sb_g", "sb_h", "sb_i", "sb_j", "sb_k"
+    };
+    private static final int BOSS_PORTAL_Y = 10;
+    private static final int BOSS_PORTAL_MIN_X = -1573;
+    private static final int BOSS_PORTAL_MAX_X = -1571;
+    private static final int BOSS_PORTAL_MIN_Z = 284;
+    private static final int BOSS_PORTAL_MAX_Z = 286;
+    private static final Material BOSS_PORTAL_ACTIVE_BLOCK = Material.PURPLE_STAINED_GLASS;
+
+    private int redNexusHp;
+    private int blueNexusHp;
+    private RoundState roundState = RoundState.WAITING;
+    private BukkitTask countdownTask;
+    private BukkitTask endGameCountdownTask;
+    private BukkitTask bossTimerTask;
+    private BukkitTask phaseTask;
+    private BukkitTask fairyArmorTask;
+    private BukkitTask anticheatContextTask;
+    private BossBar endGameBossBar;
+    private BossBar nexusBossBar;
+    private BossBar phaseBossBar;
+    private int countdownSeconds;
+    private int bossSpawnSeconds;
+    private int phaseSecondsRemaining;
+    private UUID activeBossId;
+    private boolean bossPortalActive;
+    private final Map<UUID, ClassId> selectedClasses = new HashMap<>();
+    private final Map<UUID, ClassId> activeClasses = new HashMap<>();
+    private final Map<UUID, Integer> playerXp = new HashMap<>();
+    private final Map<UUID, Integer> playerRankPoints = new HashMap<>();
+    private final Map<UUID, PlayerStats> playerStats = new HashMap<>();
+    private final Map<UUID, String> playerNames = new HashMap<>();
+    private final Map<UUID, PlayerExpSnapshot> coastalExpSnapshots = new HashMap<>();
+    private final Map<UUID, Set<ClassId>> ownedClasses = new HashMap<>();
+    private final Map<UUID, Map<ClassId, Map<Integer, String>>> classLayouts = new HashMap<>();
+    private final Map<UUID, Long> combatTaggedUntil = new HashMap<>();
+    private final Set<UUID> pluginKillDeaths = new HashSet<>();
+    private final Map<UUID, Long> thorImmunityUntil = new HashMap<>();
+    private final Map<UUID, Long> replenishCooldownUntil = new HashMap<>();
+    private final Map<UUID, Long> fairyBlessingCooldownUntil = new HashMap<>();
+    private final Map<UUID, Long> fairyReprieveCooldownUntil = new HashMap<>();
+    private final Map<UUID, Long> fairyHasteCooldownUntil = new HashMap<>();
+    private final Map<UUID, Long> fairyBowTargetImmuneUntil = new HashMap<>();
+    private final Map<UUID, String> mapVotes = new HashMap<>();
+    private final Map<UUID, KillEffect> selectedKillEffects = new HashMap<>();
+    private final Map<UUID, KillSound> selectedKillSounds = new HashMap<>();
+    private final Map<UUID, KillMessage> selectedKillMessages = new HashMap<>();
+    private final Map<UUID, NexusMessage> selectedNexusMessages = new HashMap<>();
+    private final Map<Location, Material> respawningOres = new HashMap<>();
+    private final Map<Location, BlockData> roundBlockChanges = new HashMap<>();
+    private final Map<Location, BlockData> phaseLockedDiamonds = new HashMap<>();
+    private final Map<UUID, DamageAttribution> damageAttributions = new HashMap<>();
+    private final NamespacedKey kitDefaultItemKey = new NamespacedKey(this, "kit_default_item");
+    private final NamespacedKey kitAbilityItemKey = new NamespacedKey(this, "kit_ability_item");
+    private final NamespacedKey kitItemIdKey = new NamespacedKey(this, "kit_item_id");
+    private final NamespacedKey classMenuIdKey = new NamespacedKey(this, "class_menu_id");
+    private final NamespacedKey autoSmeltKey = new NamespacedKey(this, "auto_smelt");
+    private final NamespacedKey thorLevelKey = new NamespacedKey(this, "thor_level");
+    private final NamespacedKey replenishLevelKey = new NamespacedKey(this, "replenish_level");
+    private final NamespacedKey bossLootKey = new NamespacedKey(this, "boss_loot_item");
+    private final NamespacedKey bossEntityKey = new NamespacedKey(this, "nexus_boss_entity");
+    private final NamespacedKey fairyBowProjectileKey = new NamespacedKey(this, "fairy_bow_projectile");
+    private final NamespacedKey lobbyItemKey = new NamespacedKey(this, "lobby_item");
+    private File playerDataFile;
+    private YamlConfiguration playerData;
+    private File statsApiFile;
+    private YamlConfiguration statsApiConfig;
+    private HttpServer statsApiServer;
+    private String statsApiKey;
+    private File resourcePackFile;
+    private byte[] resourcePackHash;
+    private String resourcePackUrl;
+    private ClassFramework classFramework;
+    private ConfigurationManager configurationManager;
+    private volatile MessageService messageService;
+    private volatile ThemeService themeService;
+    private volatile MenuDefinitionService menuDefinitionService;
+    private boolean runtimeInitialized;
+    private GlobalGameplaySettings gameplaySettings;
+    private MapConfigurationSettings mapSettings;
+    private String anticheatMatchId = "waiting";
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        if (PluginConfigurationMigrator.migrate(getConfig())) {
+            saveConfig();
+            getLogger().info("Updated plugin configuration to version "
+                    + PluginConfigurationMigrator.CURRENT_VERSION + ".");
+        }
+        configurationManager = new ConfigurationManager(
+                getDataFolder().toPath(), getClass().getClassLoader(), getLogger());
+        ConfigurationReloadResult configurationResult = configurationManager.initialize();
+        if (!configurationResult.successful()) {
+            getLogger().severe("Annihilation configuration is invalid; plugin startup has been stopped.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        activateConfiguration(configurationManager.active());
+        gameplaySettings = GlobalGameplaySettings.from(configurationManager.active());
+        mapSettings = MapConfigurationSettings.from(configurationManager.active());
+        CoastalMapBootstrap.Result arena = CoastalMapBootstrap.load(
+                this, mapSettings.activeMap(), mapSettings.templateResource());
+        getLogger().info("Coastal arena ready in world '" + arena.world().getName()
+                + "' (template " + arena.installResult().name().toLowerCase(Locale.ROOT) + ").");
+        if (!mapSettings.activeMap().supportsFourTeamMatch()) {
+            getLogger().warning("Map definition '" + mapSettings.activeMap().id()
+                    + "' is not ready for four-team matches; missing verified teams: "
+                    + mapSettings.activeMap().missingRequiredTeams() + ".");
+        }
+        BuilderClass builderClass = new BuilderClass();
+        TransporterClass transporterClass = new TransporterClass();
+        EngineerClass engineerClass = new EngineerClass(
+                pluginKillDeaths::contains, builderClass);
+        BloodmageClass bloodmageClass = new BloodmageClass(transporterClass);
+        MercenaryClass mercenaryClass = new MercenaryClass();
+        SpyClass spyClass = new SpyClass(mercenaryClass);
+        classFramework = ClassFramework.createWithGameServices(
+                this,
+                new SnapshotClassConfigurationSource(configurationManager.active()),
+                LegacyClassCatalog.createRegistry(
+                        new CivilianClass(), new MinerClass(), new ArcherClass(), new WarriorClass(),
+                        new HealerClass(), new HandymanClass(), mercenaryClass, new ScoutClass(),
+                        new AlchemistClass(), new AcrobatClass(), new LumberjackClass(), new PyroClass(),
+                        new ThorClass(), new BerserkerClass(), new AssassinClass(),
+                        new ImmobilizerClass(), new SwapperClass(), new SuccubusClass(),
+                        new ScorpioClass(), new VampireClass(), new DasherClass(),
+                            new TinkererClass(), transporterClass, new BardClass(),
+                            new DefenderClass(), new EnchanterClass(), new FarmerClass(),
+                            builderClass, new NeptuneClass(), new SpiderClass(),
+                            new RiftWalkerClass(), new RobinHoodClass(), new TankClass(),
+                            new SniperClass(), new NinjaClass(), new HunterClass(),
+                            engineerClass, bloodmageClass, spyClass, new WizardClass()),
+                this::getFrameworkClassAccess,
+                player -> List.of(
+                        new NexusTarget(TeamId.RED, redNexusBlock()),
+                        new NexusTarget(TeamId.BLUE, blueNexusBlock())),
+                this::getFrameworkTeam,
+                this::giveExperience,
+                new NexusHealthService() {
+                    @Override
+                    public NexusRepairResult repair(Player source, TeamId team, int amount) {
+                        return repairFrameworkNexus(source, team, amount);
+                    }
+
+                    @Override
+                    public Optional<NexusSnapshot> snapshot(TeamId team) {
+                        return switch (team) {
+                            case RED -> Optional.of(new NexusSnapshot(
+                                    TeamId.RED,
+                                    redNexusBlock(),
+                                    redSpawn(),
+                                    redNexusHp,
+                                    gameplaySettings.maximumNexusHealth()));
+                            case BLUE -> Optional.of(new NexusSnapshot(
+                                    TeamId.BLUE,
+                                    blueNexusBlock(),
+                                    blueSpawn(),
+                                    blueNexusHp,
+                                    gameplaySettings.maximumNexusHealth()));
+                            case YELLOW, GREEN -> Optional.empty();
+                        };
+                    }
+                },
+                new MovementStatusService() {
+                    @Override
+                    public boolean isImmobilized(UUID playerId) {
+                        return false;
+                    }
+
+                    @Override
+                    public boolean isMovementImmune(UUID playerId) {
+                        Player player = Bukkit.getPlayer(playerId);
+                        return player != null
+                                && player.getOpenInventory().getTopInventory().getHolder()
+                                instanceof KitGuiHolder;
+                    }
+                },
+                new RegionService() {
+                    @Override
+                    public boolean isInsidePlayableMap(Location location) {
+                        return isInsideCoastalBounds(location);
+                    }
+
+                    @Override
+                    public boolean isProtectedFor(UUID playerId, Location location) {
+                        return isInCoastalBaseProtection(location)
+                                || isInProtectedZone(location);
+                    }
+
+                    @Override
+                    public boolean isInsideBossArena(Location location) {
+                        Location center = bossArenaSpawn();
+                        return location.getWorld() != null
+                                && location.getWorld().equals(center.getWorld())
+                                && Math.abs(location.getX() - center.getX()) <= 48.0D
+                                && Math.abs(location.getY() - center.getY()) <= 32.0D
+                                && Math.abs(location.getZ() - center.getZ()) <= 48.0D;
+                    }
+                });
+        getLogger().info("Class framework initialized with "
+                + classFramework.registry().size() + " class entries.");
+        loadPlayerData();
+        selectedClasses.forEach((uuid, classId) -> classFramework.players().select(uuid, classId));
+        ensureWorldLoaded(mapSettings.lobbyWorld());
+        ensureWorldLoaded(mapSettings.votingWorld());
+        configureWorldRules();
+        cleanupLobbyVotingEntities();
+        ensureTeam(RED_TEAM, "Red", NamedTextColor.RED);
+        ensureTeam(BLUE_TEAM, "Blue", NamedTextColor.BLUE);
+        resetNexuses();
+        startFairyArmorSync();
+        startStatsApi();
+        prepareResourcePack();
+
+        getCommand("join").setExecutor(this);
+        getCommand("lobby").setExecutor(this);
+        getCommand("nexusreset").setExecutor(this);
+        getCommand("kit").setExecutor(this);
+        getCommand("shop").setExecutor(this);
+        getCommand("xp").setExecutor(this);
+        getCommand("givexp").setExecutor(new AdminXpCommand(
+                this::findAdminXpRecipient,
+                this::addAdminXp));
+        getCommand("cosmetics").setExecutor(this);
+        getCommand("c").setExecutor(this);
+        getCommand("stats").setExecutor(this);
+        getCommand("kill").setExecutor(this);
+        getCommand("portal").setExecutor(this);
+        getCommand("bossloot").setExecutor(this);
+        AnniAdminCommand anniAdminCommand = new AnniAdminCommand(
+                configurationManager, () -> messageService, this::activateConfiguration);
+        getCommand("anni").setExecutor(anniAdminCommand);
+        getCommand("anni").setTabCompleter(anniAdminCommand);
+        getServer().getPluginManager().registerEvents(this, this);
+        getServer().getPluginManager().registerEvents(new AnticheatCompatibilityBridge(this,
+                this::anticheatClassId, () -> anticheatMatchId), this);
+        runtimeInitialized = true;
+        startAnticheatContextSync();
+    }
+
+    private void activateConfiguration(ConfigurationSnapshot snapshot) {
+        messageService = new MessageService(snapshot);
+        themeService = new ThemeService(snapshot);
+        menuDefinitionService = new MenuDefinitionService(snapshot);
+    }
+
+    private void startAnticheatContextSync() {
+        anticheatContextTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            AnticheatIntegration anticheat = getServer().getServicesManager().load(AnticheatIntegration.class);
+            if (anticheat == null || classFramework == null) {
+                return;
+            }
+            String phase = classFramework.phases().current().map(Enum::name).orElse(roundState.name());
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                String classId = classFramework.players().active(player.getUniqueId())
+                        .orElseGet(() -> classFramework.players().selected(player.getUniqueId())).value();
+                String team = getFrameworkTeam(player.getUniqueId()).map(Enum::name).orElse("unknown");
+                anticheat.updatePlayerContext(new PlayerContextRequest(new PlayerKey(player.getUniqueId()),
+                        player.getName(), classId, team, phase, anticheatMatchId));
+            }
+        }, 1L, 10L);
+    }
+
+    private String anticheatClassId(Player player) {
+        if (classFramework == null) return "unknown";
+        return classFramework.players().active(player.getUniqueId())
+                .orElseGet(() -> classFramework.players().selected(player.getUniqueId())).value();
+    }
+
+    @Override
+    public void onDisable() {
+        if (!runtimeInitialized) {
+            configurationManager = null;
+            messageService = null;
+            themeService = null;
+            return;
+        }
+        runtimeInitialized = false;
+        if (anticheatContextTask != null) {
+            anticheatContextTask.cancel();
+            anticheatContextTask = null;
+        }
+        cancelPhaseProgression();
+        if (classFramework != null) {
+            classFramework.shutdown();
+            classFramework = null;
+        }
+        stopStatsApi();
+        cancelEndGameCountdown();
+        if (fairyArmorTask != null) {
+            fairyArmorTask.cancel();
+            fairyArmorTask = null;
+        }
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            setPlayerMaxHealth(player, 20.0D);
+        }
+        stopBossSystem();
+        endRoundToLobby(false);
+        configurationManager = null;
+        messageService = null;
+        themeService = null;
+        menuDefinitionService = null;
+        savePlayerData();
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equalsIgnoreCase("nexusreset")) {
+            return handleNexusReset(sender);
+        }
+
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Component.text("This command can only be used by a player."));
+            return true;
+        }
+
+        if (classFramework != null && classFramework.dispatchClassCommand(
+                player, command.getName(), args)) {
+            return true;
+        }
+
+        if (command.getName().equalsIgnoreCase("join")) {
+            return handleJoin(player, args);
+        }
+
+        if (command.getName().equalsIgnoreCase("lobby")) {
+            return handleLobby(player);
+        }
+
+        if (command.getName().equalsIgnoreCase("kit")) {
+            return handleKit(player, args);
+        }
+
+        if (command.getName().equalsIgnoreCase("shop")) {
+            openShopGui(player);
+            return true;
+        }
+
+        if (command.getName().equalsIgnoreCase("xp")) {
+            player.sendMessage(Component.text("XP: " + getCurrency(player), NamedTextColor.GREEN));
+            return true;
+        }
+
+        if (command.getName().equalsIgnoreCase("cosmetics") || command.getName().equalsIgnoreCase("c")) {
+            openCosmeticsGui(player);
+            return true;
+        }
+
+        if (command.getName().equalsIgnoreCase("stats")) {
+            return handleStatsCommand(player, args);
+        }
+
+        if (command.getName().equalsIgnoreCase("enchants")) {
+            openEnchantsGui(player);
+            return true;
+        }
+
+        if (command.getName().equalsIgnoreCase("prefs") || command.getName().equalsIgnoreCase("preferences")) {
+            openPreferencesKitGui(player);
+            return true;
+        }
+
+        if (command.getName().equalsIgnoreCase("kill")) {
+            return handleKill(player);
+        }
+
+        if (command.getName().equalsIgnoreCase("bossloot")) {
+            return handleBossLoot(player);
+        }
+
+        return false;
+    }
+
+    private boolean handleBossLoot(Player player) {
+        openBossLootMainGui(player);
+        return true;
+    }
+
+    private void openBossLootMainGui(Player player) {
+        Inventory inventory = menuDefinitionService.create(
+                new BossLootGuiHolder(BossLootScreen.MAIN), "boss-loot");
+        player.openInventory(inventory);
+    }
+
+    private void openFairyBossLootGui(Player player) {
+        MenuDefinition menu = menuDefinitionService.require("boss-fairy-loot");
+        Inventory inventory = menuDefinitionService.create(
+                new BossLootGuiHolder(BossLootScreen.FAIRY_WARLORD), "boss-fairy-loot");
+        int index = 0;
+        for (BossLootItem loot : BossLootItem.values()) {
+            inventory.setItem(menu.contentSlots().get(index++), createBossLootPreviewItem(loot));
+        }
+        player.openInventory(inventory);
+    }
+
+    private boolean handleKill(Player player) {
+        if (roundState != RoundState.RUNNING || !isOnArenaTeam(player)) {
+            player.sendMessage(Component.text("You can only use /kill during a game.", NamedTextColor.RED));
+            return true;
+        }
+
+        pluginKillDeaths.add(player.getUniqueId());
+        player.setHealth(0.0D);
+        return true;
+    }
+
+    private boolean handleJoin(Player player, String[] args) {
+        if (args.length != 1) {
+            player.sendMessage(Component.text("Use /join red or /join blue.", NamedTextColor.YELLOW));
+            return true;
+        }
+
+        if (roundState == RoundState.RUNNING || roundState == RoundState.ENDING) {
+            player.sendMessage(Component.text("A game is already running.", NamedTextColor.RED));
+            return true;
+        }
+
+        String choice = args[0].toLowerCase(Locale.ROOT);
+        if (choice.equals("red")) {
+            joinTeam(player, RED_TEAM, NamedTextColor.RED, "You joined Red Team.");
+            return true;
+        }
+
+        if (choice.equals("blue")) {
+            joinTeam(player, BLUE_TEAM, NamedTextColor.BLUE, "You joined Blue Team.");
+            return true;
+        }
+
+        player.sendMessage(Component.text("Use /join red or /join blue.", NamedTextColor.YELLOW));
+        return true;
+    }
+
+    private boolean handleLobby(Player player) {
+        removeFromTeams(player);
+        mapVotes.remove(player.getUniqueId());
+        teleport(player, lobbySpawn());
+        giveLobbyItems(player);
+        player.sendMessage(Component.text("You returned to the lobby.", NamedTextColor.GRAY));
+        player.sendActionBar(Component.text("Returned to Lobby", NamedTextColor.GRAY));
+        updateSidebar();
+        if (roundState == RoundState.COUNTDOWN) {
+            checkCountdownTeams();
+        }
+        return true;
+    }
+
+    private boolean handleKit(Player player, String[] args) {
+        if (args.length == 0) {
+            openKitGui(player);
+            return true;
+        }
+
+        if (args.length == 1) {
+            ClassId classId = parseClassId(args[0]);
+            if (classId != null) {
+                selectClass(player, classId);
+                return true;
+            }
+        }
+
+        player.sendMessage(Component.text("Use /kit <class> or /kit to browse available classes.",
+                NamedTextColor.YELLOW));
+        return true;
+    }
+
+    private boolean handleNexusReset(CommandSender sender) {
+        if (!sender.isOp()) {
+            sender.sendMessage(Component.text("You do not have permission to use this command.", NamedTextColor.RED));
+            return true;
+        }
+
+        cancelPhaseProgression();
+        if (classFramework != null) {
+            classFramework.endRound();
+        }
+        stopBossSystem();
+        resetNexuses();
+        cancelCountdown(false);
+        cancelEndGameCountdown();
+        mapVotes.clear();
+        roundState = RoundState.WAITING;
+        Bukkit.broadcast(Component.text("Nexuses reset.", NamedTextColor.GREEN));
+        return true;
+    }
+
+    private void joinTeam(Player player, String teamName, NamedTextColor color, String message) {
+        removeFromTeams(player);
+
+        Team team = ensureTeam(teamName, teamName.equals(RED_TEAM) ? "Red" : "Blue", color);
+        team.addEntry(player.getName());
+
+        giveLobbyItems(player);
+        player.sendMessage(Component.text(message, color));
+        player.sendActionBar(Component.text(message.replace(".", ""), color));
+        updateSidebar();
+        if (roundState == RoundState.COUNTDOWN) {
+            checkCountdownTeams();
+        } else {
+            checkStartCondition();
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBlockBreak(BlockBreakEvent event) {
+        Location blockLocation = event.getBlock().getLocation();
+        if (isTemporaryBlock(blockLocation)) {
+            event.setCancelled(true);
+            return;
+        }
+
+        NexusTeam earlyNexus = getNexusAt(blockLocation);
+        if (earlyNexus == null && !hasDesiredTool(event.getBlock(),
+                event.getPlayer().getInventory().getItemInMainHand())) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(Component.text(
+                    "Use the correct tool to break this block.", NamedTextColor.RED));
+            return;
+        }
+
+        if (handleGravelBreak(event)) {
+            return;
+        }
+
+        if (handleMelonBreak(event, blockLocation)) {
+            return;
+        }
+
+        NexusTeam nexus = getNexusAt(blockLocation);
+        if (nexus == null) {
+            if (isInCoastalBaseProtection(blockLocation)) {
+                event.setCancelled(true);
+                event.getPlayer().sendActionBar(Component.text("You can't break blocks here.", NamedTextColor.RED));
+                return;
+            }
+
+            if (handleLogBreak(event, blockLocation)) {
+                return;
+            }
+
+            if (handleOreBreak(event, blockLocation)) {
+                return;
+            }
+
+            if (isInProtectedZone(blockLocation)) {
+                event.setCancelled(true);
+                return;
+            }
+            if (roundState == RoundState.RUNNING) {
+                trackRoundBlockChange(blockLocation, event.getBlock().getBlockData());
+            }
+            return;
+        }
+
+        event.setCancelled(true);
+
+        if (roundState != RoundState.RUNNING) {
+            event.getPlayer().sendMessage(Component.text("The game has not started yet.", NamedTextColor.YELLOW));
+            return;
+        }
+
+        Player player = event.getPlayer();
+        boolean redPlayer = isOnTeam(player, RED_TEAM);
+        boolean bluePlayer = isOnTeam(player, BLUE_TEAM);
+
+        if (!redPlayer && !bluePlayer) {
+            player.sendMessage(Component.text("Join a team before attacking a Nexus.", NamedTextColor.YELLOW));
+            return;
+        }
+
+        if ((nexus == NexusTeam.RED && redPlayer) || (nexus == NexusTeam.BLUE && bluePlayer)) {
+            player.sendMessage(Component.text("You cannot damage your own Nexus.", NamedTextColor.RED));
+            return;
+        }
+
+        GamePhase phase = classFramework.phases().current().orElse(GamePhase.PHASE_1);
+        if (!phase.nexusVulnerable()) {
+            player.sendActionBar(Component.text(
+                    "Nexuses cannot be damaged during Phase 1.", NamedTextColor.YELLOW));
+            return;
+        }
+
+        damageNexus(nexus, player);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBlockPlace(BlockPlaceEvent event) {
+        Material placed = event.getItemInHand().getType();
+        if (Tag.LOGS.isTagged(placed)
+                && classFramework.itemTagger().identify(event.getItemInHand()).isEmpty()) {
+            event.setCancelled(true);
+            convertHeldLogsToPlanks(event.getPlayer());
+            return;
+        }
+
+        if (isInCoastalBaseProtection(event.getBlockPlaced().getLocation())
+                || isInProtectedZone(event.getBlockPlaced().getLocation())) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(Component.text("You can't place blocks here.", NamedTextColor.RED));
+            return;
+        }
+
+        if (roundState != RoundState.RUNNING) {
+            return;
+        }
+
+        if (event.getBlockPlaced().getY() > mapSettings.activeMap().maximumBuildY()) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(Component.text(
+                    "You can't build above Y:" + mapSettings.activeMap().maximumBuildY() + ".",
+                    NamedTextColor.RED));
+            return;
+        }
+
+        if (isOutsideCoastalBounds(event.getBlockPlaced().getLocation())) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(Component.text("You can't build outside the map.", NamedTextColor.RED));
+            return;
+        }
+
+        trackRoundBlockChange(event.getBlockPlaced().getLocation(), event.getBlockReplacedState().getBlockData());
+    }
+
+    @EventHandler
+    public void onBlockFromTo(BlockFromToEvent event) {
+        if (!isCoastalWorld(event.getBlock().getLocation())) {
+            return;
+        }
+
+        Material type = event.getBlock().getType();
+        if (type != Material.WATER && type != Material.LAVA) {
+            return;
+        }
+
+        if (isInsideCoastalBounds(event.getBlock().getLocation())
+                && isOutsideCoastalBounds(event.getToBlock().getLocation())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onBlockPhysics(BlockPhysicsEvent event) {
+        if (roundState != RoundState.RUNNING || event.getBlock().getType() != Material.GRAVEL) {
+            return;
+        }
+
+        if (isCoastalWorld(event.getBlock().getLocation())) {
+            event.setCancelled(true);
+        }
+    }
+
+    private boolean handleLogBreak(BlockBreakEvent event, Location blockLocation) {
+        if (roundState != RoundState.RUNNING) {
+            return false;
+        }
+
+        Material material = event.getBlock().getType();
+        if (!Tag.LOGS.isTagged(material)) {
+            return false;
+        }
+
+        Location key = blockLocation.toBlockLocation();
+        event.setCancelled(true);
+        trackRoundBlockChange(event.getBlock().getLocation(), event.getBlock().getBlockData());
+        respawningOres.put(key, material);
+        publishResourceMiningRule(event.getPlayer(), key);
+        event.getBlock().setType(Material.AIR);
+        classFramework.logRewards().award(event.getPlayer(), oakLogVariant(material), 1);
+        classFramework.resourceExperience().award(event.getPlayer(), 1);
+
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            Material logType = respawningOres.remove(key);
+            World world = key.getWorld();
+            if (logType == null || world == null) {
+                return;
+            }
+            if (world.getBlockAt(key).getType() == Material.AIR) {
+                world.getBlockAt(key).setType(logType);
+            }
+        }, 10L * 20L);
+
+        return true;
+    }
+
+    private Material getLogPlanks(Material log) {
+        String name = log.name();
+        if (name.contains("SPRUCE"))
+            return Material.SPRUCE_PLANKS;
+        if (name.contains("BIRCH"))
+            return Material.BIRCH_PLANKS;
+        if (name.contains("JUNGLE"))
+            return Material.JUNGLE_PLANKS;
+        if (name.contains("DARK_OAK"))
+            return Material.DARK_OAK_PLANKS;
+        if (name.contains("ACACIA"))
+            return Material.ACACIA_PLANKS;
+        if (name.contains("MANGROVE"))
+            return Material.MANGROVE_PLANKS;
+        if (name.contains("CHERRY"))
+            return Material.CHERRY_PLANKS;
+        if (name.contains("BAMBOO"))
+            return Material.BAMBOO_PLANKS;
+        if (name.contains("CRIMSON"))
+            return Material.CRIMSON_PLANKS;
+        if (name.contains("WARPED"))
+            return Material.WARPED_PLANKS;
+        return Material.OAK_PLANKS; // Oak logs, oak wood, any future wood defaults to oak
+    }
+
+    static Material oakLogVariant(Material material) {
+        String name = material.name();
+        if (name.startsWith("STRIPPED_") && (name.endsWith("_WOOD") || name.endsWith("_HYPHAE"))) {
+            return Material.STRIPPED_OAK_WOOD;
+        }
+        if (name.startsWith("STRIPPED_")) {
+            return Material.STRIPPED_OAK_LOG;
+        }
+        if (name.endsWith("_WOOD") || name.endsWith("_HYPHAE")) {
+            return Material.OAK_WOOD;
+        }
+        return Material.OAK_LOG;
+    }
+
+    private boolean handleGravelBreak(BlockBreakEvent event) {
+        Location key = event.getBlock().getLocation().toBlockLocation();
+        if (roundState != RoundState.RUNNING || event.getBlock().getType() != Material.GRAVEL) {
+            return false;
+        }
+
+        event.setCancelled(true);
+        trackRoundBlockChange(event.getBlock().getLocation(), event.getBlock().getBlockData());
+        respawningOres.put(key, Material.GRAVEL);
+        publishResourceMiningRule(event.getPlayer(), key);
+        event.getBlock().setType(Material.COBBLESTONE);
+        giveGravelReward(event.getPlayer());
+
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            Material originalType = respawningOres.remove(key);
+            World world = key.getWorld();
+            if (originalType == null || world == null) {
+                return;
+            }
+
+            if (world.getBlockAt(key).getType() == Material.COBBLESTONE) {
+                world.getBlockAt(key).setType(originalType);
+            }
+        }, 10L * 20L);
+
+        return true;
+    }
+
+    private void giveGravelReward(Player player) {
+        Material reward = getRandomGravelReward();
+        if (reward != null) {
+            int amount = ThreadLocalRandom.current().nextInt(1, 5);
+            player.getInventory().addItem(new ItemStack(reward, amount));
+        }
+        classFramework.resourceExperience().award(player, 1);
+    }
+
+    private Material getRandomGravelReward() {
+        if (ThreadLocalRandom.current().nextDouble() >= 0.65D) {
+            return null;
+        }
+
+        Material[] rewards = {
+                Material.FLINT,
+                Material.BONE,
+                Material.FEATHER,
+                Material.STRING
+        };
+        return rewards[ThreadLocalRandom.current().nextInt(rewards.length)];
+    }
+
+    private boolean handleMelonBreak(BlockBreakEvent event, Location blockLocation) {
+        Location key = blockLocation.toBlockLocation();
+        if (roundState != RoundState.RUNNING || event.getBlock().getType() != Material.MELON) {
+            return false;
+        }
+
+        event.setCancelled(true);
+        trackRoundBlockChange(event.getBlock().getLocation(), event.getBlock().getBlockData());
+        respawningOres.put(key, Material.MELON);
+        publishResourceMiningRule(event.getPlayer(), key);
+        event.getBlock().setType(Material.AIR);
+        int slices = ThreadLocalRandom.current().nextInt(4, 10);
+        event.getPlayer().getInventory().addItem(new ItemStack(Material.MELON_SLICE, slices));
+
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            Material originalType = respawningOres.remove(key);
+            World world = key.getWorld();
+            if (originalType == null || world == null) {
+                return;
+            }
+
+            if (world.getBlockAt(key).getType() == Material.AIR) {
+                world.getBlockAt(key).setType(originalType);
+            }
+        }, 10L * 20L);
+
+        return true;
+    }
+
+    private boolean handleOreBreak(BlockBreakEvent event, Location blockLocation) {
+        Location key = blockLocation.toBlockLocation();
+        if (roundState != RoundState.RUNNING) {
+            return false;
+        }
+
+        Material originalType = event.getBlock().getType();
+        long respawnTicks = getOreRespawnTicks(originalType);
+        if (respawnTicks <= 0L) {
+            return false;
+        }
+
+        event.setCancelled(true);
+
+        Player player = event.getPlayer();
+        if (!hasRequiredPickaxe(player, originalType)) {
+            player.sendActionBar(Component.text(
+                    "Requires a " + getRequiredPickaxeName(originalType) + " or better.", NamedTextColor.RED));
+            return true;
+        }
+
+        trackRoundBlockChange(event.getBlock().getLocation(), event.getBlock().getBlockData());
+        respawningOres.put(key, originalType);
+        publishResourceMiningRule(player, key);
+        event.getBlock().setType(Material.COBBLESTONE);
+        giveOreReward(player, originalType);
+
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            Material oreType = respawningOres.remove(key);
+            World world = key.getWorld();
+            if (oreType == null || world == null) {
+                return;
+            }
+
+            if (classFramework != null) {
+                classFramework.onResourceRegeneration(key);
+            }
+            if (world.getBlockAt(key).getType() == Material.COBBLESTONE) {
+                world.getBlockAt(key).setType(oreType);
+            }
+        }, respawnTicks);
+
+        return true;
+    }
+
+    private boolean isTemporaryBlock(Location location) {
+        return respawningOres.containsKey(location.toBlockLocation());
+    }
+
+    private void publishResourceMiningRule(Player player, Location block) {
+        AnticheatIntegration anticheat = getServer().getServicesManager().load(AnticheatIntegration.class);
+        if (anticheat == null || block.getWorld() == null) return;
+        String classId = anticheatClassId(player);
+        anticheat.registerMiningModifier(new dev.annihilation.anticheat.api.MiningModifierRequest(
+                new PlayerKey(player.getUniqueId()),
+                new dev.annihilation.anticheat.api.ActionSource(getName(),
+                        classId + "_resource_regeneration", anticheatMatchId),
+                new dev.annihilation.anticheat.api.ActionLifetime(java.time.Duration.ofSeconds(2)),
+                dev.annihilation.anticheat.api.MiningModifierType.RESOURCE_REGENERATION,
+                new dev.annihilation.anticheat.api.WorldKey(block.getWorld().getKey().toString()),
+                block.getBlockX(), block.getBlockY(), block.getBlockZ(), 1.0D,
+                "Annihilation infinite resource node replaces the mined block"));
+    }
+
+    private void convertHeldLogsToPlanks(Player player) {
+        ItemStack hand = player.getInventory().getItemInMainHand();
+        if (hand == null || !Tag.LOGS.isTagged(hand.getType())) {
+            return;
+        }
+
+        Material planks = getLogPlanks(hand.getType());
+        int logCount = hand.getAmount();
+        player.getInventory().setItemInMainHand(null);
+        player.getInventory().addItem(new ItemStack(planks, logCount * 4));
+        player.sendActionBar(Component.text("Converted logs to planks.", NamedTextColor.GREEN));
+    }
+
+    private boolean areOnSamePluginTeam(Player first, Player second) {
+        return (isOnTeam(first, RED_TEAM) && isOnTeam(second, RED_TEAM))
+                || (isOnTeam(first, BLUE_TEAM) && isOnTeam(second, BLUE_TEAM));
+    }
+
+    private boolean areEnemyPluginTeams(Player first, Player second) {
+        return (isOnTeam(first, RED_TEAM) && isOnTeam(second, BLUE_TEAM))
+                || (isOnTeam(first, BLUE_TEAM) && isOnTeam(second, RED_TEAM));
+    }
+
+    private void startFairyArmorSync() {
+        if (fairyArmorTask != null) {
+            fairyArmorTask.cancel();
+        }
+
+        fairyArmorTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                syncFairyArmorHealth(player);
+            }
+        }, 20L, 20L);
+    }
+
+    private void giveOreReward(Player player, Material oreType) {
+        Material rewardType = getOreRewardMaterial(oreType);
+        if (hasAutoSmelt(player.getInventory().getItemInMainHand())) {
+            rewardType = getAutoSmeltRewardMaterial(oreType);
+        }
+        classFramework.oreRewards().award(player, oreType, rewardType, 1);
+        classFramework.resourceExperience().award(player, getOreXp(oreType));
+    }
+
+    private Material getOreRewardMaterial(Material oreType) {
+        return switch (oreType) {
+            case COAL_ORE, DEEPSLATE_COAL_ORE -> Material.COAL;
+            case IRON_ORE, DEEPSLATE_IRON_ORE -> Material.RAW_IRON;
+            case GOLD_ORE, DEEPSLATE_GOLD_ORE -> Material.RAW_GOLD;
+            case REDSTONE_ORE, DEEPSLATE_REDSTONE_ORE -> Material.REDSTONE;
+            case LAPIS_ORE, DEEPSLATE_LAPIS_ORE -> Material.LAPIS_LAZULI;
+            case DIAMOND_ORE, DEEPSLATE_DIAMOND_ORE -> Material.DIAMOND;
+            case EMERALD_ORE, DEEPSLATE_EMERALD_ORE -> Material.EMERALD;
+            default -> oreType;
+        };
+    }
+
+    private Material getAutoSmeltRewardMaterial(Material oreType) {
+        return switch (oreType) {
+            case IRON_ORE, DEEPSLATE_IRON_ORE -> Material.IRON_INGOT;
+            case GOLD_ORE, DEEPSLATE_GOLD_ORE -> Material.GOLD_INGOT;
+            default -> getOreRewardMaterial(oreType);
+        };
+    }
+
+    private long getOreRespawnTicks(Material material) {
+        return switch (material) {
+            case COAL_ORE, DEEPSLATE_COAL_ORE -> 10L * 20L;
+            case IRON_ORE, DEEPSLATE_IRON_ORE -> 15L * 20L;
+            case GOLD_ORE, DEEPSLATE_GOLD_ORE,
+                    REDSTONE_ORE, DEEPSLATE_REDSTONE_ORE,
+                    LAPIS_ORE, DEEPSLATE_LAPIS_ORE ->
+                20L * 20L;
+            case DIAMOND_ORE, DEEPSLATE_DIAMOND_ORE,
+                    EMERALD_ORE, DEEPSLATE_EMERALD_ORE ->
+                30L * 20L;
+            default -> 0L;
+        };
+    }
+
+    private int getOreXp(Material oreType) {
+        // Local balance override: ore experience is half of the original progression table.
+        return switch (oreType) {
+            case COAL_ORE, DEEPSLATE_COAL_ORE -> 5;
+            case IRON_ORE, DEEPSLATE_IRON_ORE -> 10;
+            case GOLD_ORE, DEEPSLATE_GOLD_ORE -> 10;
+            case REDSTONE_ORE, DEEPSLATE_REDSTONE_ORE -> 10;
+            case LAPIS_ORE, DEEPSLATE_LAPIS_ORE -> 10;
+            case DIAMOND_ORE, DEEPSLATE_DIAMOND_ORE -> 15;
+            case EMERALD_ORE, DEEPSLATE_EMERALD_ORE -> 17;
+            default -> 1;
+        };
+    }
+
+    private boolean hasDesiredTool(Block block, ItemStack item) {
+        Material material = block.getType();
+        Material tool = item == null ? Material.AIR : item.getType();
+        return hasDesiredTool(material, tool, getNexusAt(block.getLocation()) != null);
+    }
+
+    static boolean hasDesiredTool(Material material, Material tool, boolean nexus) {
+        if (Tag.LOGS.isTagged(material) || Tag.PLANKS.isTagged(material) || nexus) {
+            return true;
+        }
+        if (material == Material.COBWEB) {
+            return tool == Material.SHEARS || tool.name().endsWith("_SWORD");
+        }
+        if (Tag.LEAVES.isTagged(material) && tool.name().endsWith("_SWORD")) {
+            return true;
+        }
+        if (Tag.MINEABLE_PICKAXE.isTagged(material)) {
+            return tool.name().endsWith("_PICKAXE");
+        }
+        if (Tag.MINEABLE_SHOVEL.isTagged(material)) {
+            return tool.name().endsWith("_SHOVEL");
+        }
+        if (Tag.MINEABLE_AXE.isTagged(material)) {
+            return tool.name().endsWith("_AXE");
+        }
+        if (Tag.MINEABLE_HOE.isTagged(material)) {
+            return tool.name().endsWith("_HOE");
+        }
+        return true;
+    }
+
+    private boolean hasRequiredPickaxe(Player player, Material oreType) {
+        Material tool = player.getInventory().getItemInMainHand().getType();
+        return switch (oreType) {
+            case IRON_ORE, DEEPSLATE_IRON_ORE ->
+                tool == Material.STONE_PICKAXE || tool == Material.IRON_PICKAXE
+                        || tool == Material.DIAMOND_PICKAXE || tool == Material.NETHERITE_PICKAXE;
+            case GOLD_ORE, DEEPSLATE_GOLD_ORE,
+                    REDSTONE_ORE, DEEPSLATE_REDSTONE_ORE,
+                    LAPIS_ORE, DEEPSLATE_LAPIS_ORE,
+                    DIAMOND_ORE, DEEPSLATE_DIAMOND_ORE,
+                    EMERALD_ORE, DEEPSLATE_EMERALD_ORE ->
+                tool == Material.IRON_PICKAXE
+                        || tool == Material.DIAMOND_PICKAXE || tool == Material.NETHERITE_PICKAXE;
+            default -> true; // Coal and others: any tool is fine
+        };
+    }
+
+    private String getRequiredPickaxeName(Material oreType) {
+        return switch (oreType) {
+            case IRON_ORE, DEEPSLATE_IRON_ORE -> "Stone Pickaxe";
+            case GOLD_ORE, DEEPSLATE_GOLD_ORE,
+                    REDSTONE_ORE, DEEPSLATE_REDSTONE_ORE,
+                    LAPIS_ORE, DEEPSLATE_LAPIS_ORE,
+                    DIAMOND_ORE, DEEPSLATE_DIAMOND_ORE,
+                    EMERALD_ORE, DEEPSLATE_EMERALD_ORE ->
+                "Iron Pickaxe";
+            default -> "Pickaxe";
+        };
+    }
+
+    @EventHandler
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (event.getView().getTopInventory().getType() == InventoryType.BREWING
+                && event.getRawSlot() == 4) {
+            event.setCancelled(true);
+            ensureBrewingFuel(event.getView().getTopInventory());
+            return;
+        }
+        if (event.getInventory().getHolder() instanceof ShopGuiHolder) {
+            event.setCancelled(true);
+            if (event.getWhoClicked() instanceof Player player) {
+                handleShopClick(player, event.getCurrentItem());
+            }
+            return;
+        }
+
+        if (event.getInventory().getHolder() instanceof TeamGuiHolder) {
+            event.setCancelled(true);
+            if (event.getWhoClicked() instanceof Player player) {
+                handleTeamClick(player, event.getSlot());
+            }
+            return;
+        }
+
+        if (event.getInventory().getHolder() instanceof MapVoteGuiHolder) {
+            event.setCancelled(true);
+            if (event.getWhoClicked() instanceof Player player) {
+                handleMapVoteClick(player, event.getCurrentItem());
+            }
+            return;
+        }
+
+        if (event.getInventory().getHolder() instanceof CosmeticsGuiHolder holder) {
+            event.setCancelled(true);
+            if (event.getWhoClicked() instanceof Player player) {
+                handleCosmeticsClick(player, holder.category, event.getSlot());
+            }
+            return;
+        }
+
+        if (event.getInventory().getHolder() instanceof StatsGuiHolder) {
+            event.setCancelled(true);
+            return;
+        }
+
+        if (event.getInventory().getHolder() instanceof EnchantsGuiHolder) {
+            event.setCancelled(true);
+            return;
+        }
+
+        if (event.getInventory().getHolder() instanceof BossLootGuiHolder) {
+            event.setCancelled(true);
+            if (event.getWhoClicked() instanceof Player player
+                    && event.getRawSlot() < event.getView().getTopInventory().getSize()) {
+                handleBossLootClick(player, event.getInventory().getHolder(), event.getSlot());
+            }
+            return;
+        }
+
+        if (event.getInventory().getHolder() instanceof PreferencesKitGuiHolder) {
+            event.setCancelled(true);
+            if (event.getWhoClicked() instanceof Player player) {
+                handlePreferencesKitClick(player, event.getCurrentItem());
+            }
+            return;
+        }
+
+        if (event.getInventory().getHolder() instanceof PreferencesLayoutHolder holder) {
+            if (event.getRawSlot() >= event.getView().getTopInventory().getSize()
+                    || event.isShiftClick()
+                    || event.getClick() == ClickType.DROP
+                    || event.getClick() == ClickType.CONTROL_DROP
+                    || event.getHotbarButton() >= 0
+                    || (event.getCursor() != null && !event.getCursor().getType().isAir()
+                            && getKitItemId(event.getCursor()) == null)) {
+                event.setCancelled(true);
+            }
+            return;
+        }
+
+        if (event.getInventory().getHolder() instanceof KitGuiHolder) {
+            event.setCancelled(true);
+            if (!(event.getWhoClicked() instanceof Player player)) {
+                return;
+            }
+            ItemStack clicked = event.getCurrentItem();
+            ClassId classId = getMenuClassId(clicked);
+            if (classId != null) {
+                selectClass(player, classId);
+                player.closeInventory();
+            }
+            return;
+        }
+
+        // Prevent manually removing lapis from the enchanting table lapis slot
+        if (event.getInventory().getType() == InventoryType.ENCHANTING && event.getRawSlot() == 1) {
+            event.setCancelled(true);
+            return;
+        }
+
+        if (isLobbyItem(event.getCurrentItem()) || isLobbyItem(event.getCursor())) {
+            event.setCancelled(true);
+            return;
+        }
+
+        if (event.getWhoClicked() instanceof Player player) {
+            int hotbarButton = event.getHotbarButton();
+            if (hotbarButton >= 0 && isLobbyItem(player.getInventory().getItem(hotbarButton))) {
+                event.setCancelled(true);
+                return;
+            }
+
+            if (event.getClick() == ClickType.SWAP_OFFHAND && isLobbyItem(player.getInventory().getItemInOffHand())) {
+                event.setCancelled(true);
+                return;
+            }
+
+            int topInventorySize = event.getView().getTopInventory().getSize();
+            boolean externalInventoryOpen = event.getView().getTopInventory().getType() != InventoryType.CRAFTING;
+            if (externalInventoryOpen) {
+                boolean movingKitItemIntoTop = event.getRawSlot() < topInventorySize
+                        && (isKitDefaultItem(event.getCursor())
+                                || (event.getHotbarButton() >= 0
+                                        && isKitDefaultItem(player.getInventory().getItem(event.getHotbarButton())))
+                                || (event.getClick() == ClickType.SWAP_OFFHAND
+                                        && isKitDefaultItem(player.getInventory().getItemInOffHand())));
+                boolean shiftMovingKitItem = event.isShiftClick() && isKitDefaultItem(event.getCurrentItem());
+                if (movingKitItemIntoTop || shiftMovingKitItem) {
+                    event.setCancelled(true);
+                    player.sendActionBar(Component.text("Kit items stay in your inventory.", NamedTextColor.GRAY));
+                    return;
+                }
+            }
+
+            if (event.isShiftClick()
+                    && isKitAbilityItem(event.getCurrentItem())
+                    && event.getView().getTopInventory().getType() != InventoryType.CRAFTING) {
+                event.setCancelled(true);
+                player.sendActionBar(Component.text("Ability items stay in your inventory.", NamedTextColor.GRAY));
+                return;
+            }
+
+            if (isKitAbilityItem(event.getCurrentItem()) || isKitAbilityItem(event.getCursor())) {
+                if (!isPlayerInventorySlot(event.getRawSlot(), event.getView().getTopInventory().getSize())) {
+                    event.setCancelled(true);
+                    player.sendActionBar(Component.text("Ability items stay in your inventory.", NamedTextColor.GRAY));
+                    return;
+                }
+            }
+
+            if (hotbarButton >= 0
+                    && isKitAbilityItem(player.getInventory().getItem(hotbarButton))
+                    && !isPlayerInventorySlot(event.getRawSlot(), event.getView().getTopInventory().getSize())) {
+                event.setCancelled(true);
+                player.sendActionBar(Component.text("Ability items stay in your inventory.", NamedTextColor.GRAY));
+                return;
+            }
+
+            if (event.getClick() == ClickType.SWAP_OFFHAND
+                    && isKitAbilityItem(player.getInventory().getItemInOffHand())) {
+                event.setCancelled(true);
+            }
+        }
+    }
+
+    @EventHandler
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getType() == InventoryType.BREWING
+                && event.getRawSlots().contains(4)) {
+            event.setCancelled(true);
+            ensureBrewingFuel(event.getView().getTopInventory());
+            return;
+        }
+        if (event.getInventory().getHolder() instanceof BossLootGuiHolder) {
+            event.setCancelled(true);
+            return;
+        }
+
+        if (event.getInventory().getHolder() instanceof PreferencesLayoutHolder) {
+            int topInventorySize = event.getView().getTopInventory().getSize();
+            for (int rawSlot : event.getRawSlots()) {
+                if (rawSlot >= topInventorySize) {
+                    event.setCancelled(true);
+                    return;
+                }
+            }
+        }
+
+        if (isLobbyItem(event.getOldCursor())) {
+            event.setCancelled(true);
+            return;
+        }
+
+        if (isKitAbilityItem(event.getOldCursor())) {
+            int topInventorySize = event.getView().getTopInventory().getSize();
+            for (int rawSlot : event.getRawSlots()) {
+                if (!isPlayerInventorySlot(rawSlot, topInventorySize)) {
+                    event.setCancelled(true);
+                    return;
+                }
+            }
+        }
+
+        if (isKitDefaultItem(event.getOldCursor())
+                && event.getView().getTopInventory().getType() != InventoryType.CRAFTING) {
+            int topInventorySize = event.getView().getTopInventory().getSize();
+            for (int rawSlot : event.getRawSlots()) {
+                if (rawSlot < topInventorySize) {
+                    event.setCancelled(true);
+                    return;
+                }
+            }
+        }
+    }
+
+    @EventHandler
+    public void onCraftItem(CraftItemEvent event) {
+        if (!(event.getInventory() instanceof CraftingInventory craftingInventory)) {
+            return;
+        }
+
+        for (ItemStack item : craftingInventory.getMatrix()) {
+            if (isKitDefaultItem(item) || isLobbyItem(item)) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+    }
+
+    @EventHandler
+    public void onInventoryOpen(InventoryOpenEvent event) {
+        if (event.getInventory().getType() == InventoryType.ENCHANTING) {
+            fillEnchantLapis(event.getInventory());
+        } else if (event.getInventory().getType() == InventoryType.BREWING) {
+            ensureBrewingFuel(event.getInventory());
+        }
+    }
+
+    @EventHandler
+    public void onBrew(BrewEvent event) {
+        ensureBrewingFuel(event.getContents());
+        Bukkit.getScheduler().runTask(this, () -> ensureBrewingFuel(event.getContents()));
+    }
+
+    private void ensureBrewingFuel(Inventory inventory) {
+        if (inventory instanceof BrewerInventory brewer) {
+            brewer.setFuel(new ItemStack(Material.BLAZE_POWDER, 64));
+        }
+    }
+
+    @EventHandler
+    public void onInventoryClose(InventoryCloseEvent event) {
+        if (event.getInventory().getHolder() instanceof PreferencesLayoutHolder holder
+                && event.getPlayer() instanceof Player player) {
+            saveKitLayout(player, holder.classId, event.getInventory());
+            return;
+        }
+
+        if (event.getInventory().getType() == InventoryType.ENCHANTING) {
+            event.getInventory().setItem(1, null);
+        }
+    }
+
+    @EventHandler
+    public void onEnchantItem(EnchantItemEvent event) {
+        if (isKitDefaultItem(event.getItem())) {
+            event.setCancelled(true);
+            event.getEnchanter().sendActionBar(Component.text("Kit items cannot be enchanted.", NamedTextColor.RED));
+            return;
+        }
+
+        int fullLevelCost = Math.max(event.getLevelHint(), event.getExpLevelCost());
+        if (event.getEnchanter().getLevel() < fullLevelCost) {
+            event.setCancelled(true);
+            event.getEnchanter().sendActionBar(Component.text("Not enough levels.", NamedTextColor.RED));
+            return;
+        }
+
+        event.setExpLevelCost(0);
+        // Lapis is consumed when enchanting; restore it on the next tick
+        Inventory inv = event.getInventory();
+        Player enchanter = event.getEnchanter();
+        ItemStack enchantedItem = event.getItem();
+        Bukkit.getScheduler().runTask(this, () -> {
+            chargeFullEnchantLevelCost(enchanter, fullLevelCost);
+            maybeApplyCustomEnchant(enchanter, enchantedItem, fullLevelCost);
+            fillEnchantLapis(inv);
+        });
+    }
+
+    @EventHandler
+    public void onPrepareAnvil(PrepareAnvilEvent event) {
+        ItemStack result = event.getResult();
+        if (result == null || result.getType().isAir()) {
+            return;
+        }
+
+        ItemStack left = event.getInventory().getFirstItem();
+        ItemStack right = event.getInventory().getSecondItem();
+        if (left == null || right == null) {
+            return;
+        }
+
+        if (isKitDefaultItem(left) || isKitDefaultItem(right)) {
+            event.setResult(null);
+            return;
+        }
+
+        boolean changed = false;
+        if (isPickaxe(result.getType()) && (hasAutoSmelt(left) || hasAutoSmelt(right)) && !hasAutoSmelt(result)) {
+            applyAutoSmelt(result);
+            changed = true;
+        }
+
+        if (isThorWeapon(result.getType())) {
+            int mergedThorLevel = mergeThorLevels(getThorLevel(left), getThorLevel(right));
+            if (mergedThorLevel > getThorLevel(result)) {
+                applyThor(result, mergedThorLevel);
+                changed = true;
+            }
+        }
+
+        if (isArmor(result.getType())) {
+            int mergedReplenishLevel = mergeThorLevels(getReplenishLevel(left), getReplenishLevel(right));
+            if (mergedReplenishLevel > getReplenishLevel(result)) {
+                applyReplenish(result, mergedReplenishLevel);
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            event.setResult(result);
+        }
+    }
+
+    private void fillEnchantLapis(Inventory inventory) {
+        inventory.setItem(1, new ItemStack(Material.LAPIS_LAZULI, 64));
+    }
+
+    private void handleShopClick(Player player, ItemStack clicked) {
+        ClassId classId = getMenuClassId(clicked);
+        if (classId == null || classFramework.registry().find(classId).isEmpty()) {
+            return;
+        }
+
+        ensureDefaultKits(player);
+        if (canUseClass(player, classId)) {
+            selectClass(player, classId);
+            player.closeInventory();
+            return;
+        }
+
+        ClassMetadata metadata = classFramework.registry().require(classId).metadata();
+        Integer cost = getPurchaseCost(metadata.unlockRequirement());
+        if (cost == null) {
+            player.sendMessage(Component.text(
+                    metadata.displayName() + " unlocks with " + metadata.unlockRequirement().description() + ".",
+                    NamedTextColor.RED));
+            return;
+        }
+
+        if (!spendCurrency(player, cost)) {
+            player.sendMessage(Component.text("Not enough XP. Need " + cost + " XP.", NamedTextColor.RED));
+            player.sendActionBar(Component.text("Need " + cost + " XP", NamedTextColor.RED));
+            return;
+        }
+
+        ownedClasses.get(player.getUniqueId()).add(classId);
+        savePlayerData();
+        selectClass(player, classId);
+        player.closeInventory();
+        player.sendMessage(Component.text("Purchased " + metadata.displayName() + " for " + cost + " XP.",
+                NamedTextColor.GREEN));
+        player.sendActionBar(Component.text("Purchased " + metadata.displayName(), NamedTextColor.GREEN));
+    }
+
+    @EventHandler
+    public void onPlayerInteract(PlayerInteractEvent event) {
+        Action action = event.getAction();
+        if (event.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
+
+        Player player = event.getPlayer();
+        ItemStack heldItem = event.getItem();
+
+        if ((action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK)
+                && heldItem != null
+                && Tag.LOGS.isTagged(heldItem.getType())
+                && classFramework.itemTagger().identify(heldItem).isEmpty()) {
+            event.setCancelled(true);
+            convertHeldLogsToPlanks(player);
+            return;
+        }
+
+        if ((action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) && isLobbyItem(heldItem)) {
+            event.setCancelled(true);
+            if (heldItem.getType() == Material.NETHER_STAR && isInLobbyWorld(player)) {
+                joinVotingLobby(player);
+            } else if (heldItem.getType() == Material.FEATHER) {
+                openKitGui(player);
+            } else if (heldItem.getType() == Material.NETHER_STAR) {
+                openTeamGui(player);
+            } else if (heldItem.getType() == Material.FILLED_MAP) {
+                openMapVoteGui(player);
+            }
+            return;
+        }
+
+        if ((action == Action.RIGHT_CLICK_BLOCK || action == Action.LEFT_CLICK_BLOCK)
+                && event.getClickedBlock() != null) {
+            if (isInProtectedZone(event.getClickedBlock().getLocation())) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+
+        if (roundState != RoundState.RUNNING) {
+            return;
+        }
+
+        if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+
+        if (heldItem == null) {
+            return;
+        }
+
+        if (getBossLootId(heldItem).equals(BossLootItem.FAIRY_PICKAXE.modelId)) {
+            event.setCancelled(true);
+            activateFairyHaste(player);
+        }
+    }
+
+    @EventHandler
+    public void onPlayerInteractEntity(PlayerInteractEntityEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || roundState != RoundState.RUNNING) {
+            return;
+        }
+
+        if (!(event.getRightClicked() instanceof Player target)) {
+            return;
+        }
+
+        Player player = event.getPlayer();
+        if (player.equals(target) || !areOnSamePluginTeam(player, target)) {
+            return;
+        }
+
+        String bossLootId = getBossLootId(player.getInventory().getItemInMainHand());
+        if (bossLootId.equals(BossLootItem.FAIRY_SWORD.modelId)) {
+            event.setCancelled(true);
+            activateFairyBlessing(player, target);
+        } else if (bossLootId.equals(BossLootItem.FAIRY_AXE.modelId)) {
+            event.setCancelled(true);
+            activateFairyReprieve(player, target);
+        }
+    }
+
+    @EventHandler
+    public void onEntityShootBow(EntityShootBowEvent event) {
+        if (event.getEntity() instanceof Player
+                && getBossLootId(event.getBow()).equals(BossLootItem.FAIRY_BOW.modelId)) {
+            event.getProjectile().getPersistentDataContainer().set(fairyBowProjectileKey, PersistentDataType.BYTE,
+                    (byte) 1);
+        }
+    }
+
+    @EventHandler
+    public void onPlayerMove(PlayerMoveEvent event) {
+        if (roundState != RoundState.RUNNING) {
+            return;
+        }
+
+        handleBossPortalMove(event.getPlayer());
+
+    }
+
+    private void handleBossPortalMove(Player player) {
+        if (!bossPortalActive || activeBossId == null || !isOnArenaTeam(player)) {
+            return;
+        }
+
+        Location location = player.getLocation();
+        if (!isCoastalWorld(location)) {
+            return;
+        }
+
+        Location feet = location.toBlockLocation();
+        Location below = feet.clone().subtract(0, 1, 0).toBlockLocation();
+        if (isBossPortalBlock(feet) || isBossPortalBlock(below)) {
+            teleport(player, bossArenaSpawn());
+            player.sendActionBar(Component.text("Entered the boss arena.", NamedTextColor.LIGHT_PURPLE));
+        }
+    }
+
+    @EventHandler
+    public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
+        if (event.getEntity() instanceof Player victim
+                && isNoCombatWorld(victim.getWorld())) {
+            event.setCancelled(true);
+            return;
+        }
+
+        // Resolve attacking player (direct hit or projectile)
+        Player attacker = event.getDamageSource().getCausingEntity() instanceof Player p ? p : null;
+        if (attacker == null && event.getDamager() instanceof Player p) {
+            attacker = p;
+        } else if (event.getDamager() instanceof Projectile proj && proj.getShooter() instanceof Player p) {
+            attacker = p;
+        }
+
+        if (attacker == null) {
+            return; // Not a player attack — don't interfere
+        }
+
+        int fairyArmorPieces = countEquippedFairyArmor(attacker);
+        if (fairyArmorPieces > 0) {
+            double multiplier = Math.max(0.0D, 1.0D
+                    - (fairyArmorPieces * gameplaySettings.fairyArmorDamagePenaltyPerPiece()));
+            event.setDamage(event.getDamage() * multiplier);
+        }
+
+        // PvP requires: game running AND both parties on a team
+        if (event.getEntity() instanceof Player victim) {
+            boolean attackerOnTeam = isOnTeam(attacker, RED_TEAM) || isOnTeam(attacker, BLUE_TEAM);
+            boolean victimOnTeam = isOnTeam(victim, RED_TEAM) || isOnTeam(victim, BLUE_TEAM);
+            if (roundState != RoundState.RUNNING || !attackerOnTeam || !victimOnTeam) {
+                event.setCancelled(true);
+                return;
+            }
+            if (areEnemyPluginTeams(attacker, victim)) {
+                long grappleBlockedUntil = System.currentTimeMillis() + gameplaySettings.combatTag().toMillis();
+                combatTaggedUntil.put(victim.getUniqueId(), grappleBlockedUntil);
+                combatTaggedUntil.put(attacker.getUniqueId(), grappleBlockedUntil);
+                damageAttributions.put(victim.getUniqueId(), new DamageAttribution(
+                        attacker.getUniqueId(), System.currentTimeMillis() + 15_000L));
+            }
+            tryTriggerReplenish(victim);
+        }
+
+        if (event.getEntity() instanceof Player victim) {
+            tryTriggerThor(attacker, victim);
+            tryTriggerFairyBowLift(event, attacker, victim);
+        }
+
+        if (!event.isCancelled() && isNexusBoss(event.getEntity())) {
+            Bukkit.getScheduler().runTask(this, () -> updateNexusBossBar(event.getEntity()));
+        }
+    }
+
+    @EventHandler
+    public void onEntityDamage(EntityDamageEvent event) {
+        if (isNexusBoss(event.getEntity()) && !event.isCancelled()) {
+            Bukkit.getScheduler().runTask(this, () -> updateNexusBossBar(event.getEntity()));
+        }
+
+    }
+
+    @EventHandler
+    public void onCreatureSpawn(CreatureSpawnEvent event) {
+        if (!isPluginWorld(event.getLocation())) {
+            return;
+        }
+
+        CreatureSpawnEvent.SpawnReason reason = event.getSpawnReason();
+        if (reason == CreatureSpawnEvent.SpawnReason.NATURAL
+                || reason == CreatureSpawnEvent.SpawnReason.PATROL
+                || reason == CreatureSpawnEvent.SpawnReason.RAID
+                || reason == CreatureSpawnEvent.SpawnReason.VILLAGE_INVASION) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onItemSpawn(ItemSpawnEvent event) {
+        if (isLobbyOrVotingWorld(event.getLocation().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onChunkLoad(ChunkLoadEvent event) {
+        if (isCoastalWorld(new Location(event.getWorld(), 0, 0, 0))
+                && roundState == RoundState.RUNNING
+                && classFramework.phases().current().orElse(GamePhase.PHASE_1).number() < 3) {
+            suppressDiamonds(event.getChunk());
+        }
+        if (!isLobbyOrVotingWorld(event.getWorld())) {
+            return;
+        }
+
+        for (Entity entity : event.getChunk().getEntities()) {
+            if (entity instanceof Item || entity instanceof Mob) {
+                entity.remove();
+            }
+        }
+    }
+
+    @EventHandler
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        playerNames.put(player.getUniqueId(), player.getName());
+        getStats(player.getUniqueId());
+        savePlayerData();
+        ensureDefaultKits(player);
+        applyResourcePack(player);
+        if (phaseBossBar != null && roundState == RoundState.RUNNING) {
+            phaseBossBar.addPlayer(player);
+        }
+        if (!isOnTeam(player, RED_TEAM) && !isOnTeam(player, BLUE_TEAM)) {
+            teleport(player, lobbySpawn());
+            giveLobbyItems(player);
+        }
+        updateSidebar();
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        if (classFramework != null) {
+            classFramework.players().deactivate(event.getPlayer().getUniqueId(), UnequipReason.DISCONNECT);
+        }
+        boolean wasOnTeam = isOnTeam(event.getPlayer(), RED_TEAM) || isOnTeam(event.getPlayer(), BLUE_TEAM);
+        if (roundState == RoundState.RUNNING && wasOnTeam && isCoastalWorld(event.getPlayer().getLocation())) {
+            saveCoastalExpSnapshot(event.getPlayer());
+        }
+        if (wasOnTeam) {
+            removeFromTeams(event.getPlayer());
+        }
+        mapVotes.remove(event.getPlayer().getUniqueId());
+
+        Bukkit.getScheduler().runTask(this, () -> {
+            if (wasOnTeam) {
+                endRoundToLobby(true);
+            } else if (roundState == RoundState.COUNTDOWN) {
+                checkCountdownTeams();
+            }
+        });
+    }
+
+    @EventHandler
+    public void onPlayerDeath(PlayerDeathEvent event) {
+        Player victim = event.getPlayer();
+        if (classFramework != null) {
+            classFramework.players().deactivate(victim.getUniqueId(), UnequipReason.DEATH);
+        }
+
+        if (roundState != RoundState.RUNNING) {
+            // Outside a game: wipe all drops so lobby/kit items don't scatter
+            event.getDrops().clear();
+            Bukkit.getScheduler().runTask(this, () -> {
+                if (victim.isDead()) {
+                    victim.spigot().respawn();
+                }
+            });
+            return;
+        }
+
+        // During a game: suppress kit-default and lobby items from dropping
+        event.getDrops().removeIf(item -> isKitDefaultItem(item) || isLobbyItem(item));
+        boolean pluginKill = pluginKillDeaths.remove(victim.getUniqueId());
+        if (!pluginKill || isCombatTagged(victim)) {
+            getStats(victim.getUniqueId()).deaths++;
+        }
+        Player killer = victim.getKiller();
+        if (killer == null) {
+            DamageAttribution attribution = damageAttributions.get(victim.getUniqueId());
+            if (attribution != null && attribution.expiresAtMillis() >= System.currentTimeMillis()) {
+                Player attributed = Bukkit.getPlayer(attribution.attackerId());
+                if (attributed != null && areEnemyPluginTeams(attributed, victim)) {
+                    killer = attributed;
+                }
+            }
+        }
+        damageAttributions.remove(victim.getUniqueId());
+        if (killer != null) {
+            event.deathMessage(null);
+            boolean bowKill = wasBowKill(victim, killer);
+            PlayerStats killerStats = getStats(killer.getUniqueId());
+            if (bowKill) {
+                killerStats.bowKills++;
+            } else {
+                killerStats.kills++;
+            }
+            killerStats.totalKills++;
+            int reward = bowKill ? gameplaySettings.bowKillXp() : gameplaySettings.killXp();
+            giveExperience(killer, reward, bowKill ? "Bow kill" : "Kill");
+            playKillCosmetics(killer, victim);
+            Bukkit.broadcast(getKillMessage(killer, victim));
+            savePlayerData();
+        }
+
+        Bukkit.getScheduler().runTask(this, () -> {
+            if (victim.isDead()) {
+                victim.spigot().respawn();
+            }
+        });
+    }
+
+    @EventHandler
+    public void onEntityDeath(EntityDeathEvent event) {
+        if (!isNexusBoss(event.getEntity())) {
+            return;
+        }
+
+        event.getDrops().clear();
+        if (event.getEntity().getUniqueId().equals(activeBossId)) {
+            activeBossId = null;
+        }
+        Player killer = event.getEntity().getKiller();
+        if (killer != null) {
+            ItemStack reward = randomBossLoot();
+            killer.getInventory().addItem(reward);
+            Bukkit.broadcast(Component.text(killer.getName(), getPlayerTeamColor(killer))
+                    .append(Component.text(" defeated the Fairy Warlord and received ", NamedTextColor.GRAY))
+                    .append(getItemDisplayName(reward)));
+        } else {
+            Bukkit.broadcast(Component.text("The Fairy Warlord was defeated.", NamedTextColor.LIGHT_PURPLE));
+        }
+
+        bossSpawnSeconds = gameplaySettings.bossSpawnIntervalSeconds();
+        updateSidebar();
+        Bukkit.getScheduler().runTask(this, () -> {
+            Entity remaining = findActiveNexusBoss();
+            if (remaining == null) {
+                hideNexusBossBar();
+                deactivateBossPortal();
+            } else {
+                activeBossId = remaining.getUniqueId();
+                showNexusBossBar(remaining);
+                activateBossPortal();
+            }
+        });
+    }
+
+    @EventHandler
+    public void onPlayerDropItem(PlayerDropItemEvent event) {
+        ItemStack dropped = event.getItemDrop().getItemStack();
+        if (isLobbyItem(dropped) || isKitAbilityItem(dropped)) {
+            event.setCancelled(true);
+            if (isKitAbilityItem(dropped)) {
+                event.getPlayer()
+                        .sendActionBar(Component.text("Ability items cannot be dropped.", NamedTextColor.GRAY));
+            }
+            return;
+        }
+
+        if (isKitDefaultItem(dropped)) {
+            event.getItemDrop().remove();
+            event.getPlayer().sendActionBar(Component.text("Kit item broke.", NamedTextColor.GRAY));
+        }
+    }
+
+    private boolean wasBowKill(Player victim, Player killer) {
+        if (!(victim.getLastDamageCause() instanceof EntityDamageByEntityEvent damageEvent)) {
+            return false;
+        }
+
+        return damageEvent.getDamager() instanceof Projectile projectile && projectile.getShooter() == killer;
+    }
+
+    private boolean isCombatTagged(Player player) {
+        return combatTaggedUntil.getOrDefault(player.getUniqueId(), 0L) > System.currentTimeMillis();
+    }
+
+    @EventHandler
+    public void onPlayerRespawn(PlayerRespawnEvent event) {
+        Player player = event.getPlayer();
+        Location location = lobbySpawn();
+
+        if (roundState == RoundState.RUNNING && isOnTeam(player, RED_TEAM)) {
+            location = redSpawn();
+            Bukkit.getScheduler().runTask(this, () -> applyKit(player));
+        } else if (roundState == RoundState.RUNNING && isOnTeam(player, BLUE_TEAM)) {
+            location = blueSpawn();
+            Bukkit.getScheduler().runTask(this, () -> applyKit(player));
+        } else {
+            Bukkit.getScheduler().runTask(this, () -> giveLobbyItems(player));
+        }
+
+        World world = location.getWorld();
+        if (world == null) {
+            player.sendMessage(Component.text("Respawn world could not be found.", NamedTextColor.RED));
+            return;
+        }
+
+        if (mapSettings.activeMap().worldName().equals(world.getName())) {
+            faceArenaCenter(location);
+        }
+        event.setRespawnLocation(location);
+        Bukkit.getScheduler().runTask(this, () -> applyWorldPlayerRules(player, world));
+        Bukkit.getScheduler().runTask(this, () -> applyWorldExperienceRules(player, world));
+    }
+
+    private Team ensureTeam(String name, String displayName, NamedTextColor color) {
+        Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
+        Team team = scoreboard.getTeam(name);
+        if (team == null) {
+            team = scoreboard.registerNewTeam(name);
+        }
+
+        team.displayName(Component.text(displayName, color));
+        team.color(color);
+        team.setAllowFriendlyFire(false);
+        return team;
+    }
+
+    private void removeFromTeams(Player player) {
+        Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
+        for (Team team : scoreboard.getTeams()) {
+            if (team.hasEntry(player.getName())) {
+                team.removeEntry(player.getName());
+            }
+        }
+    }
+
+    private boolean isOnTeam(Player player, String teamName) {
+        Team team = Bukkit.getScoreboardManager().getMainScoreboard().getTeam(teamName);
+        return team != null && team.hasEntry(player.getName());
+    }
+
+    private boolean isOnArenaTeam(Player player) {
+        return isOnTeam(player, RED_TEAM) || isOnTeam(player, BLUE_TEAM);
+    }
+
+    private String getPluginTeamName(Player player) {
+        if (isOnTeam(player, RED_TEAM)) {
+            return RED_TEAM;
+        }
+        if (isOnTeam(player, BLUE_TEAM)) {
+            return BLUE_TEAM;
+        }
+        return null;
+    }
+
+    private java.util.Optional<TeamId> getFrameworkTeam(UUID playerId) {
+        Player player = Bukkit.getPlayer(playerId);
+        if (player == null) {
+            return java.util.Optional.empty();
+        }
+        if (isOnTeam(player, RED_TEAM)) {
+            return java.util.Optional.of(TeamId.RED);
+        }
+        if (isOnTeam(player, BLUE_TEAM)) {
+            return java.util.Optional.of(TeamId.BLUE);
+        }
+        return java.util.Optional.empty();
+    }
+
+    private void selectClass(Player player, ClassId classId) {
+        ensureDefaultKits(player);
+        ClassMetadata metadata = classFramework.registry().require(classId).metadata();
+        if (!canUseClass(player, classId)) {
+            player.sendMessage(Component.text(
+                    metadata.displayName() + " requires " + metadata.unlockRequirement().description() + ".",
+                    NamedTextColor.RED));
+            return;
+        }
+
+        selectedClasses.put(player.getUniqueId(), classId);
+        if (classFramework != null) {
+            classFramework.players().select(player.getUniqueId(), classId);
+        }
+        savePlayerData();
+
+        if (roundState == RoundState.RUNNING) {
+            player.sendMessage(
+                    Component.text("Kit selected. It will apply on your next spawn.", NamedTextColor.YELLOW));
+            player.sendActionBar(Component.text(
+                    "Kit selected: " + metadata.displayName(), getClassColor(classId)));
+            return;
+        }
+
+        activeClasses.put(player.getUniqueId(), classId);
+        player.sendMessage(Component.text(
+                "Selected kit: " + metadata.displayName(), getClassColor(classId)));
+        player.sendActionBar(Component.text(
+                "Selected kit: " + metadata.displayName(), getClassColor(classId)));
+    }
+
+    private ClassId getSelectedClass(Player player) {
+        return selectedClasses.getOrDefault(player.getUniqueId(), OfficialClassIds.CIVILIAN);
+    }
+
+    private void ensureDefaultKits(Player player) {
+        ownedClasses.computeIfAbsent(player.getUniqueId(), ignored -> {
+            Set<ClassId> classes = new HashSet<>();
+            classes.add(OfficialClassIds.CIVILIAN);
+            return classes;
+        });
+    }
+
+    private boolean canUseClass(Player player, ClassId classId) {
+        ensureDefaultKits(player);
+        return classFramework.players().canUse(player.getUniqueId(), classId);
+    }
+
+    private PlayerClassAccess getFrameworkClassAccess(UUID playerId) {
+        Set<ClassId> compatibilityAccess = new HashSet<>(ownedClasses.getOrDefault(
+                playerId, Set.of(OfficialClassIds.CIVILIAN)));
+        compatibilityAccess.add(OfficialClassIds.CIVILIAN);
+        return new PlayerClassAccess(
+                playerRankPoints.getOrDefault(playerId, 0),
+                compatibilityAccess,
+                compatibilityAccess,
+                false);
+    }
+
+    private ClassId parseClassId(String input) {
+        String normalized = input.trim().toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
+        try {
+            ClassId classId = ClassId.of(normalized);
+            if (classFramework.registry().find(classId).isPresent()) {
+                return classId;
+            }
+        } catch (IllegalArgumentException ignored) {
+        }
+        return classFramework.registry().all().stream()
+                .map(annihilationClass -> annihilationClass.metadata())
+                .filter(metadata -> metadata.displayName().replace(" ", "_").equalsIgnoreCase(normalized))
+                .map(ClassMetadata::id)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private void openKitGui(Player player) {
+        List<ClassMetadata> available = availableClassMetadata(player);
+        Inventory inventory = Bukkit.createInventory(
+                new KitGuiHolder(), menuSize(available.size()), Component.text("Choose Kit"));
+        for (int i = 0; i < available.size(); i++) {
+            ClassMetadata metadata = available.get(i);
+            inventory.setItem(i, classMenuItem(metadata.id(),
+                    getClassIcon(metadata), metadata.displayName(), getClassColor(metadata.id()), null));
+        }
+        player.openInventory(inventory);
+    }
+
+    private void openPreferencesKitGui(Player player) {
+        List<ClassMetadata> available = availableClassMetadata(player);
+        Inventory inventory = Bukkit.createInventory(
+                new PreferencesKitGuiHolder(), menuSize(available.size()), Component.text("Preferences"));
+        for (int i = 0; i < available.size(); i++) {
+            ClassMetadata metadata = available.get(i);
+            inventory.setItem(i, classMenuItem(metadata.id(),
+                    getClassIcon(metadata),
+                    metadata.displayName(),
+                    getClassColor(metadata.id()),
+                    "Click to edit spawn layout"));
+        }
+        player.openInventory(inventory);
+    }
+
+    private void handlePreferencesKitClick(Player player, ItemStack clicked) {
+        if (clicked == null || clicked.getType().isAir()) {
+            return;
+        }
+
+        ClassId classId = getMenuClassId(clicked);
+        if (classId == null || !canUseClass(player, classId)) {
+            return;
+        }
+
+        openPreferencesLayoutGui(player, classId);
+    }
+
+    private void openPreferencesLayoutGui(Player player, ClassId classId) {
+        ClassMetadata metadata = classFramework.registry().require(classId).metadata();
+        Inventory inventory = Bukkit.createInventory(new PreferencesLayoutHolder(classId), 36,
+                Component.text(metadata.displayName() + " Layout"));
+        Map<String, ItemStack> templates = getKitItemTemplates(classId);
+        Map<Integer, String> layout = getSavedKitLayout(player.getUniqueId(), classId);
+        Set<String> placed = new HashSet<>();
+
+        for (Map.Entry<Integer, String> entry : layout.entrySet()) {
+            int slot = entry.getKey();
+            String itemId = entry.getValue();
+            ItemStack item = templates.get(itemId);
+            if (slot >= 0 && slot < inventory.getSize() && item != null && !placed.contains(itemId)) {
+                inventory.setItem(slot, item.clone());
+                placed.add(itemId);
+            }
+        }
+
+        for (Map.Entry<String, ItemStack> entry : templates.entrySet()) {
+            if (!placed.contains(entry.getKey())) {
+                inventory.addItem(entry.getValue().clone());
+            }
+        }
+
+        player.openInventory(inventory);
+        player.sendMessage(
+                Component.text("Move the items around, then close the menu to save.", NamedTextColor.YELLOW));
+    }
+
+    private void openShopGui(Player player) {
+        ensureDefaultKits(player);
+        List<ClassMetadata> purchasable = classFramework.registry().all().stream()
+                .map(annihilationClass -> annihilationClass.metadata())
+                .filter(metadata -> getPurchaseCost(metadata.unlockRequirement()) != null)
+                .sorted(Comparator.comparing(ClassMetadata::displayName))
+                .toList();
+        Inventory inventory = Bukkit.createInventory(
+                new ShopGuiHolder(), menuSize(purchasable.size()), Component.text("Kit Shop"));
+        for (int i = 0; i < purchasable.size(); i++) {
+            ClassMetadata metadata = purchasable.get(i);
+            boolean unlocked = canUseClass(player, metadata.id());
+            NamedTextColor nameColor = unlocked ? NamedTextColor.GREEN : NamedTextColor.RED;
+            String lore = unlocked ? "Owned or rank-unlocked" : "Cost: "
+                    + getPurchaseCost(metadata.unlockRequirement()) + " XP";
+            NamedTextColor loreColor = unlocked ? NamedTextColor.GREEN : NamedTextColor.GRAY;
+            inventory.setItem(i, classMenuItem(metadata.id(),
+                    getClassIcon(metadata), metadata.displayName(), nameColor, lore, loreColor));
+        }
+        player.openInventory(inventory);
+    }
+
+    private void openEnchantsGui(Player player) {
+        Inventory inventory = Bukkit.createInventory(new EnchantsGuiHolder(), 27, Component.text("Custom Enchants"));
+        inventory.setItem(11, customEnchantInfoItem(
+                Material.FURNACE,
+                "Auto Smelt",
+                NamedTextColor.GOLD,
+                "Pickaxes only",
+                "Small chance from level 30 enchants",
+                "Iron and gold ores drop ingots"));
+        inventory.setItem(15, customEnchantInfoItem(
+                Material.LIGHTNING_ROD,
+                "Thor I-III",
+                NamedTextColor.YELLOW,
+                "Swords and axes only",
+                "Small chance from level 30 enchants",
+                "Chance to strike enemies for 2 true damage",
+                "Targets get 3s lightning immunity"));
+        inventory.setItem(13, customEnchantInfoItem(
+                Material.GOLDEN_CHESTPLATE,
+                "Replenish I-III",
+                NamedTextColor.GREEN,
+                "Armor only",
+                "Small chance from level 30 enchants",
+                "Chance when hit to heal 1 heart",
+                "Has a short trigger cooldown"));
+        player.openInventory(inventory);
+    }
+
+    private ItemStack customEnchantInfoItem(Material material, String name, NamedTextColor color, String... loreLines) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text(name, color).decoration(TextDecoration.ITALIC, false));
+        List<Component> lore = new ArrayList<>();
+        for (String line : loreLines) {
+            lore.add(Component.text(line, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
+        }
+        meta.lore(lore);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private void openCosmeticsGui(Player player) {
+        Inventory inventory = Bukkit.createInventory(new CosmeticsGuiHolder(null), 54, Component.text("Cosmetics"));
+        setCosmeticCategoryButtons(inventory);
+        inventory.setItem(13, cosmeticMenuItem(
+                Material.CHEST,
+                "Equipped Cosmetics",
+                NamedTextColor.GOLD,
+                "Kill Effect: "
+                        + getKillEffectName(selectedKillEffects.getOrDefault(player.getUniqueId(), KillEffect.DEFAULT)),
+                "Kill Sound: "
+                        + getKillSoundName(selectedKillSounds.getOrDefault(player.getUniqueId(), KillSound.DEFAULT)),
+                "Kill Message: " + getKillMessageName(
+                        selectedKillMessages.getOrDefault(player.getUniqueId(), KillMessage.DEFAULT)),
+                "Nexus Message: " + getNexusMessageName(
+                        selectedNexusMessages.getOrDefault(player.getUniqueId(), NexusMessage.DEFAULT))));
+        inventory.setItem(31, cosmeticMenuItem(
+                Material.ARROW,
+                "Choose a Category",
+                NamedTextColor.YELLOW,
+                "Click one of the top-row categories",
+                "to change that cosmetic."));
+        player.openInventory(inventory);
+    }
+
+    private void openCosmeticsCategoryGui(Player player, CosmeticCategory category) {
+        Inventory inventory = Bukkit.createInventory(new CosmeticsGuiHolder(category), 54,
+                Component.text(category.displayName));
+        setCosmeticCategoryButtons(inventory);
+        inventory.setItem(8,
+                cosmeticMenuItem(Material.ARROW, "Back", NamedTextColor.YELLOW, "Return to equipped overview"));
+
+        UUID uuid = player.getUniqueId();
+        if (category == CosmeticCategory.KILL_EFFECT) {
+            inventory.setItem(20,
+                    cosmeticOption(Material.BARRIER, "Default Kill Effect", "Current normal kill feed only.",
+                            selectedKillEffects.getOrDefault(uuid, KillEffect.DEFAULT) == KillEffect.DEFAULT));
+            inventory.setItem(24,
+                    cosmeticOption(Material.LIGHTNING_ROD, "Lightning Kill Effect", "Visual lightning on the victim.",
+                            selectedKillEffects.getOrDefault(uuid, KillEffect.DEFAULT) == KillEffect.LIGHTNING));
+        } else if (category == CosmeticCategory.KILL_SOUND) {
+            inventory.setItem(20, cosmeticOption(Material.BARRIER, "Default Kill Sound", "No extra kill sound.",
+                    selectedKillSounds.getOrDefault(uuid, KillSound.DEFAULT) == KillSound.DEFAULT));
+            inventory.setItem(24,
+                    cosmeticOption(Material.GOAT_HORN, "Thunder Kill Sound", "Thunder plays at the kill location.",
+                            selectedKillSounds.getOrDefault(uuid, KillSound.DEFAULT) == KillSound.THUNDER));
+        } else if (category == CosmeticCategory.KILL_MESSAGE) {
+            inventory.setItem(20, cosmeticOption(Material.BARRIER, "Default Kill Message", "killer killed victim",
+                    selectedKillMessages.getOrDefault(uuid, KillMessage.DEFAULT) == KillMessage.DEFAULT));
+            inventory.setItem(24, cosmeticOption(Material.PAPER, "Pooped On Message", "killer pooped on victim",
+                    selectedKillMessages.getOrDefault(uuid, KillMessage.DEFAULT) == KillMessage.POOPED_ON));
+        } else if (category == CosmeticCategory.NEXUS_MESSAGE) {
+            inventory.setItem(20,
+                    cosmeticOption(Material.BARRIER, "Default Nexus Message", "Nexus was damaged by player",
+                            selectedNexusMessages.getOrDefault(uuid, NexusMessage.DEFAULT) == NexusMessage.DEFAULT));
+            inventory.setItem(24, cosmeticOption(Material.TNT, "Exploded Nexus Message", "player exploded team Nexus",
+                    selectedNexusMessages.getOrDefault(uuid, NexusMessage.DEFAULT) == NexusMessage.EXPLODED));
+        }
+
+        player.openInventory(inventory);
+    }
+
+    private void setCosmeticCategoryButtons(Inventory inventory) {
+        inventory.setItem(0, cosmeticMenuItem(Material.LIGHTNING_ROD, "Kill Effect", NamedTextColor.YELLOW,
+                "Visual effect when you kill a player"));
+        inventory.setItem(1, cosmeticMenuItem(Material.NOTE_BLOCK, "Kill Sound", NamedTextColor.YELLOW,
+                "Sound effect when you kill a player"));
+        inventory.setItem(2, cosmeticMenuItem(Material.PAPER, "Kill Chat Message", NamedTextColor.YELLOW,
+                "Kill feed message style"));
+        inventory.setItem(3, cosmeticMenuItem(Material.END_STONE, "Nexus Chat Message", NamedTextColor.YELLOW,
+                "Nexus damage message style"));
+    }
+
+    private ItemStack cosmeticOption(Material material, String name, boolean selected) {
+        return cosmeticOption(material, name, "Click to select", selected);
+    }
+
+    private ItemStack cosmeticOption(Material material, String name, String description, boolean selected) {
+        return cosmeticMenuItem(
+                material,
+                name,
+                selected ? NamedTextColor.GREEN : NamedTextColor.WHITE,
+                selected ? "Selected" : "Click to select",
+                description);
+    }
+
+    private ItemStack cosmeticMenuItem(Material material, String name, NamedTextColor color, String... loreLines) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text(name, color).decoration(TextDecoration.ITALIC, false));
+        List<Component> lore = new ArrayList<>();
+        for (String line : loreLines) {
+            lore.add(Component.text(line, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
+        }
+        meta.lore(lore);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private void handleCosmeticsClick(Player player, CosmeticCategory category, int slot) {
+        if (slot == 0) {
+            openCosmeticsCategoryGui(player, CosmeticCategory.KILL_EFFECT);
+            return;
+        } else if (slot == 1) {
+            openCosmeticsCategoryGui(player, CosmeticCategory.KILL_SOUND);
+            return;
+        } else if (slot == 2) {
+            openCosmeticsCategoryGui(player, CosmeticCategory.KILL_MESSAGE);
+            return;
+        } else if (slot == 3) {
+            openCosmeticsCategoryGui(player, CosmeticCategory.NEXUS_MESSAGE);
+            return;
+        } else if (slot == 8 && category != null) {
+            openCosmeticsGui(player);
+            return;
+        }
+
+        if (category == null) {
+            return;
+        }
+
+        UUID uuid = player.getUniqueId();
+        if (category == CosmeticCategory.KILL_EFFECT && slot == 20) {
+            selectedKillEffects.put(uuid, KillEffect.DEFAULT);
+        } else if (category == CosmeticCategory.KILL_EFFECT && slot == 24) {
+            selectedKillEffects.put(uuid, KillEffect.LIGHTNING);
+        } else if (category == CosmeticCategory.KILL_SOUND && slot == 20) {
+            selectedKillSounds.put(uuid, KillSound.DEFAULT);
+        } else if (category == CosmeticCategory.KILL_SOUND && slot == 24) {
+            selectedKillSounds.put(uuid, KillSound.THUNDER);
+        } else if (category == CosmeticCategory.KILL_MESSAGE && slot == 20) {
+            selectedKillMessages.put(uuid, KillMessage.DEFAULT);
+        } else if (category == CosmeticCategory.KILL_MESSAGE && slot == 24) {
+            selectedKillMessages.put(uuid, KillMessage.POOPED_ON);
+        } else if (category == CosmeticCategory.NEXUS_MESSAGE && slot == 20) {
+            selectedNexusMessages.put(uuid, NexusMessage.DEFAULT);
+        } else if (category == CosmeticCategory.NEXUS_MESSAGE && slot == 24) {
+            selectedNexusMessages.put(uuid, NexusMessage.EXPLODED);
+        } else {
+            return;
+        }
+
+        savePlayerData();
+        player.sendActionBar(Component.text("Cosmetic selected.", NamedTextColor.GREEN));
+        openCosmeticsCategoryGui(player, category);
+    }
+
+    private void handleBossLootClick(Player player, InventoryHolder holder, int slot) {
+        if (!(holder instanceof BossLootGuiHolder bossHolder)) {
+            return;
+        }
+
+        if (bossHolder.screen == BossLootScreen.MAIN
+                && menuDefinitionService.require("boss-loot").entryAtSlot(slot)
+                .map(entry -> entry.item().action().equals("open:fairy-warlord"))
+                .orElse(false)) {
+            openFairyBossLootGui(player);
+            return;
+        }
+
+        if (bossHolder.screen == BossLootScreen.FAIRY_WARLORD
+                && menuDefinitionService.require("boss-fairy-loot").entryAtSlot(slot)
+                .map(entry -> entry.item().action().equals("back"))
+                .orElse(false)) {
+            openBossLootMainGui(player);
+        }
+    }
+
+    private String getKillEffectName(KillEffect effect) {
+        return effect == KillEffect.LIGHTNING ? "Lightning" : "Default";
+    }
+
+    private String getKillSoundName(KillSound sound) {
+        return sound == KillSound.THUNDER ? "Thunder" : "Default";
+    }
+
+    private String getKillMessageName(KillMessage message) {
+        return message == KillMessage.POOPED_ON ? "Pooped On" : "Default";
+    }
+
+    private String getNexusMessageName(NexusMessage message) {
+        return message == NexusMessage.EXPLODED ? "Exploded" : "Default";
+    }
+
+    private List<ClassMetadata> availableClassMetadata(Player player) {
+        ensureDefaultKits(player);
+        return classFramework.registry().all().stream()
+                .map(annihilationClass -> annihilationClass.metadata())
+                .filter(metadata -> canUseClass(player, metadata.id()))
+                .sorted(Comparator.comparing(ClassMetadata::displayName))
+                .toList();
+    }
+
+    private int menuSize(int itemCount) {
+        return Math.max(9, Math.min(54, ((itemCount + 8) / 9) * 9));
+    }
+
+    private Material getClassIcon(ClassMetadata metadata) {
+        Material material = Material.matchMaterial(metadata.iconKey());
+        return material == null ? Material.PAPER : material;
+    }
+
+    private NamedTextColor getClassColor(ClassId classId) {
+        Kit legacyKit = Kit.fromClassId(classId);
+        return legacyKit == null ? NamedTextColor.GOLD : legacyKit.color;
+    }
+
+    private Integer getPurchaseCost(UnlockRequirement unlockRequirement) {
+        if (unlockRequirement instanceof XpPurchase purchase) {
+            return purchase.cost();
+        }
+        if (unlockRequirement instanceof RankOrPurchase rankOrPurchase) {
+            return rankOrPurchase.cost();
+        }
+        return null;
+    }
+
+    private ItemStack classMenuItem(
+            ClassId classId,
+            Material material,
+            String name,
+            NamedTextColor nameColor,
+            String lore
+    ) {
+        return classMenuItem(classId, material, name, nameColor, lore, NamedTextColor.GRAY);
+    }
+
+    private ItemStack classMenuItem(
+            ClassId classId,
+            Material material,
+            String name,
+            NamedTextColor nameColor,
+            String lore,
+            NamedTextColor loreColor
+    ) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text(name, nameColor).decoration(TextDecoration.ITALIC, false));
+        if (lore != null) {
+            meta.lore(List.of(Component.text(lore, loreColor).decoration(TextDecoration.ITALIC, false)));
+        }
+        meta.getPersistentDataContainer().set(classMenuIdKey, PersistentDataType.STRING, classId.value());
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private ItemStack shopEntryItem(
+            Material material,
+            String name,
+            NamedTextColor nameColor,
+            String lore,
+            NamedTextColor loreColor
+    ) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text(name, nameColor).decoration(TextDecoration.ITALIC, false));
+        meta.lore(List.of(Component.text(lore, loreColor).decoration(TextDecoration.ITALIC, false)));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private ClassId getMenuClassId(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) {
+            return null;
+        }
+        String stored = item.getItemMeta().getPersistentDataContainer()
+                .get(classMenuIdKey, PersistentDataType.STRING);
+        return stored == null ? null : parseClassId(stored);
+    }
+
+    private void giveExperience(Player player, int amount, String reason) {
+        int balance = playerXp.merge(player.getUniqueId(), amount, Integer::sum);
+        savePlayerData();
+        player.sendActionBar(Component.text("+" + amount + " XP: " + reason, NamedTextColor.GREEN));
+        player.sendMessage(
+                Component.text("+" + amount + " XP (" + reason + "). Balance: " + balance, NamedTextColor.GREEN));
+    }
+
+    private Optional<AdminXpCommand.Recipient> findAdminXpRecipient(String query) {
+        Player online = Bukkit.getOnlinePlayers().stream()
+                .filter(player -> player.getName().equalsIgnoreCase(query))
+                .findFirst()
+                .orElse(null);
+        if (online != null) {
+            playerNames.put(online.getUniqueId(), online.getName());
+            return Optional.of(AdminXpCommand.Recipient.online(online));
+        }
+
+        UUID playerId = findKnownPlayerId(query);
+        if (playerId == null) {
+            return Optional.empty();
+        }
+        return Optional.of(AdminXpCommand.Recipient.offline(
+                playerId,
+                playerNames.getOrDefault(playerId, query)));
+    }
+
+    private int addAdminXp(UUID playerId, int amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Admin XP grant must be positive");
+        }
+        int balance = Math.addExact(playerXp.getOrDefault(playerId, 0), amount);
+        playerXp.put(playerId, balance);
+        savePlayerData();
+        return balance;
+    }
+
+    private boolean spendCurrency(Player player, int amount) {
+        int balance = getCurrency(player);
+        if (balance < amount) {
+            return false;
+        }
+
+        playerXp.put(player.getUniqueId(), balance - amount);
+        savePlayerData();
+        return true;
+    }
+
+    private int getCurrency(Player player) {
+        return playerXp.getOrDefault(player.getUniqueId(), 0);
+    }
+
+    private boolean handleStatsCommand(Player player, String[] args) {
+        UUID targetId = args.length == 0 ? player.getUniqueId() : findKnownPlayerId(args[0]);
+        if (targetId == null) {
+            player.sendMessage(Component.text("No stats found for that player.", NamedTextColor.RED));
+            return true;
+        }
+
+        String name = playerNames.getOrDefault(targetId, args.length == 0 ? player.getName() : args[0]);
+        PlayerStats stats = getStats(targetId);
+        openStatsGui(player, name, stats);
+        return true;
+    }
+
+    private void openStatsGui(Player viewer, String playerName, PlayerStats stats) {
+        Inventory inventory = Bukkit.createInventory(new StatsGuiHolder(), 27, Component.text(playerName + "'s Stats"));
+        inventory.setItem(4, cosmeticMenuItem(
+                Material.PLAYER_HEAD,
+                playerName,
+                NamedTextColor.GOLD,
+                "Annihilation player stats",
+                "K/D: " + formatKd(stats)));
+        inventory.setItem(10, cosmeticMenuItem(
+                Material.IRON_SWORD,
+                "Combat",
+                NamedTextColor.RED,
+                "Total Kills: " + stats.totalKills,
+                "Melee Kills: " + stats.kills,
+                "Bow Kills: " + stats.bowKills,
+                "Deaths: " + stats.deaths));
+        inventory.setItem(12, cosmeticMenuItem(
+                Material.BOW,
+                "Bow Kills",
+                NamedTextColor.YELLOW,
+                "Bow Kills: " + stats.bowKills));
+        inventory.setItem(14, cosmeticMenuItem(
+                Material.END_STONE,
+                "Nexus",
+                NamedTextColor.LIGHT_PURPLE,
+                "Nexus Hits: " + stats.nexusHits,
+                "Nexus Heals: " + stats.nexusHeals,
+                "Nexus Final Blows: " + stats.nexusFinalBlows));
+        inventory.setItem(16, cosmeticMenuItem(
+                Material.GOLDEN_APPLE,
+                "Rounds",
+                NamedTextColor.GREEN,
+                "Wins: " + stats.wins,
+                "Losses: " + stats.losses));
+        viewer.openInventory(inventory);
+    }
+
+    private PlayerStats getStats(UUID uuid) {
+        return playerStats.computeIfAbsent(uuid, ignored -> new PlayerStats());
+    }
+
+    private UUID findKnownPlayerId(String input) {
+        try {
+            UUID uuid = UUID.fromString(input);
+            return playerStats.containsKey(uuid) || playerNames.containsKey(uuid) ? uuid : null;
+        } catch (IllegalArgumentException ignored) {
+            String normalized = input.toLowerCase(Locale.ROOT);
+            for (Map.Entry<UUID, String> entry : playerNames.entrySet()) {
+                if (entry.getValue().toLowerCase(Locale.ROOT).equals(normalized)) {
+                    return entry.getKey();
+                }
+            }
+        }
+        return null;
+    }
+
+    private String formatKd(PlayerStats stats) {
+        if (stats.deaths == 0) {
+            return String.valueOf(stats.totalKills);
+        }
+        return String.format(Locale.ROOT, "%.2f", stats.totalKills / (double) stats.deaths);
+    }
+
+    private void loadPlayerData() {
+        if (!getDataFolder().exists() && !getDataFolder().mkdirs()) {
+            getLogger().warning("Could not create plugin data folder.");
+        }
+
+        playerDataFile = new File(getDataFolder(), "playerdata.yml");
+        playerData = YamlConfiguration.loadConfiguration(playerDataFile);
+        ConfigurationSection players = playerData.getConfigurationSection("players");
+        if (players == null) {
+            return;
+        }
+
+        for (String key : players.getKeys(false)) {
+            UUID uuid;
+            try {
+                uuid = UUID.fromString(key);
+            } catch (IllegalArgumentException ignored) {
+                continue;
+            }
+
+            String path = "players." + key;
+            String storedName = playerData.getString(path + ".name");
+            if (storedName != null && !storedName.isBlank()) {
+                playerNames.put(uuid, storedName);
+            }
+            playerXp.put(uuid, playerData.getInt(path + ".xp", 0));
+            playerRankPoints.put(uuid, Math.max(0, playerData.getInt(path + ".rankPoints", 0)));
+            PlayerStats stats = new PlayerStats();
+            stats.kills = playerData.getInt(path + ".stats.kills", 0);
+            stats.bowKills = playerData.getInt(path + ".stats.bowKills", 0);
+            stats.totalKills = playerData.getInt(path + ".stats.totalKills", stats.kills + stats.bowKills);
+            stats.deaths = playerData.getInt(path + ".stats.deaths", 0);
+            stats.nexusHits = playerData.getInt(path + ".stats.nexusHits", 0);
+            stats.nexusHeals = playerData.getInt(path + ".stats.nexusHeals", 0);
+            stats.nexusFinalBlows = playerData.getInt(path + ".stats.nexusFinalBlows", 0);
+            stats.wins = playerData.getInt(path + ".stats.wins", 0);
+            stats.losses = playerData.getInt(path + ".stats.losses", 0);
+            playerStats.put(uuid, stats);
+
+            ClassId selected = parseStoredClassId(playerData.getString(path + ".selectedKit"));
+            if (selected != null && classFramework.registry().find(selected).isPresent()) {
+                selectedClasses.put(uuid, selected);
+            }
+
+            Set<ClassId> classes = new HashSet<>();
+            classes.add(OfficialClassIds.CIVILIAN);
+            for (String kitName : playerData.getStringList(path + ".ownedKits")) {
+                ClassId classId = parseStoredClassId(kitName);
+                if (classId != null) {
+                    classes.add(classId);
+                }
+            }
+            ownedClasses.put(uuid, classes);
+
+            Map<ClassId, Map<Integer, String>> layouts = new HashMap<>();
+            ConfigurationSection layoutsSection = playerData.getConfigurationSection(path + ".kitLayouts");
+            if (layoutsSection != null) {
+                for (String kitName : layoutsSection.getKeys(false)) {
+                    ClassId classId = parseStoredClassId(kitName);
+                    if (classId == null) {
+                        continue;
+                    }
+
+                    Map<Integer, String> layout = new HashMap<>();
+                    ConfigurationSection kitSection = layoutsSection.getConfigurationSection(kitName);
+                    if (kitSection == null) {
+                        continue;
+                    }
+
+                    for (String slotKey : kitSection.getKeys(false)) {
+                        try {
+                            int slot = Integer.parseInt(slotKey);
+                            String itemId = kitSection.getString(slotKey);
+                            if (slot >= 0 && slot < 36 && itemId != null && !itemId.isBlank()) {
+                                layout.put(slot, itemId);
+                            }
+                        } catch (NumberFormatException ignored) {
+                        }
+                    }
+                    layouts.put(classId, layout);
+                }
+            }
+            if (!layouts.isEmpty()) {
+                classLayouts.put(uuid, layouts);
+            }
+
+            selectedKillEffects.put(uuid, parseStoredCosmetic(
+                    playerData.getString(path + ".cosmetics.killEffect"), KillEffect.class, KillEffect.DEFAULT));
+            selectedKillSounds.put(uuid, parseStoredCosmetic(
+                    playerData.getString(path + ".cosmetics.killSound"), KillSound.class, KillSound.DEFAULT));
+            selectedKillMessages.put(uuid, parseStoredCosmetic(
+                    playerData.getString(path + ".cosmetics.killMessage"), KillMessage.class, KillMessage.DEFAULT));
+            selectedNexusMessages.put(uuid, parseStoredCosmetic(
+                    playerData.getString(path + ".cosmetics.nexusMessage"), NexusMessage.class, NexusMessage.DEFAULT));
+        }
+    }
+
+    private void savePlayerData() {
+        if (playerDataFile == null) {
+            return;
+        }
+
+        YamlConfiguration data = new YamlConfiguration();
+        data.set("schemaVersion", 2);
+        for (UUID uuid : getKnownPlayerIds()) {
+            String path = "players." + uuid;
+            data.set(path + ".name", playerNames.get(uuid));
+            data.set(path + ".xp", playerXp.getOrDefault(uuid, 0));
+            data.set(path + ".rankPoints", playerRankPoints.getOrDefault(uuid, 0));
+            data.set(path + ".selectedKit", selectedClasses
+                    .getOrDefault(uuid, OfficialClassIds.CIVILIAN).value());
+            PlayerStats stats = playerStats.getOrDefault(uuid, new PlayerStats());
+            data.set(path + ".stats.kills", stats.kills);
+            data.set(path + ".stats.bowKills", stats.bowKills);
+            data.set(path + ".stats.totalKills", stats.totalKills);
+            data.set(path + ".stats.deaths", stats.deaths);
+            data.set(path + ".stats.nexusHits", stats.nexusHits);
+            data.set(path + ".stats.nexusHeals", stats.nexusHeals);
+            data.set(path + ".stats.nexusFinalBlows", stats.nexusFinalBlows);
+            data.set(path + ".stats.wins", stats.wins);
+            data.set(path + ".stats.losses", stats.losses);
+
+            Set<ClassId> classes = new HashSet<>(ownedClasses.getOrDefault(
+                    uuid, Set.of(OfficialClassIds.CIVILIAN)));
+            classes.add(OfficialClassIds.CIVILIAN);
+            List<String> kitNames = new ArrayList<>();
+            for (ClassId classId : classes) {
+                kitNames.add(classId.value());
+            }
+            kitNames.sort(String::compareTo);
+            data.set(path + ".ownedKits", kitNames);
+
+            Map<ClassId, Map<Integer, String>> layouts = classLayouts.get(uuid);
+            if (layouts != null) {
+                for (Map.Entry<ClassId, Map<Integer, String>> classEntry : layouts.entrySet()) {
+                    for (Map.Entry<Integer, String> slotEntry : classEntry.getValue().entrySet()) {
+                        data.set(path + ".kitLayouts." + classEntry.getKey().value() + "." + slotEntry.getKey(),
+                                slotEntry.getValue());
+                    }
+                }
+            }
+
+            data.set(path + ".cosmetics.killEffect", selectedKillEffects.getOrDefault(uuid, KillEffect.DEFAULT).name());
+            data.set(path + ".cosmetics.killSound", selectedKillSounds.getOrDefault(uuid, KillSound.DEFAULT).name());
+            data.set(path + ".cosmetics.killMessage",
+                    selectedKillMessages.getOrDefault(uuid, KillMessage.DEFAULT).name());
+            data.set(path + ".cosmetics.nexusMessage",
+                    selectedNexusMessages.getOrDefault(uuid, NexusMessage.DEFAULT).name());
+        }
+
+        try {
+            data.save(playerDataFile);
+            playerData = data;
+        } catch (IOException exception) {
+            getLogger().warning("Could not save player data: " + exception.getMessage());
+        }
+    }
+
+    private Set<UUID> getKnownPlayerIds() {
+        Set<UUID> ids = new HashSet<>();
+        ids.addAll(playerXp.keySet());
+        ids.addAll(playerRankPoints.keySet());
+        ids.addAll(playerStats.keySet());
+        ids.addAll(playerNames.keySet());
+        ids.addAll(selectedClasses.keySet());
+        ids.addAll(ownedClasses.keySet());
+        ids.addAll(classLayouts.keySet());
+        ids.addAll(selectedKillEffects.keySet());
+        ids.addAll(selectedKillSounds.keySet());
+        ids.addAll(selectedKillMessages.keySet());
+        ids.addAll(selectedNexusMessages.keySet());
+        return ids;
+    }
+
+    private <T extends Enum<T>> T parseStoredCosmetic(String value, Class<T> enumClass, T fallback) {
+        if (value == null) {
+            return fallback;
+        }
+
+        try {
+            return Enum.valueOf(enumClass, value.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ignored) {
+            return fallback;
+        }
+    }
+
+    private ClassId parseStoredClassId(String className) {
+        if (className == null) {
+            return null;
+        }
+
+        try {
+            return ClassId.of(className);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    private void applyKit(Player player) {
+        ClassId classId = getSelectedClass(player);
+        Kit legacyKit = Kit.fromClassId(classId);
+        activeClasses.put(player.getUniqueId(), classId);
+        if (classFramework != null) {
+            classFramework.freshSpawns().recordSpawn(player.getUniqueId());
+            classFramework.players().select(player.getUniqueId(), classId);
+            classFramework.players().activate(player.getUniqueId(), classId);
+        }
+        if (classFramework != null
+                && classFramework.registry().require(classId).frameworkManaged()) {
+            classFramework.loadouts().apply(
+                    player,
+                    classFramework.registry().require(classId).loadout(),
+                    getSavedKitLayout(player.getUniqueId(), classId),
+                    getTeamArmorColor(player));
+            classFramework.nexusCompass().prepare(player);
+            return;
+        }
+        if (legacyKit == null) {
+            throw new IllegalStateException("Non-framework class has no legacy adapter: " + classId);
+        }
+        clearInventory(player);
+        Color armorColor = getTeamArmorColor(player);
+        player.getInventory().setHelmet(coloredLeatherArmor(Material.LEATHER_HELMET, armorColor));
+        player.getInventory().setChestplate(coloredLeatherArmor(Material.LEATHER_CHESTPLATE, armorColor));
+        player.getInventory().setLeggings(coloredLeatherArmor(Material.LEATHER_LEGGINGS, armorColor));
+        player.getInventory().setBoots(coloredLeatherArmor(Material.LEATHER_BOOTS, armorColor));
+        applyKitInventoryLayout(player, legacyKit);
+    }
+
+    private void applyKitInventoryLayout(Player player, Kit kit) {
+        Map<String, ItemStack> templates = getKitItemTemplates(kit.classId);
+        Map<Integer, String> layout = getSavedKitLayout(player.getUniqueId(), kit.classId);
+        Set<String> placed = new HashSet<>();
+
+        for (Map.Entry<Integer, String> entry : layout.entrySet()) {
+            int slot = entry.getKey();
+            String itemId = entry.getValue();
+            ItemStack item = templates.get(itemId);
+            if (slot >= 0 && slot < 36 && item != null && !placed.contains(itemId)) {
+                player.getInventory().setItem(slot, item.clone());
+                placed.add(itemId);
+            }
+        }
+
+        for (Map.Entry<String, ItemStack> entry : templates.entrySet()) {
+            if (!placed.contains(entry.getKey())) {
+                player.getInventory().addItem(entry.getValue().clone());
+            }
+        }
+    }
+
+    private Map<String, ItemStack> getKitItemTemplates(ClassId classId) {
+        Map<String, ItemStack> items = new LinkedHashMap<>();
+        if (classFramework != null
+                && classFramework.registry().require(classId).frameworkManaged()) {
+            classFramework.registry().require(classId).loadout().entries().stream()
+                    .filter(entry -> entry.defaultPosition() instanceof InventoryPosition)
+                    .forEach(entry -> items.put(
+                            entry.item().id().itemId(), classFramework.itemFactory().create(entry.item())));
+            return items;
+        }
+        Kit kit = Kit.fromClassId(classId);
+        if (kit == null) {
+            throw new IllegalStateException("Non-framework class has no legacy adapter: " + classId);
+        }
+        return getLegacyKitItemTemplates(kit);
+    }
+
+    private Map<String, ItemStack> getLegacyKitItemTemplates(Kit kit) {
+        Map<String, ItemStack> items = new LinkedHashMap<>();
+        items.put("sword", kitItem("sword", kitDefaultItem(Material.WOODEN_SWORD)));
+        items.put("pickaxe", kitItem("pickaxe", kitDefaultItem(Material.WOODEN_PICKAXE)));
+        items.put("shovel", kitItem("shovel", kitDefaultItem(Material.WOODEN_SHOVEL)));
+        items.put("axe", kitItem("axe", kitDefaultItem(Material.WOODEN_AXE)));
+        items.put("food", kitItem("food", kitDefaultItem(Material.COOKED_BEEF, 16)));
+
+        if (kit == Kit.TRANSPORTER) {
+            items.put("portal_quartz",
+                    kitItem("portal_quartz", namedAbilityItem(Material.QUARTZ, "Portal Quartz", NamedTextColor.AQUA)));
+        }
+
+        return items;
+    }
+
+    private Map<Integer, String> getSavedKitLayout(UUID uuid, ClassId classId) {
+        Map<Integer, String> saved = classLayouts.getOrDefault(uuid, Map.of()).getOrDefault(classId, Map.of());
+        if (classFramework == null) {
+            return saved;
+        }
+        Map<String, String> aliases = classFramework.registry().require(classId).legacyItemIdAliases();
+        if (aliases.isEmpty()) {
+            return saved;
+        }
+        Map<Integer, String> migrated = new HashMap<>();
+        saved.forEach((slot, itemId) -> migrated.put(slot, aliases.getOrDefault(itemId, itemId)));
+        return Map.copyOf(migrated);
+    }
+
+    private void saveKitLayout(Player player, ClassId classId, Inventory inventory) {
+        Map<Integer, String> layout = new HashMap<>();
+        Set<String> seen = new HashSet<>();
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            String itemId = getKitItemId(inventory.getItem(slot));
+            if (itemId != null && seen.add(itemId)) {
+                layout.put(slot, itemId);
+            }
+        }
+
+        classLayouts.computeIfAbsent(player.getUniqueId(), ignored -> new HashMap<>()).put(classId, layout);
+        savePlayerData();
+        String displayName = classFramework.registry().require(classId).metadata().displayName();
+        player.sendActionBar(Component.text(displayName + " layout saved.", NamedTextColor.GREEN));
+    }
+
+    private ItemStack kitItem(String itemId, ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        meta.getPersistentDataContainer().set(kitItemIdKey, PersistentDataType.STRING, itemId);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private String getKitItemId(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) {
+            return null;
+        }
+
+        if (classFramework != null) {
+            String frameworkItemId = classFramework.itemTagger().identify(item)
+                    .map(id -> id.itemId())
+                    .orElse(null);
+            if (frameworkItemId != null) {
+                return frameworkItemId;
+            }
+        }
+
+        return item.getItemMeta().getPersistentDataContainer().get(kitItemIdKey, PersistentDataType.STRING);
+    }
+
+    private ItemStack namedItem(Material material, String name, NamedTextColor color) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text(name, color).decoration(TextDecoration.ITALIC, false));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private ItemStack kitDefaultItem(Material material) {
+        return kitDefaultItem(material, 1);
+    }
+
+    private ItemStack kitDefaultItem(Material material, int amount) {
+        ItemStack item = new ItemStack(material, amount);
+        ItemMeta meta = item.getItemMeta();
+        meta.getPersistentDataContainer().set(kitDefaultItemKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private ItemStack namedKitItem(Material material, String name, NamedTextColor color) {
+        ItemStack item = namedItem(material, name, color);
+        ItemMeta meta = item.getItemMeta();
+        meta.getPersistentDataContainer().set(kitDefaultItemKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private ItemStack namedAbilityItem(Material material, String name, NamedTextColor color) {
+        return namedAbilityItem(material, name, color, 1);
+    }
+
+    private ItemStack namedAbilityItem(Material material, String name, NamedTextColor color, int amount) {
+        ItemStack item = namedKitItem(material, name, color);
+        item.setAmount(amount);
+        ItemMeta meta = item.getItemMeta();
+        meta.getPersistentDataContainer().set(kitAbilityItemKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private ItemStack coloredLeatherArmor(Material material, Color color) {
+        ItemStack item = kitDefaultItem(material);
+        LeatherArmorMeta meta = (LeatherArmorMeta) item.getItemMeta();
+        meta.setColor(color);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private boolean isKitDefaultItem(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) {
+            return false;
+        }
+
+        Byte value = item.getItemMeta().getPersistentDataContainer().get(kitDefaultItemKey, PersistentDataType.BYTE);
+        return value != null && value == (byte) 1;
+    }
+
+    private boolean isKitAbilityItem(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) {
+            return false;
+        }
+
+        Byte value = item.getItemMeta().getPersistentDataContainer().get(kitAbilityItemKey, PersistentDataType.BYTE);
+        return value != null && value == (byte) 1;
+    }
+
+    private boolean hasAutoSmelt(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) {
+            return false;
+        }
+
+        Byte value = item.getItemMeta().getPersistentDataContainer().get(autoSmeltKey, PersistentDataType.BYTE);
+        return value != null && value == (byte) 1;
+    }
+
+    private int getThorLevel(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) {
+            return 0;
+        }
+
+        Integer value = item.getItemMeta().getPersistentDataContainer().get(thorLevelKey, PersistentDataType.INTEGER);
+        return value == null ? 0 : Math.max(0, Math.min(3, value));
+    }
+
+    private int getReplenishLevel(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) {
+            return 0;
+        }
+
+        Integer value = item.getItemMeta().getPersistentDataContainer().get(replenishLevelKey,
+                PersistentDataType.INTEGER);
+        return value == null ? 0 : Math.max(0, Math.min(3, value));
+    }
+
+    private void chargeFullEnchantLevelCost(Player player, int fullLevelCost) {
+        player.setLevel(Math.max(0, player.getLevel() - fullLevelCost));
+        player.setExp(0.0F);
+    }
+
+    private void maybeApplyCustomEnchant(Player player, ItemStack item, int fullLevelCost) {
+        if (item == null || fullLevelCost < 30) {
+            return;
+        }
+
+        Material type = item.getType();
+        if (isPickaxe(type) && !hasAutoSmelt(item) && ThreadLocalRandom.current().nextDouble() < 0.12D) {
+            applyAutoSmelt(item);
+            player.sendMessage(Component.text("Custom enchant gained: Auto Smelt", NamedTextColor.GOLD));
+            return;
+        }
+
+        if (isThorWeapon(type) && ThreadLocalRandom.current().nextDouble() < 0.14D) {
+            int rolledLevel = rollThorLevel();
+            int currentLevel = getThorLevel(item);
+            if (rolledLevel > currentLevel) {
+                applyThor(item, rolledLevel);
+                player.sendMessage(
+                        Component.text("Custom enchant gained: Thor " + toRoman(rolledLevel), NamedTextColor.YELLOW));
+            }
+            return;
+        }
+
+        if (isArmor(type) && ThreadLocalRandom.current().nextDouble() < 0.12D) {
+            int rolledLevel = rollThorLevel();
+            int currentLevel = getReplenishLevel(item);
+            if (rolledLevel > currentLevel) {
+                applyReplenish(item, rolledLevel);
+                player.sendMessage(Component.text("Custom enchant gained: Replenish " + toRoman(rolledLevel),
+                        NamedTextColor.GREEN));
+            }
+        }
+    }
+
+    private void applyAutoSmelt(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        meta.getPersistentDataContainer().set(autoSmeltKey, PersistentDataType.BYTE, (byte) 1);
+        addCustomEnchantLore(meta,
+                Component.text("Auto Smelt", NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
+        item.setItemMeta(meta);
+    }
+
+    private void applyThor(ItemStack item, int level) {
+        ItemMeta meta = item.getItemMeta();
+        meta.getPersistentDataContainer().set(thorLevelKey, PersistentDataType.INTEGER, level);
+        List<Component> lore = meta.lore() == null ? new ArrayList<>() : new ArrayList<>(meta.lore());
+        lore.removeIf(component -> component.toString().contains("Thor "));
+        lore.add(Component.text("Thor " + toRoman(level), NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC,
+                false));
+        meta.lore(lore);
+        item.setItemMeta(meta);
+    }
+
+    private void applyReplenish(ItemStack item, int level) {
+        ItemMeta meta = item.getItemMeta();
+        meta.getPersistentDataContainer().set(replenishLevelKey, PersistentDataType.INTEGER, level);
+        List<Component> lore = meta.lore() == null ? new ArrayList<>() : new ArrayList<>(meta.lore());
+        lore.removeIf(component -> component.toString().contains("Replenish "));
+        lore.add(Component.text("Replenish " + toRoman(level), NamedTextColor.GREEN).decoration(TextDecoration.ITALIC,
+                false));
+        meta.lore(lore);
+        item.setItemMeta(meta);
+    }
+
+    private void addCustomEnchantLore(ItemMeta meta, Component line) {
+        List<Component> lore = meta.lore() == null ? new ArrayList<>() : new ArrayList<>(meta.lore());
+        lore.add(line);
+        meta.lore(lore);
+    }
+
+    private int rollThorLevel() {
+        double roll = ThreadLocalRandom.current().nextDouble();
+        if (roll < 0.15D) {
+            return 3;
+        }
+        if (roll < 0.45D) {
+            return 2;
+        }
+        return 1;
+    }
+
+    private int mergeThorLevels(int firstLevel, int secondLevel) {
+        if (firstLevel <= 0) {
+            return secondLevel;
+        }
+        if (secondLevel <= 0) {
+            return firstLevel;
+        }
+        if (firstLevel == secondLevel) {
+            return Math.min(3, firstLevel + 1);
+        }
+        return Math.max(firstLevel, secondLevel);
+    }
+
+    private void tryTriggerThor(Player attacker, Player victim) {
+        int level = getThorLevel(attacker.getInventory().getItemInMainHand());
+        if (level <= 0 || !areEnemyPluginTeams(attacker, victim)) {
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        if (thorImmunityUntil.getOrDefault(victim.getUniqueId(), 0L) > now) {
+            return;
+        }
+
+        double chance = switch (level) {
+            case 1 -> 0.04D;
+            case 2 -> 0.07D;
+            default -> 0.10D;
+        };
+        if (ThreadLocalRandom.current().nextDouble() >= chance) {
+            return;
+        }
+
+        thorImmunityUntil.put(victim.getUniqueId(), now + 3_000L);
+        World world = victim.getWorld();
+        world.strikeLightningEffect(victim.getLocation());
+        double newHealth = victim.getHealth() - 2.0D;
+        if (newHealth <= 0.0D) {
+            victim.damage(1000.0D, attacker);
+        } else {
+            victim.setHealth(newHealth);
+        }
+    }
+
+    private void tryTriggerReplenish(Player victim) {
+        int level = getHighestReplenishLevel(victim);
+        if (level <= 0) {
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        if (replenishCooldownUntil.getOrDefault(victim.getUniqueId(), 0L) > now) {
+            return;
+        }
+
+        double chance = switch (level) {
+            case 1 -> 0.04D;
+            case 2 -> 0.07D;
+            default -> 0.10D;
+        };
+        if (ThreadLocalRandom.current().nextDouble() >= chance) {
+            return;
+        }
+
+        replenishCooldownUntil.put(victim.getUniqueId(), now + 3_000L);
+        AttributeInstance maxHealth = victim.getAttribute(Attribute.MAX_HEALTH);
+        double maximum = maxHealth == null ? 20.0D : maxHealth.getValue();
+        double healedHealth = Math.min(maximum, victim.getHealth() + 2.0D);
+        victim.setHealth(healedHealth);
+        victim.getWorld().spawnParticle(Particle.HEART, victim.getLocation().add(0.0D, 1.2D, 0.0D), 5, 0.35D, 0.35D,
+                0.35D, 0.01D);
+        victim.sendActionBar(Component.text("Replenish healed you.", NamedTextColor.GREEN));
+    }
+
+    private int getHighestReplenishLevel(Player player) {
+        int highest = 0;
+        for (ItemStack armor : player.getInventory().getArmorContents()) {
+            highest = Math.max(highest, getReplenishLevel(armor));
+        }
+        return highest;
+    }
+
+    private boolean isPickaxe(Material material) {
+        return material == Material.WOODEN_PICKAXE
+                || material == Material.STONE_PICKAXE
+                || material == Material.IRON_PICKAXE
+                || material == Material.GOLDEN_PICKAXE
+                || material == Material.DIAMOND_PICKAXE
+                || material == Material.NETHERITE_PICKAXE;
+    }
+
+    private boolean isSword(Material material) {
+        return material == Material.WOODEN_SWORD
+                || material == Material.STONE_SWORD
+                || material == Material.IRON_SWORD
+                || material == Material.GOLDEN_SWORD
+                || material == Material.DIAMOND_SWORD
+                || material == Material.NETHERITE_SWORD;
+    }
+
+    private boolean isAxe(Material material) {
+        return material == Material.WOODEN_AXE
+                || material == Material.STONE_AXE
+                || material == Material.IRON_AXE
+                || material == Material.GOLDEN_AXE
+                || material == Material.DIAMOND_AXE
+                || material == Material.NETHERITE_AXE;
+    }
+
+    private boolean isThorWeapon(Material material) {
+        return isSword(material) || isAxe(material);
+    }
+
+    private boolean isArmor(Material material) {
+        return material.name().endsWith("_HELMET")
+                || material.name().endsWith("_CHESTPLATE")
+                || material.name().endsWith("_LEGGINGS")
+                || material.name().endsWith("_BOOTS");
+    }
+
+    private String toRoman(int level) {
+        return switch (level) {
+            case 1 -> "I";
+            case 2 -> "II";
+            default -> "III";
+        };
+    }
+
+    private boolean isPlayerInventorySlot(int rawSlot, int topInventorySize) {
+        return rawSlot >= topInventorySize;
+    }
+
+    private Color getTeamArmorColor(Player player) {
+        if (isOnTeam(player, RED_TEAM)) {
+            return Color.fromRGB(170, 40, 40);
+        }
+
+        if (isOnTeam(player, BLUE_TEAM)) {
+            return Color.fromRGB(45, 85, 180);
+        }
+
+        return Color.fromRGB(160, 120, 80);
+    }
+
+    private void playKillCosmetics(Player killer, Player victim) {
+        Location location = victim.getLocation();
+        if (selectedKillEffects.getOrDefault(killer.getUniqueId(), KillEffect.DEFAULT) == KillEffect.LIGHTNING
+                && location.getWorld() != null) {
+            location.getWorld().strikeLightningEffect(location);
+        }
+
+        if (selectedKillSounds.getOrDefault(killer.getUniqueId(), KillSound.DEFAULT) == KillSound.THUNDER
+                && location.getWorld() != null) {
+            location.getWorld().playSound(location, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 1.0f, 1.0f);
+        }
+    }
+
+    private Component getKillMessage(Player killer, Player victim) {
+        if (selectedKillMessages.getOrDefault(killer.getUniqueId(), KillMessage.DEFAULT) == KillMessage.POOPED_ON) {
+            return Component.text(killer.getName(), getPlayerTeamColor(killer))
+                    .append(Component.text(" pooped on ", NamedTextColor.GRAY))
+                    .append(Component.text(victim.getName(), getPlayerTeamColor(victim)));
+        }
+
+        return Component.text(killer.getName(), getPlayerTeamColor(killer))
+                .append(Component.text(" killed ", NamedTextColor.GRAY))
+                .append(Component.text(victim.getName(), getPlayerTeamColor(victim)));
+    }
+
+    private void activateFairyBlessing(Player player, Player target) {
+        long now = System.currentTimeMillis();
+        long cooldownUntil = fairyBlessingCooldownUntil.getOrDefault(player.getUniqueId(), 0L);
+        if (cooldownUntil > now) {
+            sendCooldown(player, "Fairy Blessing", cooldownUntil - now);
+            return;
+        }
+
+        fairyBlessingCooldownUntil.put(player.getUniqueId(),
+                now + gameplaySettings.fairyBlessingCooldown().toMillis());
+        target.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 15 * 20, 0, true, true));
+        target.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 15 * 20, 0, true, true));
+        player.sendActionBar(Component.text("Fairy Blessing -> " + target.getName(), NamedTextColor.LIGHT_PURPLE));
+        target.sendActionBar(Component.text("Fairy Blessing from " + player.getName(), NamedTextColor.LIGHT_PURPLE));
+    }
+
+    private void activateFairyReprieve(Player player, Player target) {
+        long now = System.currentTimeMillis();
+        long cooldownUntil = fairyReprieveCooldownUntil.getOrDefault(player.getUniqueId(), 0L);
+        if (cooldownUntil > now) {
+            sendCooldown(player, "Fairy Reprieve", cooldownUntil - now);
+            return;
+        }
+
+        fairyReprieveCooldownUntil.put(player.getUniqueId(),
+                now + gameplaySettings.fairyReprieveCooldown().toMillis());
+        removeNegativeEffects(target);
+        target.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 10 * 20, 0, true, true));
+        player.sendActionBar(Component.text("Fairy Reprieve -> " + target.getName(), NamedTextColor.LIGHT_PURPLE));
+        target.sendActionBar(Component.text("Fairy Reprieve from " + player.getName(), NamedTextColor.LIGHT_PURPLE));
+    }
+
+    private void activateFairyHaste(Player player) {
+        long now = System.currentTimeMillis();
+        long cooldownUntil = fairyHasteCooldownUntil.getOrDefault(player.getUniqueId(), 0L);
+        if (cooldownUntil > now) {
+            sendCooldown(player, "Fairy Excavation", cooldownUntil - now);
+            return;
+        }
+
+        fairyHasteCooldownUntil.put(player.getUniqueId(),
+                now + gameplaySettings.fairyHasteCooldown().toMillis());
+        player.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 10 * 20, 0, true, true));
+        player.sendActionBar(Component.text("Fairy Excavation active!", NamedTextColor.LIGHT_PURPLE));
+    }
+
+    private void sendCooldown(Player player, String name, long remainingMillis) {
+        long remainingSeconds = (long) Math.ceil(remainingMillis / 1000.0D);
+        player.sendActionBar(Component.text(name + " cooldown: " + remainingSeconds + "s", NamedTextColor.YELLOW));
+    }
+
+    private void removeNegativeEffects(Player target) {
+        PotionEffectType[] negativeEffects = {
+                PotionEffectType.SLOWNESS,
+                PotionEffectType.MINING_FATIGUE,
+                PotionEffectType.NAUSEA,
+                PotionEffectType.BLINDNESS,
+                PotionEffectType.HUNGER,
+                PotionEffectType.WEAKNESS,
+                PotionEffectType.POISON,
+                PotionEffectType.WITHER,
+                PotionEffectType.LEVITATION,
+                PotionEffectType.DARKNESS
+        };
+
+        for (PotionEffectType effectType : negativeEffects) {
+            target.removePotionEffect(effectType);
+        }
+    }
+
+    private void tryTriggerFairyBowLift(EntityDamageByEntityEvent event, Player attacker, Player victim) {
+        if (!(event.getDamager() instanceof Projectile projectile)
+                || !projectile.getPersistentDataContainer().has(fairyBowProjectileKey, PersistentDataType.BYTE)
+                || !areEnemyPluginTeams(attacker, victim)) {
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        long immuneUntil = fairyBowTargetImmuneUntil.getOrDefault(victim.getUniqueId(), 0L);
+        if (immuneUntil > now) {
+            return;
+        }
+
+        fairyBowTargetImmuneUntil.put(victim.getUniqueId(),
+                now + gameplaySettings.fairyBowTargetImmunity().toMillis());
+        victim.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, 3 * 20, 0, true, true));
+        attacker.sendActionBar(Component.text("Fairy Lift hit " + victim.getName(), NamedTextColor.LIGHT_PURPLE));
+    }
+
+    private void clearInventory(Player player) {
+        player.getInventory().clear();
+        player.getInventory().setArmorContents(null);
+        player.getInventory().setItemInOffHand(null);
+    }
+
+    private void damageNexus(NexusTeam nexus, Player player) {
+        int hp = nexus == NexusTeam.RED ? redNexusHp : blueNexusHp;
+        if (hp <= 0) {
+            return;
+        }
+
+        GamePhase phase = classFramework.phases().current()
+                .orElseThrow(() -> new IllegalStateException(
+                        "A running round must have an active game phase"));
+        int damage = Math.min(hp, phase.nexusDamage());
+        hp -= damage;
+        if (nexus == NexusTeam.RED) {
+            redNexusHp = hp;
+        } else {
+            blueNexusHp = hp;
+        }
+
+        tryFairyPickaxeNexusHeal(player);
+        classFramework.nexusDamage().afterDamage(
+                player,
+                nexus == NexusTeam.RED ? TeamId.RED : TeamId.BLUE,
+                damage,
+                phase);
+
+        String name = nexus == NexusTeam.RED ? "Red" : "Blue";
+        NamedTextColor color = nexus == NexusTeam.RED ? NamedTextColor.RED : NamedTextColor.BLUE;
+        Component damageMessage = getNexusDamageMessage(player, name, color);
+        getStats(player.getUniqueId()).nexusHits++;
+        giveExperience(player, gameplaySettings.nexusDamageXp(), "Nexus damage");
+        player.sendActionBar(damageMessage);
+        Bukkit.broadcast(damageMessage);
+        updateSidebar();
+
+        if (hp == 0) {
+            getStats(player.getUniqueId()).nexusFinalBlows++;
+            giveExperience(player, gameplaySettings.nexusDestroyXp(), "Nexus destroyed");
+            setNexusBlock(nexus, gameplaySettings.destroyedNexusMaterial());
+            Bukkit.broadcast(Component.text(name + " Nexus has been destroyed!", color));
+            endGame(nexus == NexusTeam.RED ? NexusTeam.BLUE : NexusTeam.RED);
+        }
+    }
+
+    private NexusRepairResult repairFrameworkNexus(Player source, TeamId team, int amount) {
+        Player checkedSource = Objects.requireNonNull(source, "source");
+        TeamId checkedTeam = Objects.requireNonNull(team, "team");
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Nexus repair amount must be positive");
+        }
+
+        int previous = switch (checkedTeam) {
+            case RED -> redNexusHp;
+            case BLUE -> blueNexusHp;
+            case YELLOW, GREEN -> 0;
+        };
+        if (roundState != RoundState.RUNNING
+                || previous <= 0
+                || getFrameworkTeam(checkedSource.getUniqueId())
+                .filter(checkedTeam::equals)
+                .isEmpty()) {
+            return new NexusRepairResult(previous, previous);
+        }
+
+        int current = (int) Math.min(Integer.MAX_VALUE, (long) previous + amount);
+        switch (checkedTeam) {
+            case RED -> redNexusHp = current;
+            case BLUE -> blueNexusHp = current;
+            case YELLOW, GREEN -> {
+                return new NexusRepairResult(previous, previous);
+            }
+        }
+        int repaired = current - previous;
+        PlayerStats stats = getStats(checkedSource.getUniqueId());
+        stats.nexusHeals = (int) Math.min(
+                Integer.MAX_VALUE, (long) stats.nexusHeals + repaired);
+        updateSidebar();
+        return new NexusRepairResult(previous, current);
+    }
+
+    private Component getNexusDamageMessage(Player player, String nexusName, NamedTextColor nexusColor) {
+        if (selectedNexusMessages.getOrDefault(player.getUniqueId(), NexusMessage.DEFAULT) == NexusMessage.EXPLODED) {
+            return Component.text(player.getName(), getPlayerTeamColor(player))
+                    .append(Component.text(" exploded ", NamedTextColor.GRAY))
+                    .append(Component.text(nexusName + " Nexus", nexusColor));
+        }
+
+        return Component.text(nexusName + " Nexus", nexusColor)
+                .append(Component.text(" was damaged by ", NamedTextColor.GRAY))
+                .append(Component.text(player.getName(), getPlayerTeamColor(player)));
+    }
+
+    private void tryFairyPickaxeNexusHeal(Player player) {
+        if (!getBossLootId(player.getInventory().getItemInMainHand()).equals(BossLootItem.FAIRY_PICKAXE.modelId)
+                || ThreadLocalRandom.current().nextInt(5) != 0) {
+            return;
+        }
+
+        if (isOnTeam(player, RED_TEAM) && redNexusHp > 0
+                && redNexusHp < gameplaySettings.maximumNexusHealth()) {
+            redNexusHp++;
+            player.sendActionBar(Component.text("Fairy's Touch restored Red Nexus +1 HP", NamedTextColor.LIGHT_PURPLE));
+        } else if (isOnTeam(player, BLUE_TEAM) && blueNexusHp > 0
+                && blueNexusHp < gameplaySettings.maximumNexusHealth()) {
+            blueNexusHp++;
+            player.sendActionBar(
+                    Component.text("Fairy's Touch restored Blue Nexus +1 HP", NamedTextColor.LIGHT_PURPLE));
+        }
+    }
+
+    private void syncFairyArmorHealth(Player player) {
+        int pieces = countEquippedFairyArmor(player);
+        double targetMaxHealth = 20.0D + pieces * gameplaySettings.fairyArmorHealthBonusPerPiece();
+        setPlayerMaxHealth(player, targetMaxHealth);
+    }
+
+    private void setPlayerMaxHealth(Player player, double maxHealthValue) {
+        AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
+        if (maxHealth == null) {
+            return;
+        }
+
+        if (Math.abs(maxHealth.getBaseValue() - maxHealthValue) > 0.01D) {
+            double oldMax = maxHealth.getBaseValue();
+            maxHealth.setBaseValue(maxHealthValue);
+            if (maxHealthValue > oldMax) {
+                player.setHealth(Math.min(maxHealthValue, player.getHealth() + (maxHealthValue - oldMax)));
+            } else if (player.getHealth() > maxHealthValue) {
+                player.setHealth(maxHealthValue);
+            }
+        }
+    }
+
+    private int countEquippedFairyArmor(Player player) {
+        int pieces = 0;
+        for (ItemStack armor : player.getInventory().getArmorContents()) {
+            if (getBossLootItem(armor) != null && getBossLootItem(armor).isArmor()) {
+                pieces++;
+            }
+        }
+        return pieces;
+    }
+
+    private String getBossLootId(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) {
+            return "";
+        }
+        String id = item.getItemMeta().getPersistentDataContainer().get(bossLootKey, PersistentDataType.STRING);
+        return id == null ? "" : id;
+    }
+
+    private BossLootItem getBossLootItem(ItemStack item) {
+        String id = getBossLootId(item);
+        for (BossLootItem loot : BossLootItem.values()) {
+            if (loot.modelId.equals(id)) {
+                return loot;
+            }
+        }
+        return null;
+    }
+
+    private void resetNexuses() {
+        redNexusHp = gameplaySettings.maximumNexusHealth();
+        blueNexusHp = gameplaySettings.maximumNexusHealth();
+        setNexusBlock(NexusTeam.RED, gameplaySettings.activeNexusMaterial());
+        setNexusBlock(NexusTeam.BLUE, gameplaySettings.activeNexusMaterial());
+        updateSidebar();
+    }
+
+    private int countOnlinePlayersOnTeam(String teamName) {
+        int count = 0;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (isOnTeam(player, teamName)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private NamedTextColor getPlayerTeamColor(Player player) {
+        if (isOnTeam(player, RED_TEAM)) {
+            return NamedTextColor.RED;
+        }
+
+        if (isOnTeam(player, BLUE_TEAM)) {
+            return NamedTextColor.BLUE;
+        }
+
+        return NamedTextColor.WHITE;
+    }
+
+    private void endGame(NexusTeam winner) {
+        if (roundState == RoundState.ENDING) {
+            return;
+        }
+
+        roundState = RoundState.ENDING;
+        cancelPhaseProgression();
+        String winnerName = winner == NexusTeam.RED ? "Red" : "Blue";
+        NamedTextColor winnerColor = winner == NexusTeam.RED ? NamedTextColor.RED : NamedTextColor.BLUE;
+        Bukkit.broadcast(Component.text(winnerName + " Team wins!", winnerColor));
+        showTitleToAll(Component.text(winnerName + " Team Wins", winnerColor),
+                Component.text("Game closing in 30 seconds...", NamedTextColor.GRAY));
+        String winnerTeam = winner == NexusTeam.RED ? RED_TEAM : BLUE_TEAM;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (isOnTeam(player, winnerTeam)) {
+                getStats(player.getUniqueId()).wins++;
+                giveExperience(player, gameplaySettings.winXp(), "Win");
+            } else if (isOnTeam(player, winner == NexusTeam.RED ? BLUE_TEAM : RED_TEAM)) {
+                getStats(player.getUniqueId()).losses++;
+            }
+        }
+        savePlayerData();
+
+        startEndGameCountdown();
+    }
+
+    private void startEndGameCountdown() {
+        cancelEndGameCountdown();
+        endGameBossBar = Bukkit.createBossBar("Game Closing in 30 seconds", BarColor.RED, BarStyle.SOLID);
+        endGameBossBar.setProgress(1.0D);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            endGameBossBar.addPlayer(player);
+        }
+
+        final int[] secondsLeft = { 30 };
+        endGameCountdownTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (endGameBossBar == null) {
+                return;
+            }
+
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                endGameBossBar.addPlayer(player);
+            }
+
+            endGameBossBar.setTitle("Game Closing in " + secondsLeft[0] + " seconds");
+            endGameBossBar.setProgress(Math.max(0.0D, Math.min(1.0D, secondsLeft[0] / 30.0D)));
+
+            if (secondsLeft[0] <= 0) {
+                finishEndGameCleanup();
+                return;
+            }
+
+            secondsLeft[0]--;
+        }, 0L, 20L);
+    }
+
+    private void finishEndGameCleanup() {
+        cancelEndGameCountdown();
+        cancelPhaseProgression();
+        if (classFramework != null) {
+            classFramework.endRound();
+        }
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            removeFromTeams(player);
+            teleport(player, lobbySpawn());
+            giveLobbyItems(player);
+        }
+
+        mapVotes.clear();
+        coastalExpSnapshots.clear();
+        stopBossSystem();
+        restoreRoundBlocks();
+        resetNexuses();
+        roundState = RoundState.WAITING;
+        anticheatMatchId = "waiting";
+        updateSidebar();
+    }
+
+    private void cancelEndGameCountdown() {
+        if (endGameCountdownTask != null) {
+            endGameCountdownTask.cancel();
+            endGameCountdownTask = null;
+        }
+
+        if (endGameBossBar != null) {
+            endGameBossBar.removeAll();
+            endGameBossBar = null;
+        }
+    }
+
+    private void endRoundToLobby(boolean announce) {
+        if (roundState == RoundState.ENDING) {
+            return;
+        }
+
+        roundState = RoundState.ENDING;
+        cancelPhaseProgression();
+        if (classFramework != null) {
+            classFramework.endRound();
+        }
+        cancelCountdown(false);
+        if (announce) {
+            Bukkit.broadcast(Component.text("Game ended. Returning everyone to lobby.", NamedTextColor.YELLOW));
+        }
+
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            removeFromTeams(player);
+            teleport(player, lobbySpawn());
+            giveLobbyItems(player);
+        }
+
+        mapVotes.clear();
+        coastalExpSnapshots.clear();
+        stopBossSystem();
+        restoreRoundBlocks();
+        resetNexuses();
+        roundState = RoundState.WAITING;
+        updateSidebar();
+    }
+
+    private void checkStartCondition() {
+        if (roundState != RoundState.WAITING) {
+            return;
+        }
+
+        if (teamsReady()) {
+            startCountdown();
+        }
+    }
+
+    private void startCountdown() {
+        roundState = RoundState.COUNTDOWN;
+        countdownSeconds = 5;
+        Bukkit.broadcast(Component.text("Both teams ready. Starting in 5 seconds...", NamedTextColor.GREEN));
+        showTitleToAll(Component.text("Both Teams Ready", NamedTextColor.GREEN),
+                Component.text("Starting soon...", NamedTextColor.YELLOW));
+        updateSidebar();
+        countdownTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (!checkCountdownTeams()) {
+                return;
+            }
+
+            if (countdownSeconds > 0) {
+                Bukkit.broadcast(Component.text("Starting in " + countdownSeconds + "...", NamedTextColor.YELLOW));
+                updateSidebar();
+                countdownSeconds--;
+                return;
+            }
+
+            startGame();
+        }, 0L, 20L);
+    }
+
+    private boolean checkCountdownTeams() {
+        if (roundState != RoundState.COUNTDOWN) {
+            return true;
+        }
+
+        if (teamsReady()) {
+            return true;
+        }
+
+        cancelCountdown(false);
+        roundState = RoundState.WAITING;
+        Bukkit.broadcast(Component.text("Start cancelled. Waiting for both teams.", NamedTextColor.YELLOW));
+        return false;
+    }
+
+    private boolean teamsReady() {
+        return countOnlinePlayersOnTeam(RED_TEAM) > 0 && countOnlinePlayersOnTeam(BLUE_TEAM) > 0;
+    }
+
+    private void startGame() {
+        cancelCountdown(false);
+        roundState = RoundState.RUNNING;
+        anticheatMatchId = "annihilation-" + UUID.randomUUID().toString().substring(0, 12);
+        classFramework.phases().startRound();
+        startPhaseProgression();
+        String selectedMap = getWinningMapVote();
+        coastalExpSnapshots.clear();
+        roundBlockChanges.clear();
+        respawningOres.clear();
+        stopBossSystem();
+        resetNexuses();
+        World arena = Bukkit.getWorld(mapSettings.activeMap().worldName());
+        if (arena != null) {
+            for (Chunk chunk : arena.getLoadedChunks()) {
+                suppressDiamonds(chunk);
+            }
+        }
+
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (isOnTeam(player, RED_TEAM)) {
+                teleport(player, redSpawn());
+                applyKit(player);
+            } else if (isOnTeam(player, BLUE_TEAM)) {
+                teleport(player, blueSpawn());
+                applyKit(player);
+            }
+        }
+
+        Bukkit.broadcast(Component.text("Game started on " + selectedMap + "!", NamedTextColor.GREEN));
+        showTitleToAll(Component.text("Game Started", NamedTextColor.GREEN),
+                Component.text(selectedMap + " - Destroy the enemy Nexus!", NamedTextColor.YELLOW));
+    }
+
+    private void startPhaseProgression() {
+        cancelPhaseProgression();
+        phaseSecondsRemaining = gameplaySettings.phaseDurationSeconds(GamePhase.PHASE_1);
+        phaseBossBar = Bukkit.createBossBar(
+                "Phase 1", BarColor.YELLOW, BarStyle.SOLID);
+        Bukkit.getOnlinePlayers().forEach(phaseBossBar::addPlayer);
+        updatePhaseBossBar();
+        phaseTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (roundState != RoundState.RUNNING) {
+                return;
+            }
+            phaseSecondsRemaining--;
+            updatePhaseBossBar();
+            if (phaseSecondsRemaining > 0) {
+                updateSidebar();
+                return;
+            }
+
+            GamePhase phase = classFramework.phases().advance()
+                    .orElse(GamePhase.PHASE_5);
+            Bukkit.broadcast(Component.text(
+                    "Phase " + phase.number() + " has begun!", NamedTextColor.GOLD));
+            showTitleToAll(
+                    Component.text("Phase " + phase.number(), NamedTextColor.GOLD),
+                    Component.text(phaseAnnouncement(phase), NamedTextColor.YELLOW));
+            if (phase == GamePhase.PHASE_4) {
+                startBossSystem();
+            }
+            if (phase == GamePhase.PHASE_3) {
+                restorePhaseLockedDiamonds();
+            }
+            if (phase == GamePhase.PHASE_5) {
+                if (phaseTask != null) {
+                    phaseTask.cancel();
+                    phaseTask = null;
+                }
+                phaseSecondsRemaining = 0;
+                updatePhaseBossBar();
+            } else {
+                phaseSecondsRemaining = gameplaySettings.phaseDurationSeconds(phase);
+            }
+            updateSidebar();
+        }, 20L, 20L);
+    }
+
+    private String phaseAnnouncement(GamePhase phase) {
+        return switch (phase) {
+            case PHASE_1 -> "Nexuses are protected.";
+            case PHASE_2 -> "Nexuses can now be damaged.";
+            case PHASE_3 -> "Diamonds and witches are active.";
+            case PHASE_4 -> "The Boss Portal is active.";
+            case PHASE_5 -> "Nexus damage is doubled.";
+        };
+    }
+
+    private void cancelPhaseProgression() {
+        if (phaseTask != null) {
+            phaseTask.cancel();
+            phaseTask = null;
+        }
+        phaseSecondsRemaining = 0;
+        if (phaseBossBar != null) {
+            phaseBossBar.removeAll();
+            phaseBossBar = null;
+        }
+    }
+
+    private void updatePhaseBossBar() {
+        if (phaseBossBar == null || classFramework == null) {
+            return;
+        }
+        GamePhase phase = classFramework.phases().current().orElse(GamePhase.PHASE_1);
+        if (phase == GamePhase.PHASE_5) {
+            phaseBossBar.setTitle("Phase 5 • Final Phase");
+            phaseBossBar.setProgress(1.0D);
+            phaseBossBar.setColor(BarColor.RED);
+            return;
+        }
+        int seconds = Math.max(0, phaseSecondsRemaining);
+        phaseBossBar.setTitle(String.format(
+                Locale.ROOT, "Phase %d • %d:%02d", phase.number(), seconds / 60, seconds % 60));
+        phaseBossBar.setProgress(Math.max(0.0D, Math.min(
+                1.0D, seconds / (double) gameplaySettings.phaseDurationSeconds(phase))));
+        phaseBossBar.setColor(phase.number() >= 3 ? BarColor.PURPLE : BarColor.YELLOW);
+    }
+
+    private void suppressDiamonds(Chunk chunk) {
+        if (!chunk.getWorld().getName().equals(mapSettings.activeMap().worldName())) {
+            return;
+        }
+        int minimumY = chunk.getWorld().getMinHeight();
+        int maximumY = chunk.getWorld().getMaxHeight();
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                for (int y = minimumY; y < maximumY; y++) {
+                    Block block = chunk.getBlock(x, y, z);
+                    Material material = block.getType();
+                    if (material != Material.DIAMOND_ORE
+                            && material != Material.DEEPSLATE_DIAMOND_ORE) {
+                        continue;
+                    }
+                    Location key = block.getLocation().toBlockLocation();
+                    phaseLockedDiamonds.putIfAbsent(key, block.getBlockData().clone());
+                    block.setType(Material.COBBLESTONE, false);
+                }
+            }
+        }
+    }
+
+    private void restorePhaseLockedDiamonds() {
+        for (Map.Entry<Location, BlockData> entry : new ArrayList<>(phaseLockedDiamonds.entrySet())) {
+            World world = entry.getKey().getWorld();
+            if (world != null && world.getBlockAt(entry.getKey()).getType() == Material.COBBLESTONE) {
+                world.getBlockAt(entry.getKey()).setBlockData(entry.getValue(), false);
+            }
+        }
+        phaseLockedDiamonds.clear();
+    }
+
+    private void startBossSystem() {
+        stopBossSystem();
+        bossSpawnSeconds = gameplaySettings.bossSpawnIntervalSeconds();
+        bossTimerTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (roundState != RoundState.RUNNING) {
+                return;
+            }
+
+            Entity activeBoss = findActiveNexusBoss();
+            if (activeBoss != null) {
+                activeBossId = activeBoss.getUniqueId();
+                bossPortalActive = true;
+                showNexusBossBar(activeBoss);
+            } else {
+                activeBossId = null;
+                hideNexusBossBar();
+                deactivateBossPortal();
+            }
+
+            if (bossSpawnSeconds <= 0) {
+                spawnNexusBoss();
+                bossSpawnSeconds = gameplaySettings.bossSpawnIntervalSeconds();
+            } else {
+                bossSpawnSeconds--;
+            }
+            updateSidebar();
+        }, 0L, 20L);
+    }
+
+    private void stopBossSystem() {
+        if (bossTimerTask != null) {
+            bossTimerTask.cancel();
+            bossTimerTask = null;
+        }
+
+        World world = Bukkit.getWorld(mapSettings.activeMap().worldName());
+        if (world != null) {
+            for (Entity entity : world.getEntities()) {
+                if (isNexusBoss(entity)) {
+                    entity.remove();
+                }
+            }
+        }
+        activeBossId = null;
+
+        hideNexusBossBar();
+        deactivateBossPortal();
+        bossSpawnSeconds = gameplaySettings.bossSpawnIntervalSeconds();
+    }
+
+    private void spawnNexusBoss() {
+        World world = Bukkit.getWorld(mapSettings.activeMap().worldName());
+        if (world == null) {
+            return;
+        }
+
+        removeUntaggedBossArenaMobs(world);
+        Zombie zombie = (Zombie) world.spawnEntity(bossArenaSpawn(), EntityType.ZOMBIE);
+        zombie.customName(Component.text("Fairy Warlord", NamedTextColor.LIGHT_PURPLE).decorate(TextDecoration.BOLD));
+        zombie.setCustomNameVisible(true);
+        zombie.setShouldBurnInDay(false);
+        zombie.setRemoveWhenFarAway(false);
+        zombie.setCanPickupItems(false);
+        zombie.setAdult();
+        AttributeInstance maxHealth = zombie.getAttribute(Attribute.MAX_HEALTH);
+        if (maxHealth != null) {
+            maxHealth.setBaseValue(gameplaySettings.bossMaximumHealth());
+        }
+        zombie.setHealth(
+                maxHealth == null ? zombie.getHealth()
+                        : Math.min(gameplaySettings.bossMaximumHealth(), maxHealth.getValue()));
+        equipNexusBoss(zombie);
+        zombie.getPersistentDataContainer().set(bossEntityKey, PersistentDataType.BYTE, (byte) 1);
+        activeBossId = zombie.getUniqueId();
+        activateBossPortal();
+        showNexusBossBar(zombie);
+        Bukkit.broadcast(Component.text("The Fairy Warlord has spawned!", NamedTextColor.LIGHT_PURPLE));
+    }
+
+    private Entity findActiveNexusBoss() {
+        if (activeBossId != null) {
+            Entity entity = Bukkit.getEntity(activeBossId);
+            if (entity != null && !entity.isDead() && isNexusBoss(entity)) {
+                return entity;
+            }
+        }
+
+        World world = Bukkit.getWorld(mapSettings.activeMap().worldName());
+        if (world == null) {
+            return null;
+        }
+
+        for (Entity entity : world.getEntities()) {
+            if (!entity.isDead() && isNexusBoss(entity)) {
+                return entity;
+            }
+        }
+        return null;
+    }
+
+    private void removeUntaggedBossArenaMobs(World world) {
+        Location spawn = bossArenaSpawn();
+        for (Entity entity : world.getNearbyEntities(spawn, 48.0D, 32.0D, 48.0D)) {
+            if ((entity.getType() == EntityType.WITHER || entity.getType() == EntityType.VILLAGER)
+                    && !isNexusBoss(entity)) {
+                entity.remove();
+            }
+        }
+    }
+
+    private boolean isNexusBoss(Entity entity) {
+        return entity != null
+                && entity.getPersistentDataContainer().has(bossEntityKey, PersistentDataType.BYTE);
+    }
+
+    private void equipNexusBoss(Zombie zombie) {
+        if (zombie.getEquipment() == null) {
+            return;
+        }
+
+        zombie.getEquipment().setItemInMainHand(createBossLootItem(BossLootItem.FAIRY_SWORD));
+        zombie.getEquipment().setHelmet(createBossLootItem(BossLootItem.FAIRY_HELMET));
+        zombie.getEquipment().setChestplate(createBossLootItem(BossLootItem.FAIRY_CHESTPLATE));
+        zombie.getEquipment().setLeggings(createBossLootItem(BossLootItem.FAIRY_LEGGINGS));
+        zombie.getEquipment().setBoots(createBossLootItem(BossLootItem.FAIRY_BOOTS));
+        zombie.getEquipment().setItemInMainHandDropChance(0.0F);
+        zombie.getEquipment().setHelmetDropChance(0.0F);
+        zombie.getEquipment().setChestplateDropChance(0.0F);
+        zombie.getEquipment().setLeggingsDropChance(0.0F);
+        zombie.getEquipment().setBootsDropChance(0.0F);
+    }
+
+    private void showNexusBossBar(Entity boss) {
+        if (nexusBossBar == null) {
+            nexusBossBar = Bukkit.createBossBar("Fairy Warlord", BarColor.PURPLE, BarStyle.SEGMENTED_20);
+        }
+
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            nexusBossBar.addPlayer(player);
+        }
+        updateNexusBossBar(boss);
+    }
+
+    private void updateNexusBossBar(Entity boss) {
+        if (nexusBossBar == null || boss == null || boss.isDead() || !isNexusBoss(boss)) {
+            hideNexusBossBar();
+            return;
+        }
+
+        if (!(boss instanceof Mob mob)) {
+            return;
+        }
+
+        AttributeInstance maxHealth = mob.getAttribute(Attribute.MAX_HEALTH);
+        double max = maxHealth == null ? gameplaySettings.bossMaximumHealth() : maxHealth.getValue();
+        double health = Math.max(0.0D, Math.min(mob.getHealth(), max));
+        nexusBossBar.setTitle("Fairy Warlord " + (int) Math.ceil(health) + "/" + (int) Math.ceil(max));
+        nexusBossBar.setProgress(max <= 0.0D ? 0.0D : Math.max(0.0D, Math.min(1.0D, health / max)));
+
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            nexusBossBar.addPlayer(player);
+        }
+    }
+
+    private void hideNexusBossBar() {
+        if (nexusBossBar != null) {
+            nexusBossBar.removeAll();
+            nexusBossBar = null;
+        }
+    }
+
+    private void activateBossPortal() {
+        World world = Bukkit.getWorld(mapSettings.activeMap().worldName());
+        if (world == null) {
+            return;
+        }
+
+        for (int x = BOSS_PORTAL_MIN_X; x <= BOSS_PORTAL_MAX_X; x++) {
+            for (int z = BOSS_PORTAL_MIN_Z; z <= BOSS_PORTAL_MAX_Z; z++) {
+                Location location = new Location(world, x, BOSS_PORTAL_Y, z).toBlockLocation();
+                trackRoundBlockChange(location, location.getBlock().getBlockData());
+                location.getBlock().setType(BOSS_PORTAL_ACTIVE_BLOCK, false);
+            }
+        }
+        bossPortalActive = true;
+    }
+
+    private void deactivateBossPortal() {
+        World world = Bukkit.getWorld(mapSettings.activeMap().worldName());
+        if (world == null) {
+            bossPortalActive = false;
+            return;
+        }
+
+        for (int x = BOSS_PORTAL_MIN_X; x <= BOSS_PORTAL_MAX_X; x++) {
+            for (int z = BOSS_PORTAL_MIN_Z; z <= BOSS_PORTAL_MAX_Z; z++) {
+                world.getBlockAt(x, BOSS_PORTAL_Y, z).setType(Material.AIR, false);
+            }
+        }
+        bossPortalActive = false;
+    }
+
+    private void trackRoundBlockChange(Location location, BlockData originalData) {
+        Location key = location.toBlockLocation();
+        roundBlockChanges.putIfAbsent(key, originalData.clone());
+    }
+
+    private void restoreRoundBlocks() {
+        restorePhaseLockedDiamonds();
+        respawningOres.clear();
+        for (Map.Entry<Location, BlockData> entry : roundBlockChanges.entrySet()) {
+            Location location = entry.getKey();
+            World world = location.getWorld();
+            if (world != null) {
+                world.getBlockAt(location).setBlockData(entry.getValue(), false);
+            }
+        }
+        roundBlockChanges.clear();
+    }
+
+    private boolean isBossPortalBlock(Location location) {
+        if (!bossPortalActive || !isCoastalWorld(location)) {
+            return false;
+        }
+
+        int x = location.getBlockX();
+        int y = location.getBlockY();
+        int z = location.getBlockZ();
+        return y == BOSS_PORTAL_Y
+                && x >= BOSS_PORTAL_MIN_X && x <= BOSS_PORTAL_MAX_X
+                && z >= BOSS_PORTAL_MIN_Z && z <= BOSS_PORTAL_MAX_Z
+                && location.getBlock().getType() == BOSS_PORTAL_ACTIVE_BLOCK;
+    }
+
+    private Location bossArenaSpawn() {
+        return mapLocation(mapSettings.bossArenaSpawn());
+    }
+
+    private ItemStack randomBossLoot() {
+        BossLootItem[] items = BossLootItem.values();
+        return createBossLootItem(items[ThreadLocalRandom.current().nextInt(items.length)]);
+    }
+
+    private ItemStack createBossLootItem(BossLootItem loot) {
+        ItemStack item = new ItemStack(loot.material);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text(loot.displayName, loot.color).decoration(TextDecoration.ITALIC, false));
+        meta.lore(getBossLootLore(loot, false));
+        applyBossLootEnchantments(meta, loot);
+        meta.setItemModel(new NamespacedKey("minecraft", loot.modelId));
+        var customModelData = meta.getCustomModelDataComponent();
+        customModelData.setFloats(List.of((float) loot.customModelData));
+        meta.setCustomModelDataComponent(customModelData);
+        if (loot.isArmor()) {
+            var equippable = meta.getEquippable();
+            equippable.setModel(new NamespacedKey("minecraft", "fairyset"));
+            equippable.setSlot(loot.equipmentSlot());
+            meta.setEquippable(equippable);
+        }
+        meta.getPersistentDataContainer().set(bossLootKey, PersistentDataType.STRING, loot.modelId);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private void applyBossLootEnchantments(ItemMeta meta, BossLootItem loot) {
+        switch (loot) {
+            case FAIRY_HELMET, FAIRY_CHESTPLATE, FAIRY_LEGGINGS, FAIRY_BOOTS -> {
+                meta.addEnchant(Enchantment.PROTECTION, 4, true);
+                meta.addEnchant(Enchantment.UNBREAKING, 3, true);
+            }
+            case FAIRY_SWORD -> {
+                meta.addEnchant(Enchantment.SHARPNESS, 4, true);
+                meta.addEnchant(Enchantment.UNBREAKING, 3, true);
+            }
+            case FAIRY_AXE -> {
+                meta.addEnchant(Enchantment.SHARPNESS, 4, true);
+                meta.addEnchant(Enchantment.UNBREAKING, 3, true);
+                meta.addEnchant(Enchantment.EFFICIENCY, 3, true);
+            }
+            case FAIRY_BOW -> {
+                meta.addEnchant(Enchantment.POWER, 4, true);
+                meta.addEnchant(Enchantment.UNBREAKING, 3, true);
+                meta.addEnchant(Enchantment.INFINITY, 1, true);
+            }
+            case FAIRY_PICKAXE -> {
+                meta.addEnchant(Enchantment.EFFICIENCY, 3, true);
+                meta.addEnchant(Enchantment.UNBREAKING, 3, true);
+            }
+        }
+    }
+
+    private ItemStack createBossLootPreviewItem(BossLootItem loot) {
+        ItemStack item = createBossLootItem(loot);
+        ItemMeta meta = item.getItemMeta();
+        meta.lore(getBossLootLore(loot, true));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private List<Component> getBossLootLore(BossLootItem loot, boolean preview) {
+        List<Component> lore = new ArrayList<>();
+        lore.add(Component.text("Fairy Warlord Loot", NamedTextColor.LIGHT_PURPLE).decoration(TextDecoration.ITALIC,
+                false));
+        lore.add(Component.text(loot.enchantName(), NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false));
+        for (String line : loot.powerLore()) {
+            lore.add(Component.text(line, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
+        }
+        if (preview) {
+            lore.add(Component.empty());
+            lore.add(Component.text("Preview only", NamedTextColor.DARK_GRAY).decoration(TextDecoration.ITALIC, false));
+            lore.add(Component.text("Dropped by the Fairy Warlord", NamedTextColor.DARK_GRAY)
+                    .decoration(TextDecoration.ITALIC, false));
+        }
+        return lore;
+    }
+
+    private Component getItemDisplayName(ItemStack item) {
+        if (item.hasItemMeta() && item.getItemMeta().hasDisplayName()) {
+            return item.getItemMeta().displayName();
+        }
+        return Component.text(item.getType().name().toLowerCase(Locale.ROOT).replace('_', ' '), NamedTextColor.WHITE);
+    }
+
+    private void cancelCountdown(boolean setWaiting) {
+        if (countdownTask != null) {
+            countdownTask.cancel();
+            countdownTask = null;
+        }
+
+        if (setWaiting) {
+            roundState = RoundState.WAITING;
+        }
+    }
+
+    private void updateSidebar() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            Scoreboard scoreboard = Bukkit.getScoreboardManager().getNewScoreboard();
+            copyPluginTeams(scoreboard);
+            if (shouldShowNexusSidebar(player)) {
+                fillNexusSidebar(scoreboard);
+            } else if (shouldShowVotingSidebar(player)) {
+                fillVotingSidebar(scoreboard);
+            }
+            player.setScoreboard(scoreboard);
+        }
+    }
+
+    private void copyPluginTeams(Scoreboard scoreboard) {
+        Team red = scoreboard.registerNewTeam(RED_TEAM);
+        red.displayName(Component.text("Red", NamedTextColor.RED));
+        red.color(NamedTextColor.RED);
+        red.setAllowFriendlyFire(false);
+
+        Team blue = scoreboard.registerNewTeam(BLUE_TEAM);
+        blue.displayName(Component.text("Blue", NamedTextColor.BLUE));
+        blue.color(NamedTextColor.BLUE);
+        blue.setAllowFriendlyFire(false);
+
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (isOnTeam(player, RED_TEAM)) {
+                red.addEntry(player.getName());
+            } else if (isOnTeam(player, BLUE_TEAM)) {
+                blue.addEntry(player.getName());
+            }
+        }
+    }
+
+    private boolean shouldShowNexusSidebar(Player player) {
+        return roundState == RoundState.RUNNING
+                || roundState == RoundState.ENDING
+                || mapSettings.activeMap().worldName().equals(player.getWorld().getName());
+    }
+
+    private boolean shouldShowVotingSidebar(Player player) {
+        return mapSettings.votingWorld().equals(player.getWorld().getName());
+    }
+
+    private Objective createSidebarObjective(Scoreboard scoreboard) {
+        return createSidebarObjective(scoreboard, SIDEBAR_KEYS.length);
+    }
+
+    private Objective createSidebarObjective(Scoreboard scoreboard, int rows) {
+        Objective obj = scoreboard.registerNewObjective(
+                NEXUS_OBJECTIVE,
+                Criteria.DUMMY,
+                Component.text("Annihilation", NamedTextColor.GOLD).decorate(TextDecoration.BOLD));
+        obj.setDisplaySlot(DisplaySlot.SIDEBAR);
+        for (int i = 0; i < rows; i++) {
+            obj.getScore(SIDEBAR_KEYS[i]).setScore(rows - 1 - i);
+        }
+        return obj;
+    }
+
+    private void fillNexusSidebar(Scoreboard scoreboard) {
+        Objective obj = createSidebarObjective(scoreboard);
+        obj.getScore(SIDEBAR_KEYS[0]).customName(Component.text("--------", NamedTextColor.DARK_GRAY));
+        obj.getScore(SIDEBAR_KEYS[1])
+                .customName(Component.text("Red Nexus", NamedTextColor.RED).decorate(TextDecoration.BOLD));
+        obj.getScore(SIDEBAR_KEYS[2]).customName(
+                Component.text("HP: ", NamedTextColor.WHITE)
+                        .append(Component.text(String.valueOf(redNexusHp), NamedTextColor.RED))
+                        .append(Component.text("/" + gameplaySettings.maximumNexusHealth(), NamedTextColor.DARK_GRAY)));
+        obj.getScore(SIDEBAR_KEYS[3]).customName(Component.text(" "));
+        obj.getScore(SIDEBAR_KEYS[4])
+                .customName(Component.text("Blue Nexus", NamedTextColor.BLUE).decorate(TextDecoration.BOLD));
+        obj.getScore(SIDEBAR_KEYS[5]).customName(
+                Component.text("HP: ", NamedTextColor.WHITE)
+                        .append(Component.text(String.valueOf(blueNexusHp), NamedTextColor.BLUE))
+                        .append(Component.text("/" + gameplaySettings.maximumNexusHealth(), NamedTextColor.DARK_GRAY)));
+        obj.getScore(SIDEBAR_KEYS[6]).customName(Component.text("  "));
+        obj.getScore(SIDEBAR_KEYS[7]).customName(Component.text("Status", NamedTextColor.YELLOW));
+        obj.getScore(SIDEBAR_KEYS[8]).customName(Component.text(getStatusText(), NamedTextColor.WHITE));
+        obj.getScore(SIDEBAR_KEYS[9]).customName(getBossSidebarLine());
+        obj.getScore(SIDEBAR_KEYS[10]).customName(getTeamCountLine());
+    }
+
+    private void fillVotingSidebar(Scoreboard scoreboard) {
+        Objective obj = createSidebarObjective(scoreboard, 8);
+        obj.getScore(SIDEBAR_KEYS[0]).customName(Component.text("--------", NamedTextColor.DARK_GRAY));
+        obj.getScore(SIDEBAR_KEYS[1])
+                .customName(Component.text("Map Voting", NamedTextColor.GREEN).decorate(TextDecoration.BOLD));
+        obj.getScore(SIDEBAR_KEYS[2]).customName(
+                Component.text(mapSettings.activeMap().displayName() + ": ", NamedTextColor.WHITE)
+                        .append(Component.text(
+                                getMapVoteCount(mapSettings.activeMap().displayName()), NamedTextColor.GREEN))
+                        .append(Component.text(
+                                getMapVoteCount(mapSettings.activeMap().displayName()) == 1 ? " vote" : " votes",
+                                NamedTextColor.GRAY)));
+        obj.getScore(SIDEBAR_KEYS[3]).customName(Component.text(" "));
+        obj.getScore(SIDEBAR_KEYS[4]).customName(Component.text("Status", NamedTextColor.YELLOW));
+        obj.getScore(SIDEBAR_KEYS[5]).customName(Component.text(getStatusText(), NamedTextColor.WHITE));
+        obj.getScore(SIDEBAR_KEYS[6]).customName(Component.text("  "));
+        obj.getScore(SIDEBAR_KEYS[7]).customName(getTeamCountLine());
+    }
+
+    private Component getTeamCountLine() {
+        return Component.text("Red: ", NamedTextColor.RED)
+                .append(Component.text(String.valueOf(countOnlinePlayersOnTeam(RED_TEAM)), NamedTextColor.WHITE))
+                .append(Component.text(" | ", NamedTextColor.DARK_GRAY))
+                .append(Component.text("Blue: ", NamedTextColor.BLUE))
+                .append(Component.text(String.valueOf(countOnlinePlayersOnTeam(BLUE_TEAM)), NamedTextColor.WHITE));
+    }
+
+    private Component getBossSidebarLine() {
+        if (roundState != RoundState.RUNNING) {
+            return Component.text("Boss: --", NamedTextColor.LIGHT_PURPLE);
+        }
+        if (classFramework.phases().current()
+                .filter(phase -> phase.isAtLeast(GamePhase.PHASE_4))
+                .isEmpty()) {
+            return Component.text("Boss: Phase 4", NamedTextColor.LIGHT_PURPLE);
+        }
+        if (activeBossId != null) {
+            return Component.text("Boss: Alive", NamedTextColor.LIGHT_PURPLE);
+        }
+        return Component.text("Boss: ", NamedTextColor.LIGHT_PURPLE)
+                .append(Component.text(Math.max(bossSpawnSeconds, 0) + "s", NamedTextColor.WHITE));
+    }
+
+    private void updateSidebarLegacy() {
+        Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
+        Objective obj = scoreboard.getObjective(NEXUS_OBJECTIVE);
+
+        if (obj == null) {
+            // First call (or after a server reload wiped it): register once and set scores
+            obj = scoreboard.registerNewObjective(
+                    NEXUS_OBJECTIVE,
+                    Criteria.DUMMY,
+                    Component.text("Annihilation", NamedTextColor.GOLD).decorate(TextDecoration.BOLD));
+            obj.setDisplaySlot(DisplaySlot.SIDEBAR);
+            for (int i = 0; i < SIDEBAR_KEYS.length; i++) {
+                obj.getScore(SIDEBAR_KEYS[i]).setScore(SIDEBAR_KEYS.length - 1 - i);
+            }
+        }
+
+        // Update only the display text — no unregister/re-register so the client never
+        // sees a blank
+        obj.getScore(SIDEBAR_KEYS[0]).customName(Component.text("────────", NamedTextColor.DARK_GRAY));
+        Set<String> sidebarKeys = Set.of(SIDEBAR_KEYS);
+        for (String entry : new HashSet<>(scoreboard.getEntries())) {
+            if (!sidebarKeys.contains(entry) && obj.getScore(entry).isScoreSet()) {
+                scoreboard.resetScores(entry);
+            }
+        }
+
+        obj.getScore(SIDEBAR_KEYS[1])
+                .customName(Component.text("Red Nexus", NamedTextColor.RED).decorate(TextDecoration.BOLD));
+        obj.getScore(SIDEBAR_KEYS[2]).customName(
+                Component.text("HP: ", NamedTextColor.WHITE)
+                        .append(Component.text(String.valueOf(redNexusHp), NamedTextColor.RED))
+                        .append(Component.text("/" + gameplaySettings.maximumNexusHealth(), NamedTextColor.DARK_GRAY)));
+        obj.getScore(SIDEBAR_KEYS[3]).customName(Component.text(" "));
+        obj.getScore(SIDEBAR_KEYS[4])
+                .customName(Component.text("Blue Nexus", NamedTextColor.BLUE).decorate(TextDecoration.BOLD));
+        obj.getScore(SIDEBAR_KEYS[5]).customName(
+                Component.text("HP: ", NamedTextColor.WHITE)
+                        .append(Component.text(String.valueOf(blueNexusHp), NamedTextColor.BLUE))
+                        .append(Component.text("/" + gameplaySettings.maximumNexusHealth(), NamedTextColor.DARK_GRAY)));
+        obj.getScore(SIDEBAR_KEYS[6]).customName(Component.text("  "));
+        obj.getScore(SIDEBAR_KEYS[7]).customName(Component.text("Status", NamedTextColor.YELLOW));
+        obj.getScore(SIDEBAR_KEYS[8]).customName(Component.text(getStatusText(), NamedTextColor.WHITE));
+        obj.getScore(SIDEBAR_KEYS[9]).customName(getBossSidebarLine());
+        obj.getScore(SIDEBAR_KEYS[10]).customName(getTeamCountLine());
+
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            player.setScoreboard(scoreboard);
+        }
+    }
+
+    private String getStatusText() {
+        if (roundState == RoundState.COUNTDOWN) {
+            return "Starting in " + Math.max(countdownSeconds, 1) + "s";
+        }
+
+        if (roundState == RoundState.RUNNING) {
+            return classFramework.phases().current()
+                    .map(phase -> phase == GamePhase.PHASE_5
+                            ? "Phase 5"
+                            : "Phase " + phase.number() + " - "
+                            + formatPhaseTime(phaseSecondsRemaining))
+                    .orElse("Running");
+        }
+
+        if (roundState == RoundState.ENDING) {
+            return "Ending";
+        }
+
+        return "Waiting";
+    }
+
+    private String formatPhaseTime(int totalSeconds) {
+        int safeSeconds = Math.max(totalSeconds, 0);
+        return String.format(
+                Locale.ROOT, "%d:%02d", safeSeconds / 60, safeSeconds % 60);
+    }
+
+    private void showTitleToAll(Component title, Component subtitle) {
+        Title message = Title.title(title, subtitle);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            player.showTitle(message);
+        }
+    }
+
+    private void setNexusBlock(NexusTeam nexus, Material material) {
+        World world = Bukkit.getWorld(mapSettings.activeMap().worldName());
+        if (world == null) {
+            getLogger()
+                    .warning("Arena world '" + mapSettings.activeMap().worldName()
+                            + "' could not be found while setting Nexus blocks.");
+            return;
+        }
+
+        Location location = nexus == NexusTeam.RED ? redNexusBlock() : blueNexusBlock();
+        world.getBlockAt(location).setType(material);
+    }
+
+    private NexusTeam getNexusAt(Location location) {
+        if (location.getWorld() == null
+                || !mapSettings.activeMap().worldName().equals(location.getWorld().getName())) {
+            return null;
+        }
+
+        if (sameBlock(location, redNexusBlock())) {
+            return NexusTeam.RED;
+        }
+
+        if (sameBlock(location, blueNexusBlock())) {
+            return NexusTeam.BLUE;
+        }
+
+        return null;
+    }
+
+    private boolean sameBlock(Location first, Location second) {
+        return first.getBlockX() == second.getBlockX()
+                && first.getBlockY() == second.getBlockY()
+                && first.getBlockZ() == second.getBlockZ();
+    }
+
+    private void giveLobbyItems(Player player) {
+        resetNonGamePlayerState(player);
+        clearInventory(player);
+        if (isInLobbyWorld(player)) {
+            player.getInventory().setItem(4, lobbyItem(
+                    Material.NETHER_STAR,
+                    "Annihilation Lobby 1",
+                    NamedTextColor.GOLD,
+                    getWaitingPlayerCount() + "/" + gameplaySettings.lobbyCapacity() + " players"));
+            return;
+        }
+
+        player.getInventory().setItem(0, lobbyItem(Material.FEATHER, "Choose Class", NamedTextColor.YELLOW));
+        player.getInventory().setItem(1, lobbyItem(Material.NETHER_STAR, "Choose Team", NamedTextColor.WHITE));
+        player.getInventory().setItem(2, lobbyItem(Material.FILLED_MAP, "Vote Map", NamedTextColor.GREEN));
+    }
+
+    private ItemStack lobbyItem(Material material, String name, NamedTextColor color) {
+        return lobbyItem(material, name, color, null);
+    }
+
+    private ItemStack lobbyItem(Material material, String name, NamedTextColor color, String loreText) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text(name, color).decoration(TextDecoration.ITALIC, false));
+        if (loreText != null) {
+            meta.lore(List.of(Component.text(loreText, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false)));
+        }
+        meta.getPersistentDataContainer().set(lobbyItemKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private boolean isLobbyItem(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) {
+            return false;
+        }
+        Byte value = item.getItemMeta().getPersistentDataContainer().get(lobbyItemKey, PersistentDataType.BYTE);
+        return value != null && value == (byte) 1;
+    }
+
+    private void resetNonGamePlayerState(Player player) {
+        for (PotionEffect effect : player.getActivePotionEffects()) {
+            player.removePotionEffect(effect.getType());
+        }
+        coastalExpSnapshots.remove(player.getUniqueId());
+        clearExperienceBar(player);
+        player.setFireTicks(0);
+        player.setFoodLevel(20);
+        player.setSaturation(20.0f);
+    }
+
+    private void joinVotingLobby(Player player) {
+        if (roundState == RoundState.RUNNING || roundState == RoundState.ENDING) {
+            player.sendMessage(Component.text("A game is already running.", NamedTextColor.RED));
+            return;
+        }
+
+        teleport(player, votingSpawn());
+        giveLobbyItems(player);
+        player.sendMessage(Component.text("Joined Annihilation Lobby 1.", NamedTextColor.GREEN));
+        updateSidebar();
+    }
+
+    private void openTeamGui(Player player) {
+        Inventory inventory = menuDefinitionService.create(new TeamGuiHolder(), "team-selector");
+        player.openInventory(inventory);
+    }
+
+    private void handleTeamClick(Player player, int slot) {
+        menuDefinitionService.require("team-selector").entryAtSlot(slot).ifPresent(entry -> {
+            String action = entry.item().action();
+            if (action.startsWith("join:")) {
+                player.closeInventory();
+                handleJoin(player, new String[] { action.substring("join:".length()) });
+            }
+        });
+    }
+
+    private void openMapVoteGui(Player player) {
+        MenuDefinition menu = menuDefinitionService.require("map-vote");
+        Inventory inventory = Bukkit.createInventory(
+                new MapVoteGuiHolder(), menu.size(), menu.title());
+        inventory.setItem(menu.contentSlots().getFirst(), shopEntryItem(
+                Material.FILLED_MAP,
+                mapSettings.activeMap().displayName(),
+                NamedTextColor.GREEN,
+                getMapVoteCount(mapSettings.activeMap().displayName()) + " votes",
+                NamedTextColor.GRAY));
+        player.openInventory(inventory);
+    }
+
+    private void handleMapVoteClick(Player player, ItemStack clicked) {
+        if (clicked == null || clicked.getType() != Material.FILLED_MAP) {
+            return;
+        }
+
+        mapVotes.put(player.getUniqueId(), mapSettings.activeMap().displayName());
+        player.closeInventory();
+        player.sendMessage(Component.text(
+                "Voted for " + mapSettings.activeMap().displayName() + ".", NamedTextColor.GREEN));
+        player.sendActionBar(Component.text(
+                "Map vote: " + mapSettings.activeMap().displayName(), NamedTextColor.GREEN));
+        updateSidebar();
+    }
+
+    private String getWinningMapVote() {
+        return mapSettings.activeMap().displayName();
+    }
+
+    private int getMapVoteCount(String mapName) {
+        int count = 0;
+        for (String vote : mapVotes.values()) {
+            if (mapName.equals(vote)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private int getWaitingPlayerCount() {
+        int count = 0;
+        World votingWorld = Bukkit.getWorld(mapSettings.votingWorld());
+        if (votingWorld != null) {
+            count += votingWorld.getPlayers().size();
+        }
+        count += countOnlinePlayersOnTeam(RED_TEAM);
+        count += countOnlinePlayersOnTeam(BLUE_TEAM);
+        return Math.min(count, gameplaySettings.lobbyCapacity());
+    }
+
+    private boolean isInLobbyWorld(Player player) {
+        return player.getWorld() != null && mapSettings.lobbyWorld().equals(player.getWorld().getName());
+    }
+
+    private boolean isPluginWorld(Location location) {
+        if (location.getWorld() == null) {
+            return false;
+        }
+
+        String worldName = location.getWorld().getName();
+        return mapSettings.lobbyWorld().equals(worldName)
+                || mapSettings.votingWorld().equals(worldName)
+                || mapSettings.activeMap().worldName().equals(worldName);
+    }
+
+    private boolean isNoCombatWorld(World world) {
+        return world != null
+                && (mapSettings.lobbyWorld().equals(world.getName())
+                || mapSettings.votingWorld().equals(world.getName()));
+    }
+
+    private boolean isLobbyOrVotingWorld(World world) {
+        return world != null
+                && (mapSettings.lobbyWorld().equals(world.getName())
+                || mapSettings.votingWorld().equals(world.getName()));
+    }
+
+    private boolean isInProtectedZone(Location location) {
+        if (!isPluginWorld(location)) {
+            return false;
+        }
+        double x = location.getX();
+        double y = location.getY();
+        double z = location.getZ();
+        return x * x + y * y + z * z <= 200.0 * 200.0;
+    }
+
+    private boolean isInCoastalBaseProtection(Location location) {
+        if (!isCoastalWorld(location)) {
+            return false;
+        }
+        return mapSettings.activeMap().isProtected(
+                location.getBlockX(), location.getBlockY(), location.getBlockZ());
+    }
+
+    private boolean isCoastalWorld(Location location) {
+        return location.getWorld() != null
+                && mapSettings.activeMap().worldName().equals(location.getWorld().getName());
+    }
+
+    private boolean isInsideCoastalBounds(Location location) {
+        if (!isCoastalWorld(location)) {
+            return false;
+        }
+
+        return mapSettings.activeMap().containsPlayable(
+                location.getBlockX(), location.getBlockY(), location.getBlockZ());
+    }
+
+    private boolean isOutsideCoastalBounds(Location location) {
+        return isCoastalWorld(location) && !isInsideCoastalBounds(location);
+    }
+
+    private void teleport(Player player, Location destination) {
+        World world = destination.getWorld();
+        if (world == null) {
+            player.sendMessage(Component.text("Destination world could not be found.", NamedTextColor.RED));
+            return;
+        }
+
+        if (mapSettings.activeMap().worldName().equals(world.getName())) {
+            faceArenaCenter(destination);
+        }
+        player.teleport(destination);
+        applyWorldPlayerRules(player, world);
+        applyWorldExperienceRules(player, world);
+    }
+
+    private void faceArenaCenter(Location location) {
+        Location center = arenaCenter();
+        double dx = center.getX() - location.getX();
+        double dz = center.getZ() - location.getZ();
+        location.setYaw((float) Math.toDegrees(Math.atan2(-dx, dz)));
+        location.setPitch(0.0f);
+    }
+
+    private Location redSpawn() {
+        return mapLocation(mapSettings.activeMap().requireTeam(TeamId.RED).spawn());
+    }
+
+    private Location blueSpawn() {
+        return mapLocation(mapSettings.activeMap().requireTeam(TeamId.BLUE).spawn());
+    }
+
+    private Location lobbySpawn() {
+        List<MapPoint> spawns = mapSettings.lobbySpawns();
+        MapPoint point = spawns.get(ThreadLocalRandom.current().nextInt(spawns.size()));
+        return worldLocation(mapSettings.lobbyWorld(), point.x(), point.y(), point.z());
+    }
+
+    private Location votingSpawn() {
+        MapPoint point = mapSettings.votingSpawn();
+        return worldLocation(mapSettings.votingWorld(), point.x(), point.y(), point.z());
+    }
+
+    private Location redNexusBlock() {
+        return mapLocation(mapSettings.activeMap().requireTeam(TeamId.RED).nexus());
+    }
+
+    private Location blueNexusBlock() {
+        return mapLocation(mapSettings.activeMap().requireTeam(TeamId.BLUE).nexus());
+    }
+
+    private Location arenaCenter() {
+        return mapLocation(mapSettings.activeMap().center());
+    }
+
+    private Location mapLocation(MapPoint point) {
+        return worldLocation(mapSettings.activeMap().worldName(), point.x(), point.y(), point.z());
+    }
+
+    private Location mapLocation(MapBlockPosition point) {
+        return worldLocation(mapSettings.activeMap().worldName(), point.x(), point.y(), point.z());
+    }
+
+    private Location worldLocation(String worldName, double x, double y, double z) {
+        return new Location(Bukkit.getWorld(worldName), x, y, z);
+    }
+
+    private void ensureWorldLoaded(String worldName) {
+        if (Bukkit.getWorld(worldName) != null) {
+            return;
+        }
+
+        World world = Bukkit.createWorld(new WorldCreator(worldName));
+        if (world == null) {
+            getLogger().warning("Could not load world '" + worldName + "'.");
+        }
+    }
+
+    private void cleanupLobbyVotingEntities() {
+        cleanupWorldEntities(Bukkit.getWorld(mapSettings.lobbyWorld()));
+        cleanupWorldEntities(Bukkit.getWorld(mapSettings.votingWorld()));
+    }
+
+    private void cleanupWorldEntities(World world) {
+        if (world == null) {
+            return;
+        }
+
+        for (Entity entity : world.getEntities()) {
+            if (entity instanceof Item || entity instanceof Mob) {
+                entity.remove();
+            }
+        }
+    }
+
+    private void configureWorldRules() {
+        configureWorldRules(Bukkit.getWorld(mapSettings.lobbyWorld()), gameplaySettings.lobbyWeatherCycle());
+        configureWorldRules(Bukkit.getWorld(mapSettings.votingWorld()), gameplaySettings.lobbyWeatherCycle());
+        configureWorldRules(
+                Bukkit.getWorld(mapSettings.activeMap().worldName()), gameplaySettings.arenaWeatherCycle());
+    }
+
+    private void configureWorldRules(World world, boolean allowWeatherCycle) {
+        if (world == null) {
+            return;
+        }
+
+        gameplaySettings.gameRules().forEach((name, value) -> setBooleanGameRule(world, name, value));
+        world.setTime(gameplaySettings.fixedWorldTime());
+
+        if (allowWeatherCycle) {
+            setBooleanGameRule(world, "doWeatherCycle", true);
+        } else {
+            setBooleanGameRule(world, "doWeatherCycle", false);
+            world.setStorm(false);
+            world.setThundering(false);
+            world.setWeatherDuration(gameplaySettings.clearWeatherDurationSeconds() * 20);
+            world.setThunderDuration(0);
+        }
+    }
+
+    @SuppressWarnings({ "unchecked", "deprecation", "removal" })
+    private void setBooleanGameRule(World world, String name, boolean value) {
+        GameRule<?> rule = GameRule.getByName(name);
+        if (rule != null && rule.getType() == Boolean.class) {
+            world.setGameRule((GameRule<Boolean>) rule, value);
+        }
+    }
+
+    private void applyWorldPlayerRules(Player player, World world) {
+        player.setGameMode(GameMode.SURVIVAL);
+        boolean canFly = mapSettings.lobbyWorld().equals(world.getName())
+                || mapSettings.votingWorld().equals(world.getName())
+                || classFramework != null && classFramework.activeClassGuard().isActive(
+                player, OfficialClassIds.ACROBAT);
+        player.setAllowFlight(canFly);
+        if (!canFly) {
+            player.setFlying(false);
+        }
+    }
+
+    private void applyWorldExperienceRules(Player player, World world) {
+        if (mapSettings.lobbyWorld().equals(world.getName())
+                || mapSettings.votingWorld().equals(world.getName())) {
+            coastalExpSnapshots.remove(player.getUniqueId());
+            clearExperienceBar(player);
+            return;
+        }
+
+        if (mapSettings.activeMap().worldName().equals(world.getName())) {
+            restoreCoastalExpSnapshot(player);
+        }
+    }
+
+    private void saveCoastalExpSnapshot(Player player) {
+        coastalExpSnapshots.put(
+                player.getUniqueId(),
+                new PlayerExpSnapshot(player.getLevel(), player.getExp(), player.getTotalExperience()));
+    }
+
+    private void restoreCoastalExpSnapshot(Player player) {
+        PlayerExpSnapshot snapshot = coastalExpSnapshots.remove(player.getUniqueId());
+        if (snapshot == null) {
+            return;
+        }
+
+        player.setLevel(snapshot.level);
+        player.setExp(snapshot.exp);
+        player.setTotalExperience(snapshot.totalExperience);
+    }
+
+    private void clearExperienceBar(Player player) {
+        player.setLevel(0);
+        player.setExp(0.0f);
+        player.setTotalExperience(0);
+    }
+
+    private void startStatsApi() {
+        if (!loadStatsApiConfig()) {
+            return;
+        }
+
+        if (!statsApiConfig.getBoolean("enabled", true)) {
+            getLogger().info("Stats API disabled in stats-api.yml.");
+            return;
+        }
+
+        String host = statsApiConfig.getString("host", "0.0.0.0");
+        int port = statsApiConfig.getInt("port", 8765);
+        try {
+            statsApiServer = HttpServer.create(new InetSocketAddress(host, port), 0);
+            statsApiServer.createContext("/stats", this::handleStatsApiRequest);
+            statsApiServer.createContext("/resourcepack/nexusloot.zip", this::handleResourcePackRequest);
+            statsApiServer.setExecutor(null);
+            statsApiServer.start();
+            getLogger().info("Stats API listening on http://" + host + ":" + port + "/stats");
+            getLogger().info("Nexus loot resource pack available at " + resourcePackUrl);
+        } catch (IOException exception) {
+            getLogger().warning("Could not start Stats API: " + exception.getMessage());
+        }
+    }
+
+    private boolean loadStatsApiConfig() {
+        if (!getDataFolder().exists() && !getDataFolder().mkdirs()) {
+            getLogger().warning("Could not create plugin data folder.");
+            return false;
+        }
+
+        statsApiFile = new File(getDataFolder(), "stats-api.yml");
+        statsApiConfig = YamlConfiguration.loadConfiguration(statsApiFile);
+        boolean changed = false;
+        if (!statsApiConfig.contains("enabled")) {
+            statsApiConfig.set("enabled", true);
+            changed = true;
+        }
+        if (!statsApiConfig.contains("host")) {
+            statsApiConfig.set("host", "0.0.0.0");
+            changed = true;
+        }
+        if (!statsApiConfig.contains("port")) {
+            statsApiConfig.set("port", 8765);
+            changed = true;
+        }
+        if (!statsApiConfig.contains("api-key")) {
+            statsApiConfig.set("api-key", UUID.randomUUID().toString().replace("-", ""));
+            changed = true;
+        }
+        if (!statsApiConfig.contains("resource-pack-url")) {
+            int port = statsApiConfig.getInt("port", 8765);
+            statsApiConfig.set("resource-pack-url", "http://localhost:" + port + "/resourcepack/nexusloot.zip");
+            changed = true;
+        }
+
+        statsApiKey = statsApiConfig.getString("api-key", "");
+        resourcePackUrl = statsApiConfig.getString("resource-pack-url", "");
+        if (changed) {
+            try {
+                statsApiConfig.save(statsApiFile);
+            } catch (IOException exception) {
+                getLogger().warning("Could not save stats-api.yml: " + exception.getMessage());
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void stopStatsApi() {
+        if (statsApiServer != null) {
+            statsApiServer.stop(0);
+            statsApiServer = null;
+        }
+    }
+
+    private void prepareResourcePack() {
+        if (!getDataFolder().exists() && !getDataFolder().mkdirs()) {
+            getLogger().warning("Could not create plugin data folder for resource pack.");
+            return;
+        }
+
+        resourcePackFile = new File(getDataFolder(), "nexusloot.zip");
+        try (InputStream input = getResource("resourcepacks/nexusloot.zip")) {
+            if (input == null) {
+                getLogger().warning("Bundled nexusloot.zip resource pack is missing from the plugin JAR.");
+                return;
+            }
+            Files.copy(input, resourcePackFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            resourcePackHash = sha1(resourcePackFile);
+        } catch (IOException exception) {
+            getLogger().warning("Could not prepare nexusloot.zip resource pack: " + exception.getMessage());
+        }
+    }
+
+    private byte[] sha1(File file) throws IOException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-1");
+            return digest.digest(Files.readAllBytes(file.toPath()));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IOException("SHA-1 is not available", exception);
+        }
+    }
+
+    private void applyResourcePack(Player player) {
+        if (resourcePackFile == null || resourcePackHash == null || resourcePackUrl == null
+                || resourcePackUrl.isBlank()) {
+            return;
+        }
+
+        player.setResourcePack(
+                resourcePackUrl,
+                resourcePackHash,
+                Component.text("This pack adds the custom Nexus boss loot item textures."),
+                false);
+    }
+
+    private void handleResourcePackRequest(HttpExchange exchange) throws IOException {
+        if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+            sendJson(exchange, 405, "{\"error\":\"method_not_allowed\"}");
+            return;
+        }
+
+        if (resourcePackFile == null || !resourcePackFile.isFile()) {
+            sendJson(exchange, 404, "{\"error\":\"resource_pack_not_found\"}");
+            return;
+        }
+
+        byte[] bytes = Files.readAllBytes(resourcePackFile.toPath());
+        exchange.getResponseHeaders().set("Content-Type", "application/zip");
+        exchange.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"nexusloot.zip\"");
+        exchange.sendResponseHeaders(200, bytes.length);
+        try (OutputStream response = exchange.getResponseBody()) {
+            response.write(bytes);
+        }
+    }
+
+    private void handleStatsApiRequest(HttpExchange exchange) throws IOException {
+        if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+            sendJson(exchange, 405, "{\"error\":\"method_not_allowed\"}");
+            return;
+        }
+
+        String key = exchange.getRequestHeaders().getFirst("X-API-Key");
+        Map<String, String> params = parseQuery(exchange.getRequestURI().getRawQuery());
+        if (key == null || key.isBlank()) {
+            key = params.get("key");
+        }
+        if (statsApiKey == null || !statsApiKey.equals(key)) {
+            sendJson(exchange, 401, "{\"error\":\"unauthorized\"}");
+            return;
+        }
+
+        String playerQuery = params.get("player");
+        if (playerQuery == null || playerQuery.isBlank()) {
+            sendJson(exchange, 400, "{\"error\":\"missing_player\"}");
+            return;
+        }
+
+        UUID uuid = findKnownPlayerId(playerQuery);
+        if (uuid == null) {
+            sendJson(exchange, 404, "{\"error\":\"player_not_found\"}");
+            return;
+        }
+
+        sendJson(exchange, 200, statsJson(uuid));
+    }
+
+    private Map<String, String> parseQuery(String rawQuery) {
+        Map<String, String> params = new HashMap<>();
+        if (rawQuery == null || rawQuery.isBlank()) {
+            return params;
+        }
+
+        for (String pair : rawQuery.split("&")) {
+            String[] parts = pair.split("=", 2);
+            String key = java.net.URLDecoder.decode(parts[0], StandardCharsets.UTF_8);
+            String value = parts.length > 1 ? java.net.URLDecoder.decode(parts[1], StandardCharsets.UTF_8) : "";
+            params.put(key, value);
+        }
+        return params;
+    }
+
+    private String statsJson(UUID uuid) {
+        PlayerStats stats = getStats(uuid);
+        return "{"
+                + "\"uuid\":\"" + uuid + "\","
+                + "\"name\":\"" + escapeJson(playerNames.getOrDefault(uuid, "")) + "\","
+                + "\"kills\":" + stats.kills + ","
+                + "\"bowKills\":" + stats.bowKills + ","
+                + "\"totalKills\":" + stats.totalKills + ","
+                + "\"deaths\":" + stats.deaths + ","
+                + "\"kd\":\"" + formatKd(stats) + "\","
+                + "\"nexusHits\":" + stats.nexusHits + ","
+                + "\"nexusHeals\":" + stats.nexusHeals + ","
+                + "\"nexusFinalBlows\":" + stats.nexusFinalBlows + ","
+                + "\"wins\":" + stats.wins + ","
+                + "\"losses\":" + stats.losses
+                + "}";
+    }
+
+    private String escapeJson(String input) {
+        return input.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private void sendJson(HttpExchange exchange, int status, String json) throws IOException {
+        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+        exchange.sendResponseHeaders(status, bytes.length);
+        try (OutputStream body = exchange.getResponseBody()) {
+            body.write(bytes);
+        }
+    }
+
+    private enum NexusTeam {
+        RED,
+        BLUE
+    }
+
+    private record DamageAttribution(UUID attackerId, long expiresAtMillis) {
+    }
+
+    private enum RoundState {
+        WAITING,
+        COUNTDOWN,
+        RUNNING,
+        ENDING
+    }
+
+    private enum CosmeticCategory {
+        KILL_EFFECT("Kill Effect"),
+        KILL_SOUND("Kill Sound"),
+        KILL_MESSAGE("Kill Chat Message"),
+        NEXUS_MESSAGE("Nexus Chat Message");
+
+        private final String displayName;
+
+        CosmeticCategory(String displayName) {
+            this.displayName = displayName;
+        }
+    }
+
+    private enum KillEffect {
+        DEFAULT,
+        LIGHTNING
+    }
+
+    private enum KillSound {
+        DEFAULT,
+        THUNDER
+    }
+
+    private enum KillMessage {
+        DEFAULT,
+        POOPED_ON
+    }
+
+    private enum NexusMessage {
+        DEFAULT,
+        EXPLODED
+    }
+
+    private enum BossLootScreen {
+        MAIN,
+        FAIRY_WARLORD
+    }
+
+    private enum BossLootItem {
+        FAIRY_SWORD(Material.NETHERITE_SWORD, "fairy_sword", 100001, "Fairy Sword", NamedTextColor.LIGHT_PURPLE),
+        FAIRY_AXE(Material.NETHERITE_AXE, "fairy_axe", 100002, "Fairy Axe", NamedTextColor.LIGHT_PURPLE),
+        FAIRY_PICKAXE(Material.NETHERITE_PICKAXE, "fairy_pickaxe", 100003, "Fairy Pickaxe",
+                NamedTextColor.LIGHT_PURPLE),
+        FAIRY_BOW(Material.BOW, "fairy_bow", 100004, "Fairy Bow", NamedTextColor.LIGHT_PURPLE),
+        FAIRY_HELMET(Material.NETHERITE_HELMET, "fairy_helmet", 100005, "Fairy Helmet", NamedTextColor.LIGHT_PURPLE),
+        FAIRY_CHESTPLATE(Material.NETHERITE_CHESTPLATE, "fairy_chestplate", 100006, "Fairy Chestplate",
+                NamedTextColor.LIGHT_PURPLE),
+        FAIRY_LEGGINGS(Material.NETHERITE_LEGGINGS, "fairy_leggings", 100007, "Fairy Leggings",
+                NamedTextColor.LIGHT_PURPLE),
+        FAIRY_BOOTS(Material.NETHERITE_BOOTS, "fairy_boots", 100008, "Fairy Boots", NamedTextColor.LIGHT_PURPLE);
+
+        private final Material material;
+        private final String modelId;
+        private final int customModelData;
+        private final String displayName;
+        private final NamedTextColor color;
+
+        BossLootItem(Material material, String modelId, int customModelData, String displayName, NamedTextColor color) {
+            this.material = material;
+            this.modelId = modelId;
+            this.customModelData = customModelData;
+            this.displayName = displayName;
+            this.color = color;
+        }
+
+        private boolean isArmor() {
+            return material == Material.NETHERITE_HELMET
+                    || material == Material.NETHERITE_CHESTPLATE
+                    || material == Material.NETHERITE_LEGGINGS
+                    || material == Material.NETHERITE_BOOTS;
+        }
+
+        private EquipmentSlot equipmentSlot() {
+            return switch (material) {
+                case NETHERITE_HELMET -> EquipmentSlot.HEAD;
+                case NETHERITE_CHESTPLATE -> EquipmentSlot.CHEST;
+                case NETHERITE_LEGGINGS -> EquipmentSlot.LEGS;
+                case NETHERITE_BOOTS -> EquipmentSlot.FEET;
+                default -> EquipmentSlot.HAND;
+            };
+        }
+
+        private String enchantName() {
+            return switch (this) {
+                case FAIRY_SWORD -> "Fairy Blessing";
+                case FAIRY_AXE -> "Fairy Reprieve";
+                case FAIRY_PICKAXE -> "Fairy's Touch";
+                case FAIRY_BOW -> "Fairy Lift";
+                case FAIRY_HELMET, FAIRY_CHESTPLATE, FAIRY_LEGGINGS, FAIRY_BOOTS -> "Fairy Bulwark";
+            };
+        }
+
+        private List<String> powerLore() {
+            return switch (this) {
+                case FAIRY_SWORD -> List.of(
+                        "Right-click a teammate:",
+                        "Regen I + Speed I for 15s.",
+                        "Cooldown: 30s.");
+                case FAIRY_AXE -> List.of(
+                        "Right-click a teammate:",
+                        "Cleanses negative effects.",
+                        "Grants Resistance I for 10s.",
+                        "Cooldown: 30s.");
+                case FAIRY_PICKAXE -> List.of(
+                        "Right-click: Haste I for 10s.",
+                        "Cooldown: 20s.",
+                        "1/5 chance to restore +1 allied Nexus HP",
+                        "when damaging the enemy Nexus.");
+                case FAIRY_BOW -> List.of(
+                        "Arrows apply Levitation for 3s.",
+                        "Each target has 15s immunity",
+                        "after being lifted.");
+                case FAIRY_HELMET, FAIRY_CHESTPLATE, FAIRY_LEGGINGS, FAIRY_BOOTS -> List.of(
+                        "+2.5 hearts per Fairy armor piece.",
+                        "-2.5% outgoing damage per piece.");
+            };
+        }
+    }
+
+    private static final class PlayerExpSnapshot {
+        private final int level;
+        private final float exp;
+        private final int totalExperience;
+
+        private PlayerExpSnapshot(int level, float exp, int totalExperience) {
+            this.level = level;
+            this.exp = exp;
+            this.totalExperience = totalExperience;
+        }
+    }
+
+    private static final class PlayerStats {
+        private int kills;
+        private int bowKills;
+        private int totalKills;
+        private int deaths;
+        private int nexusHits;
+        private int nexusHeals;
+        private int nexusFinalBlows;
+        private int wins;
+        private int losses;
+    }
+
+    private enum Kit {
+        CIVILIAN(OfficialClassIds.CIVILIAN, "Civilian", NamedTextColor.WHITE),
+        WARRIOR(OfficialClassIds.WARRIOR, "Warrior", NamedTextColor.RED),
+        MINER(OfficialClassIds.MINER, "Miner", NamedTextColor.BLUE),
+        SCOUT(OfficialClassIds.SCOUT, "Scout", NamedTextColor.GREEN),
+        TRANSPORTER(OfficialClassIds.TRANSPORTER, "Transporter", NamedTextColor.AQUA);
+
+        private final ClassId classId;
+        private final String displayName;
+        private final NamedTextColor color;
+
+        Kit(ClassId classId, String displayName, NamedTextColor color) {
+            this.classId = classId;
+            this.displayName = displayName;
+            this.color = color;
+        }
+
+        private static Kit fromClassId(ClassId classId) {
+            for (Kit kit : values()) {
+                if (kit.classId.equals(classId)) {
+                    return kit;
+                }
+            }
+            return null;
+        }
+    }
+
+    private static final class KitGuiHolder implements InventoryHolder {
+        @Override
+        public Inventory getInventory() {
+            return null;
+        }
+    }
+
+    private static final class ShopGuiHolder implements InventoryHolder {
+        @Override
+        public Inventory getInventory() {
+            return null;
+        }
+    }
+
+    private static final class TeamGuiHolder implements InventoryHolder {
+        @Override
+        public Inventory getInventory() {
+            return null;
+        }
+    }
+
+    private static final class MapVoteGuiHolder implements InventoryHolder {
+        @Override
+        public Inventory getInventory() {
+            return null;
+        }
+    }
+
+    private static final class CosmeticsGuiHolder implements InventoryHolder {
+        private final CosmeticCategory category;
+
+        private CosmeticsGuiHolder(CosmeticCategory category) {
+            this.category = category;
+        }
+
+        @Override
+        public Inventory getInventory() {
+            return null;
+        }
+    }
+
+    private static final class StatsGuiHolder implements InventoryHolder {
+        @Override
+        public Inventory getInventory() {
+            return null;
+        }
+    }
+
+    private static final class EnchantsGuiHolder implements InventoryHolder {
+        @Override
+        public Inventory getInventory() {
+            return null;
+        }
+    }
+
+    private static final class BossLootGuiHolder implements InventoryHolder {
+        private final BossLootScreen screen;
+
+        private BossLootGuiHolder(BossLootScreen screen) {
+            this.screen = screen;
+        }
+
+        @Override
+        public Inventory getInventory() {
+            return null;
+        }
+    }
+
+    private static final class PreferencesKitGuiHolder implements InventoryHolder {
+        @Override
+        public Inventory getInventory() {
+            return null;
+        }
+    }
+
+    private static final class PreferencesLayoutHolder implements InventoryHolder {
+        private final ClassId classId;
+
+        private PreferencesLayoutHolder(ClassId classId) {
+            this.classId = classId;
+        }
+
+        @Override
+        public Inventory getInventory() {
+            return null;
+        }
+    }
+}

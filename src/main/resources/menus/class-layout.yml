@@ -1,0 +1,5 @@
+# Per-class inventory layout editor.
+config-version: 1
+title: '<class> Layout'
+rows: 4
+save-on-close: true

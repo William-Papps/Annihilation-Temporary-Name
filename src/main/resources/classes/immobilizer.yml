@@ -1,0 +1,15 @@
+# Immobilizer class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Immobilizer, icon: minecraft:slime_ball, description: Lock down a target and nearby enemies.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  target: {range: 5.0, cone-degrees: 120.0}
+  hold:
+    maximum-armor-points: 20.0
+    minimum-seconds: 2
+    maximum-seconds: 5
+    victim-immunity-seconds: 15
+    immunity-particle-period-ticks: 10
+  area: {radius: 5.0, slowness-seconds: 5}
+  cooldown-seconds: 30

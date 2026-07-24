@@ -1,0 +1,32 @@
+# Verified data from the bundled Coastal template. Yellow/Green are intentionally absent.
+config-version: 1
+
+id: coastal
+display-name: Coastal
+world:
+  name: annihilation_coastal
+  template: maps/coastal.zip
+center: {x: -1568.5, y: 20.0, z: 428.5}
+bounds:
+  minimum: {x: -1739, z: 259}
+  maximum: {x: -1400, z: 598}
+maximum-build-y: 115
+teams:
+  red:
+    spawn: {x: -1724.5, y: 20.0, z: 273.5}
+    nexus: {x: -1733, y: 6, z: 266}
+    protection:
+      minimum: {x: -1739, y: 0, z: 259}
+      maximum: {x: -1715, y: 255, z: 284}
+  blue:
+    spawn: {x: -1413.5, y: 20.0, z: 584.5}
+    nexus: {x: -1408, y: 6, z: 591}
+    protection:
+      minimum: {x: -1424, y: 0, z: 573}
+      maximum: {x: -1400, y: 255, z: 598}
+points:
+  boss-arena-spawn: {x: -1410.5, y: 5.0, z: 270.5}
+  boss-portal:
+    minimum: {x: -1573, y: 10, z: 284}
+    maximum: {x: -1571, y: 10, z: 286}
+    active-block: minecraft:purple_stained_glass

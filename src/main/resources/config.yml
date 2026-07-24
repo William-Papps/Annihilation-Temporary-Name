@@ -1,0 +1,700 @@
+config-version: 4
+
+# Class configuration values are added as classes migrate from the legacy implementation.
+# Bundled defaults follow Shotbow except explicitly documented local overrides and are validated at startup.
+classes:
+  acrobat:
+    # Current Wiki cooldown/reach. Exact vector values are not published and need live comparison.
+    double-jump:
+      cooldown-seconds: 8
+      horizontal-velocity: 1.0
+      vertical-velocity: 1.0
+    # 3.5 displayed hunger icons are seven food points in Bukkit.
+    minimum-food-level: 7
+  lumberjack:
+    # Current official Wiki index values. See ClassResearch.md for the stale rendered-revision conflict.
+    extra-log-chance: 0.80
+    axe-bonus-damage: 1.0
+    brute-force:
+      duration-seconds: 15
+      cooldown-seconds: 45
+      armor-damage:
+        wood-gold: 3
+        stone: 6
+        iron: 9
+        diamond-netherite: 12
+  pyro:
+    # Current Wiki revision oldid=100993. See ClassResearch.md for the older localized conflict.
+    melee:
+      ignite-chance: 0.25
+      burn-seconds: 3
+    bow:
+      burn-seconds: 20
+    firestorm:
+      radius: 5.0
+      enemy-burn-seconds: 6
+      # The amount is official; ON_FIRE damage taxonomy is provisional and documented.
+      burning-bonus-damage: 4.0
+      ally-fire-resistance-seconds: 10
+      cooldown-seconds: 40
+  thor:
+    # Current Wiki detail and official Gentle Iridium 2.12.0 values.
+    hammer:
+      radius: 10.0
+      magic-damage: 5.0
+      resistance-seconds: 20
+      cooldown-seconds: 40
+  berserker:
+    # Current Wiki plus official 2017/2019 updates. Health values are Bukkit health points.
+    health:
+      baseline: 20
+      full-heart-threshold: 30
+      maximum: 40
+      full-heart-kill-gain: 2
+      half-heart-kill-gain: 1
+      death-loss: 10
+    damage:
+      maximum-armor-points: 20.0
+      armor-difference-divisor: 200.0
+    unbreakable-will:
+      duration-seconds: 20
+      cooldown-seconds: 65
+    # The official anti-farm system describes approximately 30 seconds.
+    fresh-spawn-protection-seconds: 30
+    heart-gain:
+      # Per victim; repeat kills during this window do not restart it.
+      victim-cooldown-seconds: 30
+  assassin:
+    # Official duration/cooldown/reduction. Launch vector values are provisional; see ClassResearch.md.
+    leap:
+      duration-seconds: 6
+      cooldown-seconds: 24
+      kill-reduction-seconds: 8
+      horizontal-velocity: 2.1
+      base-vertical-velocity: 0.65
+      upward-look-contribution: 1.1
+  immobilizer:
+    # Current Wiki values plus documented provisional targeting/duration interpolation.
+    target:
+      range: 5.0
+      cone-degrees: 120.0
+    hold:
+      maximum-armor-points: 20.0
+      minimum-seconds: 2
+      maximum-seconds: 5
+      victim-immunity-seconds: 15
+      immunity-particle-period-ticks: 10
+    area:
+      radius: 5.0
+      slowness-seconds: 5
+    cooldown-seconds: 30
+  swapper:
+    # Current Wiki revision oldid=101020 and official 5.0.0 safety rules.
+    target:
+      range-blocks: 20
+      swap-immunity-seconds: 3
+    effects:
+      absorption-seconds: 5
+      target-slowness-seconds: 3
+      target-fall-immunity-seconds: 10
+    cooldown-seconds: 20
+  succubus:
+    # Current Wiki revision oldid=101017; older official updates used 25%.
+    execute-health-fraction: 0.30
+    cooldown-seconds: 60
+    # Presentation timing is not published and remains a live-verification value.
+    health-display:
+      refresh-ticks: 5
+  scorpio:
+    # Current Wiki revision oldid=76867 plus official 1.6.3, Nexus Update,
+    # consolidated update changelog, and Obvious Osmium 2.16.0 notes.
+    hook:
+      lifetime-seconds: 3
+      cooldown-seconds: 3
+    enemy:
+      teleport-delay-seconds: 0.3
+      landing-distance-blocks: 0.5
+      fall-immunity-seconds: 10
+    ally:
+      # The official sources specify horizontal-only launch and several seconds
+      # of protection, but not these exact values; both remain configurable.
+      horizontal-launch-speed: 1.5
+      fall-immunity-seconds: 5
+    passive:
+      successes-before-weakness: 3
+      weakness-level: 1
+      weakness-seconds: 2
+  vampire:
+    # Current Wiki revision oldid=101092 plus official Nifty Boron 2.8.0,
+    # Fresh Lithium 2.10.0, Obvious Osmium 2.16.0, and Ambitious Europium 3.1.0.
+    passive:
+      daytime-chance: 0.15
+      nighttime-chance: 0.30
+      health-transfer: 1.0
+    blood-sense:
+      horizontal-range-blocks: 10.0
+      vertical-range-blocks: 8.0
+      duration-seconds: 3
+      cooldown-seconds: 3
+    dispatch:
+      range-blocks: 30
+      # Current official sources do not publish exact rear-cone or landing-offset geometry.
+      maximum-rear-angle-degrees: 60.0
+      behind-distance-blocks: 1.0
+      cooldown-seconds: 40
+    death-bat:
+      duration-seconds: 8
+  dasher:
+    # Current Wiki plus official 2017, March 2020, Kind Zinc, and Nifty Boron changes.
+    blink:
+      minimum-distance-blocks: 5.0
+      maximum-distance-blocks: 20.0
+      cooldown-seconds-per-block: 1.0
+    preview:
+      emerald-maximum-distance-blocks: 10.0
+      gold-maximum-distance-blocks: 15.0
+      refresh-ticks: 2
+  tinkerer:
+    # Current Wiki revision oldid=95653 plus the official 2017, Autumn/Winter
+    # 2019, March 2020, and Gentle Iridium update sequence.
+    pads:
+      redstone:
+        duration-seconds: 45
+      coal:
+        duration-seconds: 45
+      diamond:
+        duration-seconds: 20
+      gold:
+        duration-seconds: 20
+      emerald:
+        duration-seconds: 15
+    # Official text says only a small amount of in-game enchanting XP.
+    experience-per-new-buff: 1
+  transporter:
+    # Current Wiki revision oldid=100204. Naming presentation values are configurable
+    # because the official page does not publish its maximum label length or cadence.
+    travel:
+      # Local server override requested by the project owner; Shotbow's value is 5 seconds.
+      cooldown-seconds: 0.4
+    experience-per-use: 1
+    particles:
+      period-ticks: 10
+    naming:
+      maximum-length: 32
+  bard:
+    # Current Wiki revision oldid=93949 plus the official Nifty Base, Wise Neon,
+    # Fresh Lithium, Gentle Iridium, and Ambitious Europium update sequence.
+    effects:
+      radius: 15.0
+      # Current Wiki explicitly describes Weakness III as -1.5 attack damage.
+      intimidate-attack-damage-penalty: 1.5
+      # Exact current durations are unpublished; these match the maintained Anni reference.
+      friendly-duration-seconds: 20
+      hostile-duration-seconds: 10
+      period-ticks: 5
+    cooldowns:
+      song-seconds: 30
+      switch-seconds: 12
+      owner-replacement-seconds: 10
+      enemy-replacement-seconds: 30
+    particles:
+      period-ticks: 10
+  defender:
+    # Current Wiki revision oldid=97216. The radius, effect, ratio, and Warp cooldown
+    # are official; whole-HP rounding and Alert presentation are documented gaps.
+    passive:
+      nexus-radius: 50.0
+      missing-health-ratio: 0.10
+      period-ticks: 10
+      regeneration-duration-ticks: 30
+    warp:
+      cooldown-seconds: 20
+    alert:
+      # One-block Note Block volume naturally reaches roughly 16 blocks.
+      sound-radius: 16.0
+      particle-count: 16
+  enchanter:
+    # Current Wiki revision oldid=100960. The resource multipliers, radius,
+    # timings, enchant chance, and 7-HP threshold are official.
+    experience:
+      self-multiplier: 2.0
+    intensifier:
+      ally-multiplier: 1.25
+      radius-blocks: 10.0
+      duration-seconds: 30
+      cooldown-seconds: 120
+    enchant:
+      upgrade-chance: 0.30
+    shield:
+      health-threshold: 7.0
+      # Shotbow does not publish the exact conversion or maximum. These defaults
+      # follow maintained live observations and preserve the historical cap.
+      health-per-level: 1.0
+      maximum-levels-per-damage: 30
+    particles:
+      # Official sources define private visibility but not cadence or count.
+      period-ticks: 10
+      count: 8
+  farmer:
+    # Current Wiki revision oldid=100966. Radius, cooldowns, effect values,
+    # harvest odds, and teammate crop protection are official.
+    abilities:
+      radius-blocks: 13.0
+    feast:
+      cooldown-seconds: 30
+      saturation: 4.0
+    famine:
+      cooldown-seconds: 90
+      duration-seconds: 30
+      minimum-food-points: 5
+    food:
+      bonus-chance: 0.30
+      healing: 2.0
+      saturation: 2.0
+    harvest:
+      useful-drop-chance: 0.01
+      apple-drop-chance: 0.0025
+      teammate-protection-seconds: 80
+    tall-grass:
+      # Official sources name the seed/root drops but do not publish this rate.
+      drop-chance: 0.10
+  builder:
+    # The current Wiki publishes every maximum but not the probability
+    # distribution below each maximum. The default uses an independent uniform
+    # roll from zero through each published maximum; adjust here if live-server
+    # evidence establishes the missing distribution.
+    resource-drop:
+      cooldown-seconds: 90
+      delaying-block-chance: 0.30
+      maximums:
+        oak-planks: 70
+        dirt: 60
+        stone: 50
+        bricks: 40
+        wool: 30
+        glass: 20
+        spruce-stairs: 20
+        spruce-fence: 10
+        iron-bars: 10
+        torch: 5
+    placement-xp:
+      cooldown-seconds: 1.5
+      amount: 2
+    cache:
+      production-amount: 10
+      production-period-ticks: 60
+      capacity: 960
+      break-cooldown-seconds: 45
+      stash-seconds: 60
+      stash-retry-period-ticks: 10
+    delaying-block:
+      radius-blocks: 5.0
+      duration-seconds: 8
+      mining-fatigue-amplifier: 1
+      engineer-mining-fatigue-amplifier: 0
+      friendly-spacing-blocks: 8.0
+      enemy-spacing-blocks: 3.0
+  neptune:
+    ground-freeze:
+      cardinal-forward-blocks: 8
+      diagonal-forward-blocks: 6
+      backward-blocks: 2
+      half-width-blocks: 3
+      # Current official sources do not publish the ice lifetime. Three seconds
+      # is the last recorded live behavior and remains configurable.
+      block-lifetime-seconds: 3
+    tidebringer:
+      cooldown-seconds: 20
+      # Shotbow names the enchantments but does not publish their levels.
+      riptide-level: 3
+      loyalty-level: 1
+      projectile-tracking-seconds: 30
+    curse:
+      duration-seconds: 8
+      total-damage: 6.0
+      # The official total and duration are known; the pulse cadence is not.
+      pulse-count: 8
+    swimming:
+      # Dolphins Grace is a close vanilla representation of the published
+      # faster, more nimble swimming passive; exact Shotbow movement values are absent.
+      refresh-period-ticks: 5
+      effect-duration-ticks: 10
+      dolphins-grace-level: 1
+  spider:
+    wall-climb:
+      # Shotbow publishes the ten-second trail lifetime, but not its exact scan volume.
+      vine-lifetime-seconds: 10
+      scan-period-ticks: 5
+      horizontal-radius-blocks: 1
+      vertical-below-blocks: 0
+      vertical-above-blocks: 2
+    web:
+      deployed-lifetime-seconds: 20
+      throw-cooldown-seconds: 4
+      projectile-lifetime-seconds: 10
+      active-limit: 4
+      behind-distance-blocks: 2
+      # Official sources call this a pyramid but do not publish its dimensions.
+      # Radius one produces a 3x3 surface base and one outward apex.
+      pyramid-radius-blocks: 1
+    landing-grace:
+      remaining-health: 2.0
+      absorption-seconds: 10
+      regeneration-seconds: 20
+      effect-level: 1
+  rift_walker:
+    rift:
+      channel-seconds: 10
+      # Shotbow depicts a green rift area but does not publish its radius.
+      radius-blocks: 3.0
+      maximum-travelers: 4
+      weakness-seconds: 5
+      weakness-level: 2
+      # The current Wiki says 30 seconds per transported player. The 2017
+      # official changelog records an older 20-second value.
+      cooldown-per-traveler-seconds: 30
+    destination:
+      # Shotbow publishes neither the exact Nexus proximity nor the per-map
+      # enemy-land coordinates. These values remain isolated for map tuning.
+      nexus-exclusion-radius-blocks: 16.0
+      enemy-land-distance-blocks: 32.0
+      horizontal-search-blocks: 4
+      vertical-search-blocks: 6
+    presentation:
+      particle-period-ticks: 5
+  robin_hood:
+    # Current Wiki revision oldid=100999 and official Ambitious Europium 3.1.0.
+    steed:
+      # Local override: ten horse hearts.
+      maximum-health: 20.0
+      # The sources say "very fast" without publishing a value. This is the
+      # maximum naturally generated Java-horse speed and remains configurable.
+      # Local balance override requested for substantially slower mounted travel.
+      movement-speed: 0.20
+      # A value of 0.8 reproduces the Wiki's approximately four-block jump.
+      jump-strength: 0.8
+      minimum-active-seconds: 0
+      remount-delay-seconds: 2
+      death-cooldown-seconds: 80
+    aerial-agility:
+      duration-seconds: 10
+      cooldown-seconds: 30
+  tank:
+    # Current Wiki revision oldid=88981, Obvious Osmium 2.16.0, and
+    # Ambitious Europium 3.1.0. Values explicitly unpublished by Shotbow are
+    # isolated below for live comparison and adjustment.
+    stance:
+      maximum-stamina: 30.0
+      # Shotbow says enemy hits drain stamina but does not publish the formula.
+      damage-to-stamina-scale: 1.0
+      minimum-drain-per-hit: 1.0
+      # No official recovery rate or delay is published. Recovery begins as
+      # soon as the stance is released and restores one point per second.
+      recovery-per-second: 1.0
+      # The official sources only say "close" or "nearby" teammates.
+      phalanx-radius-blocks: 5.0
+    devastating-edge:
+      # The later Wiki says five seconds; the 3.1.0 announcement says four.
+      charge-seconds: 5
+      hit-window-seconds: 5
+      damage-multiplier: 2.0
+    shield-charge:
+      cooldown-seconds: 60
+      distance-blocks: 9.0
+      # Velocity, hit geometry, damage, confusion, and knockback are not
+      # numerically specified in official sources.
+      velocity: 1.1
+      maximum-ticks: 20
+      hit-radius-blocks: 1.5
+      damage: 4.0
+      confusion-seconds: 5
+      confusion-level: 1
+      knockback: 1.2
+      vertical-knockback: 0.35
+  sniper:
+    # Current Wiki revision oldid=95848 plus the official 2017, Winter 2019,
+    # December 2020, and Gentle Iridium 2.12.0 changes.
+    shot:
+      full-draw-force: 1.0
+      velocity-multiplier: 2.5
+      maximum-range-blocks: 113.0
+      # Official sources only call the recoil "slight"; its angle is provisional.
+      recoil-pitch-degrees: 2.0
+      # Velocity alone must not turn into an undocumented damage multiplier.
+      preserve-vanilla-damage: true
+    durability:
+      standard-cost: 5
+      standard-minimum: 2
+      infinity-cost: 10
+      infinity-minimum: 7
+  ninja:
+    # Current Wiki revision oldid=95761 plus the official Nexus, Winter 2019,
+    # and Ambitious Europium 3.1.0 changes.
+    smoke:
+      cooldown-seconds: 40
+      fuse-seconds: 2
+      radius-blocks: 7.0
+      speed-level: 2
+      speed-linger-seconds: 2
+      # Official sources omit the cloud lifetime and enemy effect levels/duration.
+      # These provisional defaults follow the maintained AnniWiki-JP live reference.
+      field-duration-seconds: 4
+      enemy-effect-level: 2
+      enemy-effect-duration-seconds: 4
+    shuriken:
+      cooldown-seconds: 2
+      return-delay-seconds: 15
+      # Safety cleanup for missed projectiles; official sources do not publish a value.
+      projectile-lifetime-seconds: 10
+      projectiles-per-volley: 3
+      damage: 1.0
+      # Projectile presentation and knockback magnitudes are not officially published.
+      velocity: 1.6
+      spread-degrees: 5.0
+      physical-knockback: 0.65
+      magic-knockback: 0.15
+      vertical-knockback: 0.18
+      magic-slowness-seconds: 3
+      magic-poison-seconds: 2
+    ascension:
+      toggle-lock-seconds: 5
+      jump-boost-level: 2
+  hunter:
+    # Current Wiki revision oldid=79696, the Nexus/1.12 updates, and the official
+    # Tender Titanium 2.13.0 Flurry introduction.
+    traps:
+      cooldown-seconds: 40
+      # Radius one produces the official maximum 3x3 centered footprint.
+      footprint-radius: 1
+      # Marker cadence is presentation-only and is not officially published.
+      particle-period-ticks: 10
+      freeze:
+        slowness-level: 2
+        duration-seconds: 10
+      blast:
+        # The Wiki only says explosive damage and strong knockback; these values
+        # are provisional, configurable defaults pending live measurement.
+        damage: 4.0
+        horizontal-knockback: 1.65
+        vertical-knockback: 0.65
+      decay:
+        wither-level: 2
+        duration-seconds: 8
+      levitation:
+        levitation-level: 1
+        slowness-level: 1
+        duration-seconds: 8
+    flurry:
+      cooldown-seconds: 50
+      radius-blocks: 10.0
+      damage: 12.0
+      lifetime-seconds: 20
+      cooldown-reduction-per-hit-seconds: 5
+      glow-seconds: 5
+      # Official sources say only that impact deals some knockback.
+      horizontal-knockback: 0.75
+      vertical-knockback: 0.25
+  engineer:
+    # The newest indexed official Wiki block publishes 2.2/3.5/10 radii and
+    # a 19-tick/6-second/10-second fuse table. The directly rendered oldid=91318
+    # still exposes obsolete 1.7/3.5/5 values and a "19 millisecond" typo.
+    bunker-buster:
+      cooldown-seconds: 30
+      # Official text says the charge is affected by gravity but omits throw speed.
+      throw-velocity: 0.75
+      fuse-particle-period-ticks: 2
+      # Current official text does not publish player blast damage. Six raw damage
+      # follows the maintained live reference and older behavior record provisionally.
+      player-damage: 6.0
+      dynamite:
+        radius-blocks: 2.2
+        fuse-seconds: 0.95
+      c4:
+        radius-blocks: 3.5
+        fuse-seconds: 6
+      nuke:
+        radius-blocks: 10.0
+        fuse-seconds: 10
+    martyrdom:
+      radius-blocks: 5.0
+      damage: 2.0
+  bloodmage:
+    # Current official Wiki values. Native Potion effects are used for the
+    # documented poison/Wither behaviors; exact live tick attribution remains
+    # a reconciliation item.
+    poison:
+      chance: 0.33
+      duration-seconds: 2
+    corrupt:
+      radius-blocks: 5.0
+      maximum-health-reduction: 4.0
+      wither-duration-seconds: 5
+      cooldown-seconds: 60
+    terraform:
+      # Official sources publish the effects, ten-second initial immunity, Boss
+      # restriction, and Transporter interaction, but not these dimensions or
+      # timers. These are conservative, configurable provisional defaults.
+      horizontal-radius-blocks: 5
+      vertical-search-blocks: 3
+      depth-blocks: 2
+      lifetime-seconds: 20
+      cooldown-seconds: 90
+      initial-immunity-seconds: 10
+      effect-duration-seconds: 10
+      pulse-period-ticks: 5
+  spy:
+    vanish:
+      charge-seconds: 2
+      # Current official prose allows up to three blocks but does not publish
+      # exact geometry; this implementation measures a three-dimensional radius.
+      movement-radius-blocks: 3.0
+    backstab:
+      bonus-damage: 1.0
+      # Official sources say only "from behind"; the rear cone is provisional.
+      maximum-rear-angle-degrees: 60.0
+    flee:
+      duration-seconds: 6
+      cooldown-seconds: 40
+      enemy-nexus-radius-blocks: 20.0
+      # Official sources specify an animated, pursuing clone but omit its search
+      # radius and movement rate. These presentation values are configurable.
+      clone-target-range-blocks: 16.0
+      clone-movement-per-tick: 0.30
+      clone-punch-range-blocks: 2.5
+      clone-pulse-ticks: 2
+  wizard:
+    # Spell mechanics use the current official Wiki plus the official 3.1.0 and 3.2.0 updates.
+    # Cooldowns below are the requested local 45-second spell / 25-second kit override.
+    # Shotbow does not publish the post-overhaul raycast distance.
+    cast-range-blocks: 30.0
+    global-cooldown-seconds: 25
+    same-spell-target-immunity-seconds: 20
+    spells:
+      inferno:
+        cooldown-seconds: 45
+        radius-blocks: 1.0
+        burn-duration-seconds: 10
+        # Fire-block persistence is unpublished; it follows the documented burn time.
+        fire-block-duration-seconds: 10
+      void-bolt:
+        cooldown-seconds: 45
+        radius-blocks: 1.0
+        duration-seconds: 5
+        level: 1
+      arcane-bolt:
+        cooldown-seconds: 45
+        radius-blocks: 1.0
+        damage: 7.0
+      glacial-nova:
+        cooldown-seconds: 45
+        radius-blocks: 2.0
+        duration-seconds: 10
+        slowness-level: 3
+        mining-fatigue-level: 1
+      whirlwind:
+        cooldown-seconds: 45
+        radius-blocks: 3.0
+        fall-immunity-seconds: 5
+        # Shotbow publishes no exact velocity vector; both components are provisional.
+        horizontal-velocity: 1.25
+        vertical-velocity: 0.75
+  archer:
+    # Official cooldowns; geometry follows the current Wiki description where exact dimensions are unspecified.
+    rain:
+      cooldown-seconds: 30
+      radius: 4.0
+      arrow-count: 16
+      spawn-height: 10.0
+      target-range: 50.0
+      indicator-period-ticks: 5
+    poison:
+      cooldown-seconds: 50
+      cloud-radius: 3.0
+      cloud-duration-seconds: 30
+      cloud-wait-ticks: 10
+  miner:
+    # https://wiki.shotbow.net/Miner
+    passive-double-chance: 0.67
+    gold-rush:
+      duration-seconds: 10
+      cooldown-seconds: 60
+      triple-chance: 0.67
+      bonus-coal-chance: 0.20
+    blast-furnace:
+      resource-interval: 16
+  warrior:
+    frenzy:
+      duration-seconds: 12
+      # Current official sources omit this value; 60 seconds follows the documented community live behavior.
+      cooldown-seconds: 60
+      heal-interval-seconds: 4
+      heal-amount: 2.0
+  healer:
+    # Current Wiki values, with direct range and Weakness timings from official changelogs.
+    area:
+      radius: 6.0
+      max-targets: 3
+      regeneration-duration-seconds: 3.0
+      healer-regeneration-duration-seconds: 1.5
+      cooldown-seconds: 15
+      weakness-duration-seconds: 5
+    direct:
+      range-blocks: 10
+      heal-amount: 15.0
+      cooldown-seconds: 45
+      weakness-duration-seconds: 15
+    experience-per-player: 2
+    health-display:
+      # Radius/material details are absent from official sources and follow the maintained community reference.
+      radius: 10.0
+      refresh-ticks: 5
+  handyman:
+    # Current official Wiki values, confirmed by the official 2020 balance update.
+    repair-chance:
+      phase-2: 0.25
+      phase-3: 0.20
+      phase-4: 0.15
+      phase-5: 0.10
+  mercenary:
+    # Wiki and official 2.5.0 values; the user cooldown is documented only by the community reference.
+    mark:
+      range-blocks: 20
+      duration-seconds: 10
+      target-immunity-seconds: 10
+      user-cooldown-seconds: 20
+      final-damage-multiplier: 1.3
+  scout:
+    # Current Wiki values plus the official Nexus/Spring update cooldown and durability rules.
+    passive:
+      speed-level: 1
+    grapple:
+      cooldown-seconds: 0.2
+      combat-tag-seconds: 5
+      fall-damage-multiplier: 0.5
+      durability-loss-chance: 0.25
+  alchemist:
+    # Current Wiki Tome table and official Nexus/2020 enhanced-potion balance values.
+    tome:
+      cooldown-seconds: 90
+      # The current Wiki says the Tome produces a number of items; maintained live documentation
+      # observes one to three, while the official 2020 fix guarantees no empty reward.
+      minimum-rewards: 1
+      maximum-rewards: 3
+      weights:
+        very-common: 32
+        common: 28
+        uncommon: 15
+        rare: 7
+        extremely-rare: 3
+        junk: 15
+    stand:
+      brew-time-multiplier: 0.5
+    enhanced:
+      cauldron-water-levels-consumed: 1
+      duration-seconds:
+        speed: 80
+        strength: 80
+        regeneration: 80
+        invisibility: 1200
+        slowness: 90
+        weakness: 180

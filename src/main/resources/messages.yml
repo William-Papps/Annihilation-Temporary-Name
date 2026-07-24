@@ -1,0 +1,48 @@
+# Annihilation player-facing messages.
+# MiniMessage formatting is supported by MessageService. Set a value to '' to disable it.
+config-version: 1
+
+prefix: '<dark_gray>[<gold>Annihilation</gold>]</dark_gray> '
+
+configuration:
+  reload-success: '<prefix><green>Configuration reloaded (revision <revision>).</green>'
+  reload-no-changes: '<prefix><yellow>Configuration is valid; no values changed.</yellow>'
+  reload-failed: '<prefix><red>Configuration reload failed. The previous configuration is still active.</red>'
+  reload-problem: '<red><file>:<path> - <problem></red>'
+  validate-success: '<prefix><green>All configuration files are valid.</green> <gray>Pending categories: <categories></gray>'
+  status: '<prefix><gray>Configuration revision <revision>; <files> files loaded.</gray>'
+  restart-required: '<yellow>Some changes require a server restart.</yellow>'
+  next-match: '<yellow>Some changes will apply to the next match.</yellow>'
+  next-application: '<yellow>Item, loadout, or menu changes apply when those objects are next created.</yellow>'
+  no-permission: '<red>You do not have permission to use that command.</red>'
+  usage: '<yellow>Use /anni reload, /anni validate, or /anni status.</yellow>'
+
+commands:
+  player-only: '<red>Only players can use this command.</red>'
+  join-usage: '<yellow>Use /join red or /join blue.</yellow>'
+  game-running: '<red>A game is already running.</red>'
+  kill-restricted: '<red>You can only use /kill during a game.</red>'
+
+match:
+  countdown: '<yellow>Game starting in <seconds> seconds.</yellow>'
+  started: '<green>The game has started!</green>'
+  winner: '<team> wins the game!'
+  joined-lobby: '<green>Joined Annihilation Lobby 1.</green>'
+
+nexus:
+  protected: '<red>The Nexus is protected during Phase 1.</red>'
+  own-team: '<red>You cannot damage your own Nexus.</red>'
+  damaged: '<team> Nexus was damaged by <player>.'
+  destroyed: '<team> Nexus was destroyed by <player>!'
+
+status:
+  waiting: '<yellow>Waiting</yellow>'
+  countdown: '<yellow>Starting in <seconds>s</yellow>'
+  running: '<green>Running</green>'
+  phase: '<gold>Phase <phase> - <time></gold>'
+  ending: '<red>Ending</red>'
+
+items:
+  soulbound: '<red>That item is soulbound.</red>'
+  wrong-tool: '<red>You need the correct tool to break that block.</red>'
+  protected-region: '<red>You cannot modify blocks in this protected area.</red>'

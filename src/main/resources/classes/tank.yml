@@ -1,0 +1,27 @@
+# Tank class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Tank, icon: minecraft:shield, description: Block attacks and charge through enemies.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  stance:
+    maximum-stamina: 30.0
+    damage-to-stamina-scale: 1.0
+    minimum-drain-per-hit: 1.0
+    recovery-per-second: 1.0
+    phalanx-radius-blocks: 5.0
+  devastating-edge:
+    charge-seconds: 5
+    hit-window-seconds: 5
+    damage-multiplier: 2.0
+  shield-charge:
+    cooldown-seconds: 60
+    distance-blocks: 9.0
+    velocity: 1.1
+    maximum-ticks: 20
+    hit-radius-blocks: 1.5
+    damage: 4.0
+    confusion-seconds: 5
+    confusion-level: 1
+    knockback: 1.2
+    vertical-knockback: 0.35

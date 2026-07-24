@@ -1,0 +1,23 @@
+# Hunter class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Hunter, icon: minecraft:lead, description: Place traps and unleash a seeking flurry.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  traps:
+    cooldown-seconds: 40
+    footprint-radius: 1
+    particle-period-ticks: 10
+    freeze: {slowness-level: 2, duration-seconds: 10}
+    blast: {damage: 4.0, horizontal-knockback: 1.65, vertical-knockback: 0.65}
+    decay: {wither-level: 2, duration-seconds: 8}
+    levitation: {levitation-level: 1, slowness-level: 1, duration-seconds: 8}
+  flurry:
+    cooldown-seconds: 50
+    radius-blocks: 10.0
+    damage: 12.0
+    lifetime-seconds: 20
+    cooldown-reduction-per-hit-seconds: 5
+    glow-seconds: 5
+    horizontal-knockback: 0.75
+    vertical-knockback: 0.25

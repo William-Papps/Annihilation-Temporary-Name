@@ -1,0 +1,12 @@
+# Scout class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Scout, icon: minecraft:fishing_rod, description: Move rapidly with a reusable grapple.}
+unlock: {type: rank-or-xp, rank-points: 50000, xp: 15000}
+mechanics:
+  passive: {speed-level: 1}
+  grapple:
+    cooldown-seconds: 0.2
+    combat-tag-seconds: 5
+    fall-damage-multiplier: 0.5
+    durability-loss-chance: 0.25

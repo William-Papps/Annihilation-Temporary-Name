@@ -1,0 +1,27 @@
+# Gradle and compiled output
+.gradle/
+build/
+bin/
+out/
+*.class
+
+# IDE and operating-system state
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Runtime logs and crash reports
+logs/
+*.log
+hs_err_pid*
+replay_pid*
+
+# Node dependencies and private bot state
+node_modules/
+discord-bot/.env
+discord-bot/.anticheat-cursor
+
+# Unrelated local utility kept beside the plugin
+roblox-shirt-photobasher/

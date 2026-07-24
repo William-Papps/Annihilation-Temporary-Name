@@ -1,0 +1,13 @@
+# Assassin class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Assassin, icon: minecraft:potion, description: Leap into combat under concealment.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  leap:
+    duration-seconds: 6
+    cooldown-seconds: 24
+    kill-reduction-seconds: 8
+    horizontal-velocity: 2.1
+    base-vertical-velocity: 0.65
+    upward-look-contribution: 1.1

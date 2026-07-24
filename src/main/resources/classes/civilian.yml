@@ -1,0 +1,6 @@
+# Civilian class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Civilian, icon: minecraft:crafting_table, description: The default versatile Annihilation class.}
+unlock: {type: default}
+mechanics: {}

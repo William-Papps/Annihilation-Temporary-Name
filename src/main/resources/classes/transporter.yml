@@ -1,0 +1,10 @@
+# Transporter class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Transporter, icon: minecraft:quartz, description: Link two persistent team portals.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  travel: {cooldown-seconds: 0.4}
+  experience-per-use: 1
+  particles: {period-ticks: 10}
+  naming: {maximum-length: 32}

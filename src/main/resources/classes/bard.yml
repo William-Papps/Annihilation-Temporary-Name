@@ -1,0 +1,19 @@
+# Bard class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Bard, icon: minecraft:jukebox, description: Support allies with a persistent Buffbox.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  effects:
+    radius: 15.0
+    intimidate-attack-damage-penalty: 1.5
+    friendly-duration-seconds: 20
+    hostile-duration-seconds: 10
+    period-ticks: 5
+  cooldowns:
+    song-seconds: 30
+    switch-seconds: 12
+    owner-replacement-seconds: 10
+    enemy-replacement-seconds: 30
+  particles:
+    period-ticks: 10

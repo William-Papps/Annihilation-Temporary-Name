@@ -1,0 +1,18 @@
+# Builder class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Builder, icon: minecraft:bricks, description: Create defensive resources and delaying fields.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  resource-drop:
+    cooldown-seconds: 90
+    delaying-block-chance: 0.30
+    maximums: {oak-planks: 70, dirt: 60, stone: 50, bricks: 40, wool: 30, glass: 20, spruce-stairs: 20, spruce-fence: 10, iron-bars: 10, torch: 5}
+  placement-xp: {cooldown-seconds: 1.5, amount: 2}
+  delaying-block:
+    radius-blocks: 5.0
+    duration-seconds: 8
+    mining-fatigue-amplifier: 1
+    engineer-mining-fatigue-amplifier: 0
+    friendly-spacing-blocks: 8.0
+    enemy-spacing-blocks: 3.0

@@ -1,0 +1,18 @@
+# Archer class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Archer, icon: minecraft:bow, description: Control areas with specialized arrows.}
+unlock: {type: rank, rank-points: 500}
+mechanics:
+  rain:
+    cooldown-seconds: 30
+    radius: 4.0
+    arrow-count: 16
+    spawn-height: 10.0
+    target-range: 50.0
+    indicator-period-ticks: 5
+  poison:
+    cooldown-seconds: 50
+    cloud-radius: 3.0
+    cloud-duration-seconds: 30
+    cloud-wait-ticks: 10

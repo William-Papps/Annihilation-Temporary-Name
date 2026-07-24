@@ -1,0 +1,5 @@
+# Wizard spell selection.
+config-version: 1
+title: 'Choose Spell'
+rows: 1
+spell-slots: [0, 2, 4, 6, 8]

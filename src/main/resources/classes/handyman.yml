@@ -1,0 +1,11 @@
+# Handyman class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Handyman, icon: minecraft:anvil, description: Repair your Nexus while attacking the enemy.}
+unlock: {type: rank, rank-points: 40000}
+mechanics:
+  repair-chance:
+    phase-2: 0.25
+    phase-3: 0.20
+    phase-4: 0.15
+    phase-5: 0.10

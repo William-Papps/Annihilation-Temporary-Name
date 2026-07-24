@@ -1,0 +1,22 @@
+# Neptune class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Neptune, icon: minecraft:ice, description: Command water with freezing and Tidebringer.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  ground-freeze:
+    cardinal-forward-blocks: 8
+    diagonal-forward-blocks: 6
+    backward-blocks: 2
+    half-width-blocks: 3
+    block-lifetime-seconds: 3
+  tidebringer:
+    cooldown-seconds: 20
+    riptide-level: 3
+    loyalty-level: 1
+    projectile-tracking-seconds: 30
+  curse: {duration-seconds: 8, total-damage: 6.0, pulse-count: 8}
+  swimming:
+    refresh-period-ticks: 5
+    effect-duration-ticks: 10
+    dolphins-grace-level: 1

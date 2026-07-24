@@ -1,0 +1,9 @@
+# Succubus class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Succubus, icon: minecraft:red_dye, description: Drain and execute weakened enemies.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  execute-health-fraction: 0.30
+  cooldown-seconds: 60
+  health-display: {refresh-ticks: 5}

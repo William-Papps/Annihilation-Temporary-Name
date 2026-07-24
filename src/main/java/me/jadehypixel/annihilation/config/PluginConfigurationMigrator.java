@@ -1,0 +1,92 @@
+package me.jadehypixel.annihilation.config;
+
+import org.bukkit.configuration.file.FileConfiguration;
+
+import java.util.Map;
+import java.util.Objects;
+
+/** Applies narrowly scoped migrations to configuration files created by older plugin builds. */
+public final class PluginConfigurationMigrator {
+    public static final int CURRENT_VERSION = 4;
+    private static final String VERSION_PATH = "config-version";
+    private static final String TRANSPORTER_COOLDOWN_PATH =
+            "classes.transporter.travel.cooldown-seconds";
+    private static final double OLD_TRANSPORTER_DEFAULT_SECONDS = 5.0D;
+    private static final double NEW_TRANSPORTER_DEFAULT_SECONDS = 0.4D;
+    private static final Map<String, DefaultChange> VERSION_TWO_DEFAULTS = Map.of(
+            "classes.acrobat.double-jump.cooldown-seconds", new DefaultChange(10.0D, 8.0D),
+            "classes.assassin.leap.cooldown-seconds", new DefaultChange(40.0D, 24.0D),
+            "classes.bard.cooldowns.switch-seconds", new DefaultChange(15.0D, 12.0D));
+    private static final String ROBIN_HOOD_SPEED_PATH = "classes.robin_hood.steed.movement-speed";
+    private static final Map<String, DefaultChange> VERSION_FOUR_DEFAULTS = Map.ofEntries(
+            Map.entry("classes.scout.grapple.cooldown-seconds", new DefaultChange(2.5D, 0.2D)),
+            Map.entry("classes.robin_hood.steed.maximum-health", new DefaultChange(30.0D, 20.0D)),
+            Map.entry("classes.robin_hood.steed.minimum-active-seconds", new DefaultChange(5.0D, 0.0D)),
+            Map.entry("classes.wizard.global-cooldown-seconds", new DefaultChange(15.0D, 25.0D)),
+            Map.entry("classes.wizard.spells.inferno.cooldown-seconds", new DefaultChange(50.0D, 45.0D)),
+            Map.entry("classes.wizard.spells.void-bolt.cooldown-seconds", new DefaultChange(50.0D, 45.0D)),
+            Map.entry("classes.wizard.spells.arcane-bolt.cooldown-seconds", new DefaultChange(30.0D, 45.0D)),
+            Map.entry("classes.wizard.spells.glacial-nova.cooldown-seconds", new DefaultChange(35.0D, 45.0D)),
+            Map.entry("classes.wizard.spells.whirlwind.cooldown-seconds", new DefaultChange(25.0D, 45.0D)));
+    private static final Map<String, Double> VERSION_FOUR_ADDITIONS = Map.of(
+            "classes.robin_hood.steed.remount-delay-seconds", 2.0D,
+            "classes.scorpio.enemy.teleport-delay-seconds", 0.3D);
+
+    private PluginConfigurationMigrator() {
+    }
+
+    /**
+     * Mutates the supplied configuration when an older bundled default needs migration.
+     * Explicit non-default values are preserved.
+     *
+     * @return {@code true} when the caller must save the configuration
+     */
+    public static boolean migrate(FileConfiguration configuration) {
+        FileConfiguration checked = Objects.requireNonNull(configuration, "configuration");
+        int version = checked.getInt(VERSION_PATH, 0);
+        if (version >= CURRENT_VERSION) {
+            return false;
+        }
+
+        Object cooldown = checked.get(TRANSPORTER_COOLDOWN_PATH);
+        if (cooldown instanceof Number number
+                && Double.compare(number.doubleValue(), OLD_TRANSPORTER_DEFAULT_SECONDS) == 0) {
+            checked.set(TRANSPORTER_COOLDOWN_PATH, NEW_TRANSPORTER_DEFAULT_SECONDS);
+        }
+        if (version < 2) {
+            VERSION_TWO_DEFAULTS.forEach((path, change) -> {
+                Object value = checked.get(path);
+                if (value instanceof Number number
+                        && Double.compare(number.doubleValue(), change.oldValue()) == 0) {
+                    checked.set(path, change.newValue());
+                }
+            });
+        }
+        if (version < 3) {
+            Object speed = checked.get(ROBIN_HOOD_SPEED_PATH);
+            if (speed instanceof Number number
+                    && Double.compare(number.doubleValue(), 0.3375D) == 0) {
+                checked.set(ROBIN_HOOD_SPEED_PATH, 0.20D);
+            }
+        }
+        if (version < 4) {
+            VERSION_FOUR_DEFAULTS.forEach((path, change) -> {
+                Object value = checked.get(path);
+                if (value instanceof Number number
+                        && Double.compare(number.doubleValue(), change.oldValue()) == 0) {
+                    checked.set(path, change.newValue());
+                }
+            });
+            VERSION_FOUR_ADDITIONS.forEach((path, value) -> {
+                if (!checked.contains(path, true)) {
+                    checked.set(path, value);
+                }
+            });
+        }
+        checked.set(VERSION_PATH, CURRENT_VERSION);
+        return true;
+    }
+
+    private record DefaultChange(double oldValue, double newValue) {
+    }
+}

@@ -1,0 +1,16 @@
+# Spy class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Spy, icon: minecraft:potion, description: Vanish from enemies and strike from behind.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  vanish: {charge-seconds: 2, movement-radius-blocks: 3.0}
+  backstab: {bonus-damage: 1.0, maximum-rear-angle-degrees: 60.0}
+  flee:
+    duration-seconds: 6
+    cooldown-seconds: 40
+    enemy-nexus-radius-blocks: 20.0
+    clone-target-range-blocks: 16.0
+    clone-movement-per-tick: 0.30
+    clone-punch-range-blocks: 2.5
+    clone-pulse-ticks: 2

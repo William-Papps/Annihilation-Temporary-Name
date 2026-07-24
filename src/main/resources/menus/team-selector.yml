@@ -1,0 +1,7 @@
+# Team selection menu.
+config-version: 1
+title: 'Choose Team'
+rows: 1
+teams:
+  red: {slot: 2, material: 'minecraft:red_wool', name: '<red>Red Team</red>', lore: ['<gray>Click to join</gray>'], action: 'join:red'}
+  blue: {slot: 6, material: 'minecraft:blue_wool', name: '<blue>Blue Team</blue>', lore: ['<gray>Click to join</gray>'], action: 'join:blue'}

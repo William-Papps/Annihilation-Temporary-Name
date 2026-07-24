@@ -1,0 +1,12 @@
+# Lumberjack class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Lumberjack, icon: minecraft:stone_axe, description: Gather extra wood and shatter armor.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  extra-log-chance: 0.80
+  axe-bonus-damage: 1.0
+  brute-force:
+    duration-seconds: 15
+    cooldown-seconds: 45
+    armor-damage: {wood-gold: 3, stone: 6, iron: 9, diamond-netherite: 12}

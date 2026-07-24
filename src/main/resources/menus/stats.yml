@@ -1,0 +1,5 @@
+# Player statistics layout.
+config-version: 1
+title: "<player>'s Stats"
+rows: 3
+slots: {player: 4, combat: 10, bow: 12, nexus: 14, games: 16}

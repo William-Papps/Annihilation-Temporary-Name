@@ -1,0 +1,51 @@
+# Match-wide gameplay defaults. Structural changes activate on the next match.
+config-version: 1
+
+match:
+  end-delay-seconds: 30
+  respawn-delay-seconds: 0
+  maximum-build-y: 115
+
+worlds:
+  clear-weather-duration-seconds: 3600
+  arena:
+    fixed-time: 6000
+    weather-cycle: true
+  lobby:
+    fixed-time: 6000
+    weather-cycle: false
+  game-rules:
+    doMobSpawning: false
+    doPatrolSpawning: false
+    doTraderSpawning: false
+    doWardenSpawning: false
+    doDaylightCycle: false
+
+resources:
+  logs:
+    respawn-seconds: 10
+    xp: 1
+    plank-yield: 4
+  gravel:
+    respawn-seconds: 10
+    reward-chance: 0.65
+    minimum-drops: 1
+    maximum-drops: 4
+    xp: 1
+  melon:
+    respawn-seconds: 10
+    minimum-drops: 4
+    maximum-drops: 9
+  ores:
+    coal: {respawn-seconds: 10}
+    iron: {respawn-seconds: 15}
+    gold: {respawn-seconds: 20}
+    redstone: {respawn-seconds: 20}
+    lapis: {respawn-seconds: 20}
+    diamond: {respawn-seconds: 30, locked-material: minecraft:cobblestone}
+    emerald: {respawn-seconds: 30}
+
+items:
+  class-items-stack: false
+  soulbound-drop: false
+  shield-class: tank

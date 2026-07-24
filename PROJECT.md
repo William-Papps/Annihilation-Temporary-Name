@@ -1,0 +1,77 @@
+# AnnihilationPlugin
+
+## Shadow anticheat correction milestone
+
+The separate `AnnihilationAnticheat` project consumes ordered movement, client attack, digging, and held-slot observations in hard-locked SHADOW mode. It now maturity-gates every check, suppresses experimental staff/Discord alerts by default, captures sanitized calibration traces, maintains bounded player combat history, and uses Paper's version-specific break-progress API for an ordered mining state machine. This plugin publishes class/team/phase/match context, exact accepted player teleports and velocities, and exact infinite-resource replacement actions through the optional typed API. Automatic kicks, bans, setbacks, and punishment commands remain disabled. No check is shadow-validated. See `../AnnihilationAnticheat/CorrectionMilestoneReport.md`, `MovementFalsePositiveAudit.md`, and `KnownLimitations.md` before interpreting evidence.
+
+AnnihilationPlugin is a Paper reimplementation of Shotbow's Annihilation. The project aims to reproduce the current official game and all 40 current classes as closely as Paper permits, while keeping class behavior isolated, configurable, testable, and easy to extend.
+
+## Accuracy policy
+
+Behavior is chosen in this order:
+
+1. The current official Shotbow Wiki class page.
+2. A newer official Shotbow changelog, announcement, or developer post.
+3. An older official Shotbow changelog or developer post when the current wiki is silent.
+4. Community material only when official sources are exhausted, and only with the resulting assumption recorded.
+
+Historical behavior is not carried forward merely because it is better documented. Conflicts, missing values, and unavoidable Paper differences belong in [KnownDifferences.md](KnownDifferences.md); they must not be silently guessed in code.
+
+The research snapshot was taken on 14–15 July 2026. The primary references are the official [Annihilation overview](https://wiki.shotbow.net/Annihilation), [class category](https://wiki.shotbow.net/Category:Annihilation_Classes), [class list](https://wiki.shotbow.net/Annihilation_Classes), [ranking system](https://wiki.shotbow.net/Annihilation_Ranking_System), and [game summary](https://wiki.shotbow.net/Annihilation_Game_Summary). Per-class findings and sources are in [ClassResearch.md](ClassResearch.md); every researched non-class gameplay system, source conflict, current status, and implementation priority is in [GameplayAudit.md](GameplayAudit.md).
+
+## Current state
+
+The existing plugin is a playable prototype, not yet an accurate Shotbow implementation.
+
+- All 40 official classes now have selectable framework implementations: Civilian, Miner, Archer, Warrior, Healer, Handyman, Mercenary, Scout, Alchemist, Acrobat, Lumberjack, Pyro, Thor, Berserker, Assassin, Immobilizer, Swapper, Succubus, Scorpio, Vampire, Dasher, Tinkerer, Transporter, Bard, Defender, Enchanter, Farmer, Builder, Neptune, Spider, Rift Walker, Robin Hood, Tank, Sniper, Ninja, Hunter, Engineer, Bloodmage, Spy, and Wizard. No selectable class ability remains in the embedded legacy handler.
+- None yet satisfies every completion criterion in [ImplementedClasses.md](ImplementedClasses.md); Civilian has the common Nexus Compass behavior for configured targets and Paper-facing interaction coverage, but is awaiting four-team map integration and manual multiplayer verification.
+- Most production logic is held in one `AnnihilationPlugin` class, including game flow, item creation, storage, commands, teams, cosmetics, resource regeneration, and HTTP stat submission.
+- The game currently supports Red and Blue only and one bundled Coastal layout. The first map-definition layer now supplies the verified Coastal identity, world, center, playable bounds, Y=115 build cap, Red/Blue spawns, Nexuses, protection regions, and generated Nexus POIs. Startup installs the immutable template into the dedicated `annihilation_coastal` world, validates every configured team anchor, and warns that Yellow/Green are not yet verified instead of inventing their coordinates. Resource nodes, shops, furnaces, portals, Witch/boss anchors, and the missing teams remain audit backlog.
+- Operators can grant immediately persisted local kit-purchase currency with `/givexp <player> <amount>` or `/addxp`; other senders are denied by `annihilation.admin.givexp`.
+- The clean build succeeds without compiler warnings on Java 21 against Paper `1.21.11-R0.1-SNAPSHOT`. The current suite has 691 tests across 214 suites: 689 pass and two obsolete Builder Replication Cache scenarios are explicitly skipped because that controller was removed. Stable Paper 1.21.11 build 132 also migrated an existing Transporter default from 5 seconds to 0.4 seconds, registered both XP command labels, loaded Coastal, and initialized the 40-entry registry without plugin errors or exceptions.
+- The July 2026 correction adds held-class-item action-bar/cooldown presentation, unique non-merging class-item identities, Tank-only shields, desired-tool block breaking, locked brewing fuel, pre-Phase-3 diamond suppression, phase timing boss bars, concurrent adult bosses, and recent-player damage attribution for effect deaths.
+- The follow-up correction makes class selection immediately clean Tinkerer pads and Bard boxes, keeps Spy/Assassin inventories physically intact during viewer-only concealment, repairs repeatable Acrobat recharge, separates Scout casting from its 0.2-second boost cooldown, requires Scout's hook to connect to solid terrain before applying velocity, delays Scorpio pulls by 0.3 seconds, and applies the requested Wizard and Robin Hood timing/mount rules. Existing version-3 configurations migrate only unchanged prior defaults.
+
+The authored codebase was read in full before planning. Generated Gradle output, downloaded dependencies, JavaScript dependencies, and secrets were deliberately treated as artifacts rather than authored source.
+
+## Roadmap
+
+Work proceeds through independently buildable checkpoints:
+
+1. **Framework** — introduce class registration, metadata, loadouts, unlock rules, lifecycle hooks, cooldowns, configuration, and shared game facades without replacing unrelated working systems.
+2. **Default class** — migrate Civilian first and validate the framework end to end.
+3. **Progression classes** — implement Miner, Archer, Warrior, Healer, Handyman, and the rank-or-purchase classes Alchemist, Mercenary, and Scout.
+4. **Advanced classes** — implement the remaining purchasable classes in dependency-oriented batches, one verified class at a time.
+5. **Reconciliation** — complete four-team and phase-dependent interactions, run regression checks, and resolve every status/documentation discrepancy.
+6. **Gameplay parity** — execute the prioritized non-class backlog in [GameplayAudit.md](GameplayAudit.md), beginning with the typed map/four-team match foundation and lifecycle correctness.
+
+The detailed order and gates are in [ImplementationPlan.md](ImplementationPlan.md). The target design and migration boundary are in [Architecture.md](Architecture.md). [RemainingClasses.md](RemainingClasses.md) is the active backlog.
+
+## Definition of done
+
+A class is marked complete only when all of the following are true:
+
+- Its official starter inventory, armor, class items, names, and soulbound behavior are represented.
+- Its passives, active abilities, cooldown semantics, restrictions, death behavior, class-change behavior, disconnect behavior, and team interactions match documented official behavior.
+- Phase, nexus, protected-region, invisibility, damage, potion, projectile, block, and persistence interactions relevant to the class are covered.
+- Player-visible metadata, unlock requirements, icon, and description are registered without a central class switch.
+- Tunable numeric values have configuration defaults traceable to the source ledger.
+- Automated tests cover pure rules and cooldown/lifecycle behavior; interaction cases that require a live server have a documented manual test.
+- The project compiles cleanly after the class is added, relevant tests pass, warnings introduced by the class are fixed, and the documentation status is updated in the same change.
+- Any unavoidable mismatch or unresolved official detail is recorded in `KnownDifferences.md`.
+
+## Build and verification
+
+From the repository root:
+
+```powershell
+gradle clean build --warning-mode all
+```
+
+The implementation plan will add focused unit and integration tasks as the framework arrives. A class change is not accepted solely because it compiles; its source-derived test checklist must also pass.
+
+## Scope boundaries
+
+The class project depends on several game-wide features, notably official phases, four-team relationships, nexus protection, protected regions, block ownership, invisibility, and damage categories. Those systems will be extended where a class needs them, but unrelated cosmetics, Discord tooling, Roblox assets, and other side projects are outside this effort.
+
+Large rewrites are deliberately avoided. The new framework will be introduced beside the legacy implementation and classes will move across one by one. Legacy handlers are removed only after their replacement is verified.

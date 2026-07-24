@@ -1,0 +1,15 @@
+# Wizard class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Wizard, icon: minecraft:stick, description: Select and cast five battlefield spells.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  cast-range-blocks: 30.0
+  global-cooldown-seconds: 25
+  same-spell-target-immunity-seconds: 20
+  spells:
+    inferno: {cooldown-seconds: 45, radius-blocks: 1.0, burn-duration-seconds: 10, fire-block-duration-seconds: 10}
+    void-bolt: {cooldown-seconds: 45, radius-blocks: 1.0, duration-seconds: 5, level: 1}
+    arcane-bolt: {cooldown-seconds: 45, radius-blocks: 1.0, damage: 7.0}
+    glacial-nova: {cooldown-seconds: 45, radius-blocks: 2.0, duration-seconds: 10, slowness-level: 3, mining-fatigue-level: 1}
+    whirlwind: {cooldown-seconds: 45, radius-blocks: 3.0, fall-immunity-seconds: 5, horizontal-velocity: 1.25, vertical-velocity: 0.75}

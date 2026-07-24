@@ -1,0 +1,12 @@
+# Swapper class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Swapper, icon: minecraft:music_disc_cat, description: Exchange positions with a targeted enemy.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  target: {range-blocks: 20, swap-immunity-seconds: 3}
+  effects:
+    absorption-seconds: 5
+    target-slowness-seconds: 3
+    target-fall-immunity-seconds: 10
+  cooldown-seconds: 20

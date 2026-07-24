@@ -1,0 +1,12 @@
+# Combat rules that are safe to reload unless noted by the reload report.
+config-version: 1
+
+friendly-fire: false
+tag:
+  duration-seconds: 5
+shields:
+  enabled-class: tank
+  damage-reduction: 0.5
+  horizontal-angle-degrees: 90.0
+attribution:
+  effects-count-as-player-kills: true

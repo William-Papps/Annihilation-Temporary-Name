@@ -1,0 +1,12 @@
+# Mercenary class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Mercenary, icon: minecraft:skeleton_skull, description: Mark an enemy for increased team damage.}
+unlock: {type: rank-or-xp, rank-points: 20000, xp: 15000}
+mechanics:
+  mark:
+    range-blocks: 20
+    duration-seconds: 10
+    target-immunity-seconds: 10
+    user-cooldown-seconds: 20
+    final-damage-multiplier: 1.3

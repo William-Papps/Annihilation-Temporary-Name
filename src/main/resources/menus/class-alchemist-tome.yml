@@ -1,0 +1,5 @@
+# Alchemist Tome reward selection.
+config-version: 1
+title: 'Alchemist Tome'
+rows: 1
+reward-slots: [3, 4, 5]

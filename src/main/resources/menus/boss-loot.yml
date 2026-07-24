@@ -1,0 +1,6 @@
+# Boss reward browser.
+config-version: 1
+title: '<light_purple>Boss Loot</light_purple>'
+rows: 3
+items:
+  fairy-warlord: {slot: 13, material: 'minecraft:netherite_sword', name: '<light_purple>Fairy Warlord</light_purple>', lore: ['<gray>Click to view drops and powers</gray>'], action: 'open:fairy-warlord'}

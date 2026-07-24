@@ -1,0 +1,19 @@
+# Rift Walker class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Rift Walker, icon: minecraft:blaze_rod, description: Channel allies to a distant teammate.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  rift:
+    channel-seconds: 10
+    radius-blocks: 3.0
+    maximum-travelers: 4
+    weakness-seconds: 5
+    weakness-level: 2
+    cooldown-per-traveler-seconds: 30
+  destination:
+    nexus-exclusion-radius-blocks: 16.0
+    enemy-land-distance-blocks: 32.0
+    horizontal-search-blocks: 4
+    vertical-search-blocks: 6
+  presentation: {particle-period-ticks: 5}

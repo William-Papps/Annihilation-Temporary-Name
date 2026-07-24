@@ -1,0 +1,17 @@
+# Stable team ids are persistence and map contracts; change them only between matches.
+config-version: 1
+
+balance:
+  enabled: true
+  maximum-size-difference: 1
+teams:
+  red:
+    enabled: true
+    scoreboard-id: annihilation_red
+    display-name: Red
+    color: RED
+  blue:
+    enabled: true
+    scoreboard-id: annihilation_blue
+    display-name: Blue
+    color: BLUE

@@ -1,0 +1,13 @@
+# Miner class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Miner, icon: minecraft:gold_nugget, description: Extract additional ore and trigger Gold Rush.}
+unlock: {type: rank, rank-points: 250}
+mechanics:
+  passive-double-chance: 0.67
+  gold-rush:
+    duration-seconds: 10
+    cooldown-seconds: 60
+    triple-chance: 0.67
+    bonus-coal-chance: 0.20
+  blast-furnace: {resource-interval: 16}

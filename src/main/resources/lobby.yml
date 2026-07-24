@@ -1,0 +1,21 @@
+# Lobby, countdown and map-vote defaults.
+config-version: 1
+
+capacity: 120
+worlds:
+  lobby: lobby
+  voting: voting
+spawns:
+  lobby:
+    - {x: 26.5, y: 20.0, z: -65.5}
+    - {x: 25.5, y: 20.0, z: -61.5}
+    - {x: 25.5, y: 20.0, z: -69.5}
+  voting: {x: -59.5, y: 6.0, z: -66.5}
+start:
+  minimum-per-team: 1
+  countdown-seconds: 5
+queue:
+  enabled: false
+map-voting:
+  enabled: true
+  default-map: coastal

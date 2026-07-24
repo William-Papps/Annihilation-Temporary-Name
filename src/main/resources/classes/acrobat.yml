@@ -1,0 +1,11 @@
+# Acrobat class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Acrobat, icon: minecraft:feather, description: Double jump through the battlefield.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  double-jump:
+    cooldown-seconds: 8
+    horizontal-velocity: 1.0
+    vertical-velocity: 1.0
+  minimum-food-level: 7

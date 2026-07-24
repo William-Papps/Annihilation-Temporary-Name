@@ -1,0 +1,21 @@
+# Farmer class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Farmer, icon: minecraft:golden_carrot, description: Harvest mature crops and manipulate hunger.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  abilities: {radius-blocks: 13.0}
+  feast: {cooldown-seconds: 30, saturation: 4.0}
+  famine:
+    cooldown-seconds: 90
+    duration-seconds: 30
+    minimum-food-points: 5
+  food:
+    bonus-chance: 0.30
+    healing: 2.0
+    saturation: 2.0
+  harvest:
+    useful-drop-chance: 0.01
+    apple-drop-chance: 0.0025
+    teammate-protection-seconds: 80
+  tall-grass: {drop-chance: 0.10}

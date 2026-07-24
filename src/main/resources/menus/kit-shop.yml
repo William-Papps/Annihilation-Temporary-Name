@@ -1,0 +1,6 @@
+# Dynamic class purchase menu.
+config-version: 1
+title: 'Kit Shop'
+rows: 6
+owned-lore: ['<green>Owned or rank-unlocked</green>']
+cost-lore: ['<gray>Cost: <cost> XP</gray>']

@@ -1,0 +1,22 @@
+# Berserker class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Berserker, icon: minecraft:chainmail_chestplate, description: Gain maximum health by defeating unique enemies.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  health:
+    baseline: 20
+    full-heart-threshold: 30
+    maximum: 40
+    full-heart-kill-gain: 2
+    half-heart-kill-gain: 1
+    death-loss: 10
+  damage:
+    maximum-armor-points: 20.0
+    armor-difference-divisor: 200.0
+  unbreakable-will:
+    duration-seconds: 20
+    cooldown-seconds: 65
+  fresh-spawn-protection-seconds: 30
+  heart-gain:
+    victim-cooldown-seconds: 30

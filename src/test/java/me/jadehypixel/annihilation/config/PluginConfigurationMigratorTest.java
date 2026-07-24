@@ -1,0 +1,80 @@
+package me.jadehypixel.annihilation.config;
+
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class PluginConfigurationMigratorTest {
+    private static final String COOLDOWN = "classes.transporter.travel.cooldown-seconds";
+
+    @Test
+    void migratesThePreviousBundledTransporterDefault() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set(COOLDOWN, 5);
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+        assertEquals(PluginConfigurationMigrator.CURRENT_VERSION,
+                configuration.getInt("config-version"));
+        assertEquals(0.4D, configuration.getDouble(COOLDOWN), 0.0D);
+    }
+
+    @Test
+    void preservesAnExplicitNonDefaultCooldown() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set(COOLDOWN, 1.25D);
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+        assertEquals(1.25D, configuration.getDouble(COOLDOWN), 0.0D);
+    }
+
+    @Test
+    void currentConfigurationsDoNotNeedSavingAgain() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("config-version", PluginConfigurationMigrator.CURRENT_VERSION);
+        configuration.set(COOLDOWN, 0.4D);
+
+        assertFalse(PluginConfigurationMigrator.migrate(configuration));
+        assertEquals(0.4D, configuration.getDouble(COOLDOWN), 0.0D);
+    }
+
+    @Test
+    void versionFourMigratesOnlyPreviousGameplayDefaultsAndAddsNewTimingKeys() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("config-version", 3);
+        configuration.set("classes.scout.grapple.cooldown-seconds", 2.5D);
+        configuration.set("classes.robin_hood.steed.maximum-health", 30.0D);
+        configuration.set("classes.robin_hood.steed.minimum-active-seconds", 5.0D);
+        configuration.set("classes.wizard.global-cooldown-seconds", 15.0D);
+        configuration.set("classes.wizard.spells.inferno.cooldown-seconds", 50.0D);
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+
+        assertEquals(0.2D, configuration.getDouble("classes.scout.grapple.cooldown-seconds"));
+        assertEquals(20.0D, configuration.getDouble("classes.robin_hood.steed.maximum-health"));
+        assertEquals(0.0D, configuration.getDouble("classes.robin_hood.steed.minimum-active-seconds"));
+        assertEquals(2.0D, configuration.getDouble("classes.robin_hood.steed.remount-delay-seconds"));
+        assertEquals(0.3D, configuration.getDouble("classes.scorpio.enemy.teleport-delay-seconds"));
+        assertEquals(25.0D, configuration.getDouble("classes.wizard.global-cooldown-seconds"));
+        assertEquals(45.0D, configuration.getDouble("classes.wizard.spells.inferno.cooldown-seconds"));
+    }
+
+    @Test
+    void versionFourPreservesCustomGameplayTimings() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("config-version", 3);
+        configuration.set("classes.scout.grapple.cooldown-seconds", 1.25D);
+        configuration.set("classes.robin_hood.steed.maximum-health", 24.0D);
+        configuration.set("classes.wizard.global-cooldown-seconds", 18.0D);
+        configuration.set("classes.robin_hood.steed.remount-delay-seconds", 3.0D);
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+
+        assertEquals(1.25D, configuration.getDouble("classes.scout.grapple.cooldown-seconds"));
+        assertEquals(24.0D, configuration.getDouble("classes.robin_hood.steed.maximum-health"));
+        assertEquals(18.0D, configuration.getDouble("classes.wizard.global-cooldown-seconds"));
+        assertEquals(3.0D, configuration.getDouble("classes.robin_hood.steed.remount-delay-seconds"));
+    }
+}

@@ -1,0 +1,24 @@
+# Spider class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Spider, icon: minecraft:cobweb, description: Climb walls and deploy webs.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  wall-climb:
+    vine-lifetime-seconds: 10
+    scan-period-ticks: 5
+    horizontal-radius-blocks: 1
+    vertical-below-blocks: 0
+    vertical-above-blocks: 2
+  web:
+    deployed-lifetime-seconds: 20
+    throw-cooldown-seconds: 4
+    projectile-lifetime-seconds: 10
+    active-limit: 4
+    behind-distance-blocks: 2
+    pyramid-radius-blocks: 1
+  landing-grace:
+    remaining-health: 2.0
+    absorption-seconds: 10
+    regeneration-seconds: 20
+    effect-level: 1

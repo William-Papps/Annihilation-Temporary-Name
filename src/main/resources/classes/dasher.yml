@@ -1,0 +1,14 @@
+# Dasher class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Dasher, icon: minecraft:purple_dye, description: Blink to a safe targeted location.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  blink:
+    minimum-distance-blocks: 5.0
+    maximum-distance-blocks: 20.0
+    cooldown-seconds-per-block: 1.0
+  preview:
+    emerald-maximum-distance-blocks: 10.0
+    gold-maximum-distance-blocks: 15.0
+    refresh-ticks: 2

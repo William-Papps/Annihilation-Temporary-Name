@@ -1,0 +1,15 @@
+# Engineer class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Engineer, icon: minecraft:tnt, description: Deploy specialized charges and an adaptive Evertool.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  bunker-buster:
+    cooldown-seconds: 30
+    throw-velocity: 0.75
+    fuse-particle-period-ticks: 2
+    player-damage: 6.0
+    dynamite: {radius-blocks: 2.2, fuse-seconds: 0.95}
+    c4: {radius-blocks: 3.5, fuse-seconds: 6}
+    nuke: {radius-blocks: 10.0, fuse-seconds: 10}
+  martyrdom: {radius-blocks: 5.0, damage: 2.0}

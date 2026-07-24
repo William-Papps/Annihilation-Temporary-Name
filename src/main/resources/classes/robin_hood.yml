@@ -1,0 +1,14 @@
+# Robin Hood class configuration.
+config-version: 1
+enabled: true
+metadata: {display-name: Robin Hood, icon: minecraft:leather_horse_armor, description: Ride a steed and attack with aerial agility.}
+unlock: {type: xp, xp: 15000}
+mechanics:
+  steed:
+    maximum-health: 20.0
+    movement-speed: 0.20
+    jump-strength: 0.8
+    minimum-active-seconds: 0
+    remount-delay-seconds: 2
+    death-cooldown-seconds: 80
+  aerial-agility: {duration-seconds: 10, cooldown-seconds: 30}

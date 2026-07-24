@@ -1,0 +1,5 @@
+# Class preference selector.
+config-version: 1
+title: 'Preferences'
+rows: 6
+entry-lore: ['<gray>Click to edit spawn layout</gray>']

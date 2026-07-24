@@ -1,0 +1,10 @@
+# Nexus gameplay and presentation.
+config-version: 1
+
+maximum-health: 75
+blocks:
+  active: minecraft:end_stone
+  destroyed: minecraft:cracked_stone_bricks
+rewards:
+  damage-xp: 10
+  destroy-xp: 50
