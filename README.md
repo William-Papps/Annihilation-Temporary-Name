@@ -68,8 +68,9 @@ anticheat/anticheat-bridge/build/libs/
 
 For a local server whose `paper.jar`, `plugins/`, and `eula.txt` are in the
 repository's parent directory, run `start.bat`. It builds the complete source
-tree, downloads the checksum-pinned Grim and OldCombatMechanics artifacts, and
-deploys the tracked pre-1.9 combat configuration.
+tree, downloads the checksum-pinned Grim, OldCombatMechanics, and KnockbackSync
+artifacts, and deploys the tracked pre-1.9 combat and ping-compensation
+configuration.
 
 For the Discord bot:
 

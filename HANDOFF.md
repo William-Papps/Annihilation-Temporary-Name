@@ -29,7 +29,7 @@ or after merging a milestone.
 | Isolated boss arena and portals | Unassigned | Planned | Begin after match/world lifecycle boundaries exist |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
 | Grim anticheat bridge | `codex/anticheat-mvp` | Reporting and targeted Reach/FastBreak prevention implemented; live calibration pending | Source travels with the shared repository; do not deploy its legacy Paper jar |
-| Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 and matching tracked owner config implemented; isolated load validated and live PvP pending | Keep third-party JAR external and edit canonical config under `server-config/` |
+| Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
 ## Recently completed
 
@@ -39,7 +39,11 @@ or after merging a milestone.
   backed-up live configuration migration.
 - Added checksum-pinned OldCombatMechanics 2.5.1 deployment and the supplied
   pre-1.9 combat configuration to the one-click launcher without committing a
-  third-party JAR or the unsupported KnockbackSync runtime folder.
+  third-party JAR.
+- Added checksum-pinned KnockbackSync 1.3.6-dev-b141 deployment and a matching
+  schema-7 ping-compensation configuration after upstream published an
+  explicit Paper 1.21.11 build. OCM retains the base legacy vector and
+  KnockbackSync owns latency-aware vertical correction.
 - Replaced the inactive custom anticheat deployment with a GrimAC 2.3.73 bridge
   that observes only movement simulation, reach, and fast-break signals.
 - Added global flag cancellation, no-setback/no-packet-modification permissions,
@@ -94,6 +98,12 @@ On 24 July 2026:
   an isolated Paper 1.21.11 boot. Siege installed and validated, all 40 class
   entries initialized, OldCombatMechanics 2.5.1 loaded without rewriting its
   schema-73 configuration, and the server stopped cleanly.
+- On 25 July 2026, the combined OCM/KnockbackSync deployment passed another
+  complete 53-task clean Gradle build and isolated Paper 1.21.11 boot.
+  KnockbackSync 1.3.6-dev-b141 and OCM 2.5.1 each loaded their relocated
+  PacketEvents 2.13.0 runtime, Siege and all 40 classes initialized, neither
+  configuration was rewritten or backed up, no error/exception was logged,
+  and every world saved during clean shutdown.
 - `npm audit --audit-level=low` reported zero vulnerabilities after the
   dependency refresh.
 - Local Markdown links and the tracked-file credential scan passed.

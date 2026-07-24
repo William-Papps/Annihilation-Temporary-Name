@@ -18,7 +18,18 @@ OldCombatMechanics 2.5.1 from its official Paper Hangar project and verifies
 SHA-256 before deployment. Automatic OCM self-updates are disabled so the
 running binary remains the reviewed Paper 1.21.11 build.
 
-The supplied archive also contained KnockbackSync runtime configuration but no
-plugin binary. It is intentionally not deployed: its stable upstream release
-does not list Paper 1.21.11 support, while OldCombatMechanics already owns the
-configured legacy player knockback.
+## KnockbackSync
+
+`KnockbackSync/config.yml` enables latency-aware vertical knockback
+synchronization for direct player melee. OldCombatMechanics still owns the base
+pre-1.9 knockback vector; KnockbackSync compensates when network delay leaves
+the victim grounded on their client but airborne on the server. Off-ground
+synchronization is enabled, the player tracking interval stays at Paper's
+normal value of two ticks, and self-updates are disabled.
+
+The launcher downloads the official full Bukkit 1.3.6-dev-b141 artifact from
+Modrinth and verifies SHA-256 before deployment. That upstream alpha explicitly
+lists Paper 1.21.11 and contains a relocated PacketEvents runtime, so no
+standalone PacketEvents JAR is required. Its ground, air-combo, varied-ping, and
+class-velocity interactions still require a two-player live test before the
+combat profile is considered final.

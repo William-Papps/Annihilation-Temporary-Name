@@ -126,12 +126,17 @@ Then:
 6. For the pre-1.9 combat deployment, install official OldCombatMechanics
    2.5.1 and upload `server-config/OldCombatMechanics/config.yml` to
    `plugins/OldCombatMechanics/config.yml`.
-7. Remove the legacy project-anticheat and standalone PacketEvents JARs; the
+7. Install official KnockbackSync 1.3.6-dev-b141 and upload
+   `server-config/KnockbackSync/config.yml` to
+   `plugins/KnockbackSync/config.yml`. Do not add a standalone PacketEvents
+   JAR; the selected full KnockbackSync artifact contains its relocated
+   dependency.
+8. Remove the legacy project-anticheat and standalone PacketEvents JARs; the
    pinned Grim Bukkit artifact contains its own packet library.
-8. Start Paper normally; do not use `/reload`.
-9. Review startup logs, configuration migration messages, map validation, class
+9. Start Paper normally; do not use `/reload`.
+10. Review startup logs, configuration migration messages, map validation, class
    registration, and Discord/anticheat connectivity.
-10. Retain the previous known-good JAR for rollback.
+11. Retain the previous known-good JAR for rollback.
 
 Uploading the Paper plugin JAR does not update the Node Discord bot. Deploy bot
 source separately and restart its Node process when `discord-bot/` changes.

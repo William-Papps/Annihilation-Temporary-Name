@@ -115,6 +115,25 @@ third-party dependency and is not committed. Automatic plugin updates are
 disabled to keep the reviewed Paper 1.21.11 binary stable. Source:
 https://hangar.papermc.io/kernitus/OldCombatMechanics/versions/2.5.1
 
+`server-config/KnockbackSync/config.yml` separately owns latency
+normalization. The launcher downloads the self-contained Bukkit build
+1.3.6-dev-b141 from the official Modrinth project and verifies its pinned
+SHA-256. OCM continues to define the pre-1.9 base vector; KnockbackSync observes
+accepted direct player melee and adjusts the victim's vertical velocity when
+latency means the client and server disagree about whether the victim has
+landed. Player entity tracking remains at Paper's normal interval. Automatic
+updates and player-facing update notifications are disabled so the reviewed
+combination cannot silently change.
+
+The selected KnockbackSync artifact shades and relocates its own PacketEvents
+runtime, so it does not require or share the standalone PacketEvents plugin
+removed by the Grim deployment. It is an upstream alpha explicitly listing
+Paper 1.21.11. Live tests must cover ordinary ground/sprint/enchantment hits,
+air combos at varied ping, and every class action that applies velocity shortly
+after melee damage.
+
+https://modrinth.com/plugin/knockbacksync/version/LbfETql3
+
 ## Design goals
 
 The class subsystem will provide:

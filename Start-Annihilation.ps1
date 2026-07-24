@@ -26,6 +26,13 @@ $OldCombatMechanicsSha256 = '51cd75c0e51ace79e240bee066316f3e3c33a57b16b2b831c92
 $OldCombatMechanicsTarget = Join-Path $PluginsDirectory $OldCombatMechanicsFileName
 $OldCombatMechanicsConfigSource = Join-Path $PluginProject 'server-config\OldCombatMechanics\config.yml'
 $OldCombatMechanicsConfigTarget = Join-Path $PluginsDirectory 'OldCombatMechanics\config.yml'
+$KnockbackSyncVersion = '1.3.6-dev-b141'
+$KnockbackSyncFileName = 'knockbacksync-bukkit-1.3.6-dev-b141.jar'
+$KnockbackSyncDownloadUrl = 'https://cdn.modrinth.com/data/wGTbjSTq/versions/LbfETql3/knockbacksync-bukkit-1.3.6-dev-b141.jar'
+$KnockbackSyncSha256 = '022ab1edc79be5834035fb84cb83c7020e027d2338bea14d8cfaec12674486b9'
+$KnockbackSyncTarget = Join-Path $PluginsDirectory $KnockbackSyncFileName
+$KnockbackSyncConfigSource = Join-Path $PluginProject 'server-config\KnockbackSync\config.yml'
+$KnockbackSyncConfigTarget = Join-Path $PluginsDirectory 'KnockbackSync\config.yml'
 
 function Write-Step {
     param([string] $Message)
@@ -217,6 +224,25 @@ function Install-OldCombatMechanics {
     Write-Host 'Deployed the tracked OldCombatMechanics 1.8 combat configuration.'
 }
 
+function Install-KnockbackSync {
+    Install-VerifiedPlugin `
+        -DisplayName 'KnockbackSync' `
+        -Version $KnockbackSyncVersion `
+        -FileName $KnockbackSyncFileName `
+        -DownloadUrl $KnockbackSyncDownloadUrl `
+        -Sha256 $KnockbackSyncSha256 `
+        -Target $KnockbackSyncTarget `
+        -ExpectedPluginName 'KnockbackSync'
+
+    if (-not (Test-Path -LiteralPath $KnockbackSyncConfigSource -PathType Leaf)) {
+        throw "Tracked KnockbackSync configuration is missing: $KnockbackSyncConfigSource"
+    }
+    New-Item -ItemType Directory -Path (
+        [System.IO.Path]::GetDirectoryName($KnockbackSyncConfigTarget)) -Force | Out-Null
+    Copy-Atomically -Source $KnockbackSyncConfigSource -Destination $KnockbackSyncConfigTarget
+    Write-Host 'Deployed the tracked ping-aware knockback synchronization configuration.'
+}
+
 function Confirm-Eula {
     $accepted = $false
     if (Test-Path -LiteralPath $EulaFile -PathType Leaf) {
@@ -317,6 +343,10 @@ try {
     Remove-OldPluginCopies `
         -Patterns @('OldCombatMechanics.jar', 'OldCombatMechanics-*.jar') `
         -Keep @($OldCombatMechanicsTarget)
+    Install-KnockbackSync
+    Remove-OldPluginCopies `
+        -Patterns @('KnockbackSync.jar', 'KnockbackSync-*.jar', 'knockbacksync-*.jar') `
+        -Keep @($KnockbackSyncTarget)
 
     if ($DeployOnly) {
         Write-Step 'Deployment validation complete; server start was skipped'
