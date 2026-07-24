@@ -1,0 +1,6 @@
+config-version: 2
+
+# Code-owned maturity. Configuration cannot promote this check.
+mining:
+  enabled: true
+  maturity: EXPERIMENTAL

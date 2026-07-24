@@ -1,0 +1,65 @@
+# Testing Matrix
+
+## Results recorded 24 July 2026
+
+- Full anticheat `clean build`: passed with `-Xlint:all` and `-Werror`.
+- Bridge tests: 8 passed across 6 suites; 0 failed, errored, or skipped.
+- Full Annihilation plugin `clean build`: passed.
+- Discord bot: 7 tests passed.
+- Official Grim artifact: SHA-256 matched the deployment manifest and its
+  embedded `plugin.yml` identified GrimAC 2.3.73.
+- Isolated Paper 1.21.11 smoke server: GrimAC, bridge, and game plugin all
+  enabled; `/plugins`, `/ac status`, and `/ac health` executed; shutdown exit
+  code was 0.
+- Real-player legitimate and invalid sessions below: not performed.
+
+The smoke test proves installation/startup only. It does not satisfy cheat
+detection or false-positive calibration acceptance criteria.
+
+## Automated
+
+- Exact allowlist and unrelated-check rejection
+- Async flag cancellation and bounded ingestion
+- Trusted-action applicability and expiry
+- Per-player suppression isolation
+- Evidence accumulation and shared event IDs
+- Staff/Discord deduplication and rate limits
+- Local evidence persistence and queue overflow
+- Feed authentication, missing secrets, and health output
+- Configuration validation and reload
+- Defence-in-depth no-setback/no-packet-modification permissions
+- Discord bot parsing, formatting, cursor handling, and outage retry
+
+## Private Paper server: legitimate
+
+- Walk, sprint, jump, swim, climb, crawl, and ordinary falling
+- Slabs, stairs, trapdoors, fences, ice, slime, honey, soul sand, cobwebs
+- Knockback, explosions, low TPS, and high latency
+- Scout, Acrobat, Assassin, Dasher, Scorpio, Swapper, Transporter, Spider
+- Launch/jump pads, teleports, death, respawn, world changes, boss portals
+- Robin Hood horses and other supported vehicles
+- Normal melee at legal range and changed interaction-range attributes
+- Every tool tier, Efficiency, Haste, Mining Fatigue, water, airborne mining
+- Infinite resources, class tools, protected blocks, and Nexus interaction
+
+## Private Paper server: invalid
+
+- Obvious sustained speed
+- Sustained unauthorised flight and impossible vertical movement
+- Melee attacks clearly beyond legal range
+- Clearly impossible or accelerated block breaking
+
+## Acceptance evidence
+
+Each accepted scenario records:
+
+- server and plugin versions;
+- client version and controlled latency/TPS;
+- expected result;
+- local evidence ID;
+- matching in-game and Discord event IDs where an alert is expected; and
+- false-positive/suppression notes.
+
+Automated tests cannot satisfy this live matrix. Until these sessions are
+recorded, the bridge is an observation build, not a calibrated production
+anticheat.

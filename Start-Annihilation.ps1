@@ -1,0 +1,301 @@
+[CmdletBinding()]
+param(
+    [switch] $DeployOnly
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+$PluginProject = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ServerRoot = Split-Path -Parent $PluginProject
+$AnticheatProject = Join-Path $PluginProject 'anticheat'
+$PluginsDirectory = Join-Path $ServerRoot 'plugins'
+$CacheDirectory = Join-Path $ServerRoot 'cache\launcher'
+$PaperJar = Join-Path $ServerRoot 'paper.jar'
+$EulaFile = Join-Path $ServerRoot 'eula.txt'
+$GrimVersion = '2.3.73'
+$GrimFileName = 'grimac-bukkit-2.3.73.jar'
+$GrimDownloadUrl = 'https://cdn.modrinth.com/data/LJNGWSvH/versions/1FIGlM6Q/grimac-bukkit-2.3.73.jar'
+$GrimSha256 = 'a095331a8ba47286b27bdb9b51f0d35ae4a227632a2c50b25cedba85439f1810'
+$GrimTarget = Join-Path $PluginsDirectory $GrimFileName
+
+function Write-Step {
+    param([string] $Message)
+    Write-Host "`n==> $Message" -ForegroundColor Cyan
+}
+
+function Assert-Directory {
+    param([string] $Path, [string] $Description)
+    if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
+        throw "$Description was not found: $Path"
+    }
+}
+
+function Get-JavaCommand {
+    $command = Get-Command 'java.exe' -ErrorAction SilentlyContinue
+    if ($null -eq $command) {
+        throw 'Java was not found. Install a 64-bit Java 21 JDK and ensure java.exe is on PATH.'
+    }
+
+    $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = $command.Source
+    $startInfo.Arguments = '-version'
+    $startInfo.UseShellExecute = $false
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+    $process = [System.Diagnostics.Process]::Start($startInfo)
+    $versionText = $process.StandardError.ReadToEnd() + $process.StandardOutput.ReadToEnd()
+    $process.WaitForExit()
+    if ($process.ExitCode -ne 0 -or $versionText -notmatch 'version\s+"(?<major>\d+)') {
+        throw "Could not determine the Java version from: $versionText"
+    }
+    if ([int] $Matches.major -ne 21) {
+        throw "Paper 1.21.11 requires Java 21. Found Java $($Matches.major) at $($command.Source)."
+    }
+    Write-Host "Java 21: $($command.Source)"
+    return $command.Source
+}
+
+function Get-GradleCommand {
+    $installed = Get-Command 'gradle.bat' -ErrorAction SilentlyContinue
+    if ($null -ne $installed) {
+        return $installed.Source
+    }
+
+    $wrapper = Join-Path $PluginProject 'gradlew.bat'
+    if (Test-Path -LiteralPath $wrapper -PathType Leaf) {
+        return $wrapper
+    }
+    throw 'Gradle was not found and the bundled Gradle wrapper is unavailable.'
+}
+
+function Invoke-ProjectBuild {
+    param([string] $Gradle, [string] $Project, [string] $DisplayName)
+
+    Write-Step "Building and testing $DisplayName"
+    & $Gradle '--project-dir' $Project 'build' '--console=plain' '--warning-mode=all'
+    if ($LASTEXITCODE -ne 0) {
+        throw "$DisplayName did not build successfully. The server was not started."
+    }
+}
+
+function Get-BinaryJar {
+    param([string] $Directory, [string] $Description)
+
+    $jars = @(Get-ChildItem -LiteralPath $Directory -File -Filter '*.jar' |
+        Where-Object { $_.Name -notmatch '(?i)-(sources|javadoc)\.jar$' } |
+        Sort-Object LastWriteTimeUtc -Descending)
+    if ($jars.Count -eq 0) {
+        throw "No binary $Description jar was produced in $Directory."
+    }
+    return $jars[0].FullName
+}
+
+function Assert-PluginJar {
+    param([string] $JarPath, [string] $ExpectedPluginName)
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($JarPath)
+    try {
+        $entry = $archive.GetEntry('plugin.yml')
+        if ($null -eq $entry) {
+            throw "$JarPath does not contain plugin.yml."
+        }
+        $reader = [System.IO.StreamReader]::new($entry.Open())
+        try {
+            $descriptor = $reader.ReadToEnd()
+        } finally {
+            $reader.Dispose()
+        }
+        if ($descriptor -notmatch "(?m)^name:\s*['`"]?$([regex]::Escape($ExpectedPluginName))['`"]?\s*$") {
+            throw "$JarPath is not the expected $ExpectedPluginName plugin."
+        }
+    } finally {
+        $archive.Dispose()
+    }
+}
+
+function Copy-Atomically {
+    param([string] $Source, [string] $Destination)
+
+    $temporary = $Destination + '.new'
+    [System.IO.File]::Copy($Source, $temporary, $true)
+    Move-Item -LiteralPath $temporary -Destination $Destination -Force
+}
+
+function Remove-OldPluginCopies {
+    param([string[]] $Patterns, [string[]] $Keep)
+
+    $pluginsRoot = [System.IO.Path]::GetFullPath($PluginsDirectory).TrimEnd('\')
+    foreach ($pattern in $Patterns) {
+        foreach ($file in Get-ChildItem -LiteralPath $PluginsDirectory -File -Filter $pattern) {
+            $resolved = [System.IO.Path]::GetFullPath($file.FullName)
+            if ([System.IO.Path]::GetDirectoryName($resolved).TrimEnd('\') -ne $pluginsRoot) {
+                throw "Refusing to remove a plugin outside $pluginsRoot."
+            }
+            if ($Keep -notcontains $resolved) {
+                Write-Host "Removing obsolete plugin copy: $($file.Name)"
+                Remove-Item -LiteralPath $resolved -Force
+            }
+        }
+    }
+}
+
+function Install-Grim {
+    Write-Step "Checking GrimAC $GrimVersion"
+    New-Item -ItemType Directory -Path $CacheDirectory -Force | Out-Null
+
+    if (Test-Path -LiteralPath $GrimTarget -PathType Leaf) {
+        $actual = (Get-FileHash -LiteralPath $GrimTarget -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($GrimSha256 -eq $actual) {
+            Write-Host "GrimAC $GrimVersion is already installed and verified."
+            return
+        }
+        Write-Host 'The installed GrimAC hash is incorrect; downloading the pinned release again.'
+    }
+
+    $headers = @{ 'User-Agent' = 'AnnihilationLocalLauncher/1.0' }
+    $download = Join-Path $CacheDirectory ($GrimFileName + '.download')
+    Invoke-WebRequest -UseBasicParsing -Headers $headers -Uri $GrimDownloadUrl -OutFile $download
+    $actualHash = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($GrimSha256 -ne $actualHash) {
+        Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue
+        throw 'GrimAC failed SHA-256 verification. It was not installed.'
+    }
+
+    Assert-PluginJar -JarPath $download -ExpectedPluginName 'GrimAC'
+    Copy-Atomically -Source $download -Destination $GrimTarget
+    Remove-Item -LiteralPath $download -Force
+    Write-Host "Installed and verified $GrimFileName."
+}
+
+function Confirm-Eula {
+    $accepted = $false
+    if (Test-Path -LiteralPath $EulaFile -PathType Leaf) {
+        $accepted = [bool] (Select-String -LiteralPath $EulaFile -Pattern '^eula\s*=\s*true\s*$' -Quiet)
+    }
+    if ($accepted) {
+        return
+    }
+
+    Write-Host "Minecraft EULA: https://aka.ms/MinecraftEULA" -ForegroundColor Yellow
+    $answer = Read-Host 'After reading it, type ACCEPT to indicate agreement'
+    if ($answer -cne 'ACCEPT') {
+        throw 'The EULA was not accepted. No server was started.'
+    }
+    [System.IO.File]::WriteAllText($EulaFile, "eula=true`r`n")
+}
+
+function Assert-ServerNotRunning {
+    $properties = Join-Path $ServerRoot 'server.properties'
+    if (-not (Test-Path -LiteralPath $properties -PathType Leaf)) {
+        return
+    }
+    $portLine = Get-Content -LiteralPath $properties | Where-Object { $_ -match '^server-port=(\d+)$' } | Select-Object -First 1
+    if ($null -eq $portLine) {
+        return
+    }
+    $port = [int] ([regex]::Match($portLine, '\d+').Value)
+    try {
+        if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction Stop) {
+            throw "TCP port $port is already in use. The server may already be running."
+        }
+    } catch [Microsoft.PowerShell.Cmdletization.Cim.CimJobException] {
+        # Port inspection can be unavailable on restricted Windows accounts.
+    }
+}
+
+function Start-OptionalDiscordBot {
+    $botDirectory = Join-Path $PluginProject 'discord-bot'
+    $entryPoint = Join-Path $botDirectory 'src\index.js'
+    $environment = Join-Path $botDirectory '.env'
+    $node = Get-Command 'node.exe' -ErrorAction SilentlyContinue
+    if ($null -eq $node -or -not (Test-Path -LiteralPath $entryPoint -PathType Leaf) -or
+        -not (Test-Path -LiteralPath $environment -PathType Leaf)) {
+        Write-Host 'Discord bot was not started (Node.js or discord-bot/.env is unavailable). Discord is optional.' -ForegroundColor Yellow
+        return $null
+    }
+
+    $logs = Join-Path $ServerRoot 'logs'
+    New-Item -ItemType Directory -Path $logs -Force | Out-Null
+    Write-Host 'Starting the optional Discord bot in the background.'
+    return Start-Process -FilePath $node.Source -ArgumentList @($entryPoint) -WorkingDirectory $botDirectory `
+        -WindowStyle Hidden -RedirectStandardOutput (Join-Path $logs 'discord-bot.out.log') `
+        -RedirectStandardError (Join-Path $logs 'discord-bot.err.log') -PassThru
+}
+
+$createdNew = $false
+$discordBotProcess = $null
+$mutex = [System.Threading.Mutex]::new($true, 'Local\AnnihilationServerLauncher', [ref] $createdNew)
+if (-not $createdNew) {
+    $mutex.Dispose()
+    Write-Host 'The Annihilation launcher is already running.' -ForegroundColor Red
+    exit 1
+}
+
+try {
+    Set-Location -LiteralPath $ServerRoot
+    Write-Host 'Annihilation one-click launcher' -ForegroundColor Green
+    Write-Host "Server directory: $ServerRoot"
+
+    Assert-Directory -Path $PluginProject -Description 'AnnihilationPlugin project'
+    Assert-Directory -Path $AnticheatProject -Description 'AnnihilationAnticheat project'
+    New-Item -ItemType Directory -Path $PluginsDirectory -Force | Out-Null
+    Assert-ServerNotRunning
+    $java = Get-JavaCommand
+    $gradle = Get-GradleCommand
+    Confirm-Eula
+
+    Invoke-ProjectBuild -Gradle $gradle -Project $PluginProject -DisplayName 'complete Annihilation project'
+
+    Write-Step 'Deploying successful plugin builds'
+    $gameJar = Get-BinaryJar -Directory (Join-Path $PluginProject 'build\libs') -Description 'AnnihilationPlugin'
+    $anticheatJar = Get-BinaryJar -Directory (Join-Path $AnticheatProject 'anticheat-bridge\build\libs') -Description 'AnnihilationAnticheat'
+    Assert-PluginJar -JarPath $gameJar -ExpectedPluginName 'AnnihilationPlugin'
+    Assert-PluginJar -JarPath $anticheatJar -ExpectedPluginName 'AnnihilationAnticheat'
+
+    $gameTarget = Join-Path $PluginsDirectory ([System.IO.Path]::GetFileName($gameJar))
+    $anticheatTarget = Join-Path $PluginsDirectory ([System.IO.Path]::GetFileName($anticheatJar))
+    Copy-Atomically -Source $gameJar -Destination $gameTarget
+    Copy-Atomically -Source $anticheatJar -Destination $anticheatTarget
+    Remove-OldPluginCopies -Patterns @('AnnihilationPlugin-*.jar', 'AnnihilationAnticheat-*.jar') -Keep @($gameTarget, $anticheatTarget)
+    Write-Host "Deployed $([System.IO.Path]::GetFileName($gameTarget))."
+    Write-Host "Deployed $([System.IO.Path]::GetFileName($anticheatTarget))."
+
+    Install-Grim
+    Remove-OldPluginCopies -Patterns @('grimac*.jar', 'GrimAC*.jar') -Keep @($GrimTarget)
+    Remove-OldPluginCopies -Patterns @('packetevents*.jar', 'PacketEvents*.jar') -Keep @()
+
+    if ($DeployOnly) {
+        Write-Step 'Deployment validation complete; server start was skipped'
+        exit 0
+    }
+
+    if (-not (Test-Path -LiteralPath $PaperJar -PathType Leaf)) {
+        throw "paper.jar is missing. Download a stable Paper 1.21.11 server jar from https://papermc.io/downloads/paper and save it as $PaperJar."
+    }
+    if ((Get-Item -LiteralPath $PaperJar).Length -lt 10MB) {
+        throw 'paper.jar is unexpectedly small and may be corrupt.'
+    }
+
+    Write-Step 'Starting Paper 1.21.11'
+    Write-Host 'Use the server command "stop" for a clean shutdown.' -ForegroundColor Yellow
+    $discordBotProcess = Start-OptionalDiscordBot
+    & $java '-Xms2G' '-Xmx4G' '-jar' $PaperJar '--nogui'
+    $serverExit = $LASTEXITCODE
+    if ($serverExit -ne 0) {
+        throw "Paper exited with code $serverExit. Review the server log above and logs/latest.log."
+    }
+} catch {
+    Write-Host "`nLAUNCH FAILED: $($_.Exception.Message)" -ForegroundColor Red
+    exit 1
+} finally {
+    if ($null -ne $discordBotProcess -and -not $discordBotProcess.HasExited) {
+        Stop-Process -Id $discordBotProcess.Id -Force -ErrorAction SilentlyContinue
+    }
+    if ($createdNew) {
+        try { $mutex.ReleaseMutex() } catch { }
+    }
+    $mutex.Dispose()
+}

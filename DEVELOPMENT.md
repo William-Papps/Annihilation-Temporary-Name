@@ -2,22 +2,23 @@
 
 ## Local layout
 
-The plugin currently compiles against the separate anticheat API using a Gradle
-composite build. Both repositories must be siblings:
+The game plugin and anticheat are one shared repository. Gradle consumes the
+tracked anticheat API through an in-repository composite build:
 
 ```text
-Minecraft/
-├── AnnihilationPlugin/
-└── AnnihilationAnticheat/
+AnnihilationPlugin/
+├── anticheat/
+├── discord-bot/
+└── src/
 ```
 
 Do not commit machine-specific absolute paths. `settings.gradle` resolves the
-anticheat through `../AnnihilationAnticheat`.
+anticheat through `anticheat/`.
 
 ## Toolchain
 
 - 64-bit Java 21
-- Gradle 9.x
+- Included Gradle wrapper (or Gradle 9.x)
 - Git
 - Node.js 18+ for the Discord bot
 - A stable Paper 1.21.11 server for manual verification
@@ -37,11 +38,10 @@ npm --version
 git clone https://github.com/William-Papps/Annihilation-Temporary-Name.git AnnihilationPlugin
 cd AnnihilationPlugin
 git switch main
-gradle clean build --console=plain --warning-mode=all
+.\gradlew.bat clean build --console=plain --warning-mode=all
 ```
 
-Obtain the separate anticheat repository from the project owner and place it in
-the sibling location before running Gradle.
+No second source checkout is required.
 
 The Discord bot is optional for plugin development:
 
@@ -73,7 +73,7 @@ gameplay feature, prefer separate buildable commits.
 Run focused tests while developing. Before pushing:
 
 ```powershell
-gradle clean build --console=plain --warning-mode=all
+.\gradlew.bat clean build --console=plain --warning-mode=all
 cd discord-bot
 npm ci
 npm test
@@ -112,7 +112,7 @@ Build releases only from an up-to-date `main`:
 ```powershell
 git switch main
 git pull --ff-only
-gradle clean build --console=plain --warning-mode=all
+.\gradlew.bat clean build --console=plain --warning-mode=all
 ```
 
 Then:
@@ -151,6 +151,6 @@ When adding configuration:
 ## Common build problem
 
 If Gradle reports that `dev.annihilation.anticheat:anticheat-api` cannot be
-resolved, confirm that the sibling `AnnihilationAnticheat` repository exists and
-contains its `anticheat-api` included build. Do not replace the dependency with
+resolved, confirm that `anticheat/anticheat-api` exists in the clone and that
+`settings.gradle` still includes `anticheat`. Do not replace the dependency with
 an arbitrary downloaded JAR.

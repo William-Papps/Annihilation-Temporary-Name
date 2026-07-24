@@ -16,7 +16,7 @@ or after merging a milestone.
   the owner
 - Local `/devlog` tools: require `DEVLOG_CHANNEL_ID` in the untracked bot
   `.env`
-- Anticheat: separate sibling project; detection-only Grim bridge is the
+- Anticheat: tracked under `anticheat/`; detection-only Grim bridge is the
   deployment artifact
 
 ## Current ownership
@@ -28,7 +28,7 @@ or after merging a milestone.
 | Map package/import/validation | Unassigned | Planned | Coordinate manifest types with lobby/match owner |
 | Isolated boss arena and portals | Unassigned | Planned | Begin after match/world lifecycle boundaries exist |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
-| Grim detection-only anticheat bridge | `codex/anticheat-mvp` | Automated/smoke verified; live calibration pending | Sibling project is local-only; do not deploy its legacy Paper jar |
+| Grim detection-only anticheat bridge | `codex/anticheat-mvp` | Automated/smoke verified; live calibration pending | Source travels with the shared repository; do not deploy its legacy Paper jar |
 
 ## Recently completed
 
@@ -39,6 +39,8 @@ or after merging a milestone.
   player-specific Annihilation trusted-action suppression.
 - Updated the local launcher to checksum-pin Grim, deploy only the bridge, and
   remove the obsolete standalone PacketEvents jar.
+- Consolidated the anticheat source, tests, documentation, Gradle wrapper, and
+  one-click launcher into this shared repository.
 - Initialized and published the repository.
 - Created `main` and the isolated `codex/gameplay-systems` working branch.
 - Excluded private bot state, dependencies, generated output, and unrelated
@@ -57,7 +59,7 @@ or after merging a milestone.
 
 On 24 July 2026:
 
-- `gradle clean build --console=plain --warning-mode=all` succeeded from a
+- `.\gradlew.bat clean build --console=plain --warning-mode=all` succeeded from a
   cleaned plugin workspace.
 - `npm ci` and all seven Discord notification tests succeeded after the anticheat
   feed migration.
@@ -88,7 +90,8 @@ rewrite match lifecycle, map schema, and boss-world orchestration.
 ## Known collaboration constraints
 
 - `AnnihilationPlugin.java` is large and conflict-prone.
-- The Gradle build requires the sibling `AnnihilationAnticheat` repository.
+- The root Gradle build validates the game plugin and every tracked anticheat
+  module.
 - The game and bridge produce separate local JARs. GrimAC is downloaded
   separately from its official release and must not be committed.
 - Discord bot changes require a separate Node deployment/restart; GitHub commit

@@ -1,0 +1,171 @@
+package dev.annihilation.anticheat.bridge;
+
+import dev.annihilation.anticheat.common.evidence.EvidenceSeverity;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.java.JavaPlugin;
+
+final class BridgeConfigurationService {
+    private final JavaPlugin plugin;
+    private volatile BridgeConfiguration current;
+
+    BridgeConfigurationService(JavaPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    BridgeConfiguration initialize() {
+        plugin.saveDefaultConfig();
+        current = load();
+        return current;
+    }
+
+    BridgeConfiguration current() {
+        BridgeConfiguration snapshot = current;
+        if (snapshot == null) {
+            throw new IllegalStateException("configuration has not been initialized");
+        }
+        return snapshot;
+    }
+
+    boolean reload() {
+        try {
+            BridgeConfiguration candidate = load();
+            current = candidate;
+            return true;
+        } catch (IllegalArgumentException exception) {
+            plugin.getLogger().warning("Configuration reload rejected; previous settings remain active: "
+                    + exception.getMessage());
+            return false;
+        }
+    }
+
+    private BridgeConfiguration load() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        try {
+            yaml.load(new File(plugin.getDataFolder(), "config.yml"));
+        } catch (IOException | InvalidConfigurationException exception) {
+            throw new IllegalArgumentException("config.yml could not be parsed", exception);
+        }
+        if (!yaml.getBoolean("observation-only")) {
+            throw new IllegalArgumentException("observation-only must remain true");
+        }
+        Set<String> allowlist = yaml.getStringList("allowlist").stream()
+                .map(value -> value.trim().toLowerCase(Locale.ROOT))
+                .collect(Collectors.toUnmodifiableSet());
+        BridgeConfiguration.EvidenceSettings evidence = new BridgeConfiguration.EvidenceSettings(
+                yaml.getInt("evidence.per-player-capacity"),
+                yaml.getInt("evidence.persistence-queue-capacity"),
+                yaml.getInt("evidence.retention-hours"),
+                Duration.ofSeconds(yaml.getLong("evidence.half-life-seconds")),
+                yaml.getDouble("evidence.medium-score"),
+                yaml.getDouble("evidence.high-score"),
+                yaml.getDouble("evidence.critical-score"));
+        BridgeConfiguration.StaffAlertSettings staff =
+                new BridgeConfiguration.StaffAlertSettings(
+                        yaml.getBoolean("staff-alerts.enabled"),
+                        severity(yaml, "staff-alerts.minimum-severity"),
+                        Duration.ofMillis(yaml.getLong("staff-alerts.duplicate-window-millis")),
+                        Duration.ofMillis(yaml.getLong("staff-alerts.per-player-cooldown-millis")),
+                        Duration.ofMillis(yaml.getLong("staff-alerts.per-check-cooldown-millis")),
+                        yaml.getBoolean("staff-alerts.verbose-default"));
+        String secretEnvironment = required(yaml, "discord.feed.secret-environment");
+        if (!secretEnvironment.matches("[A-Z][A-Z0-9_]{2,63}")) {
+            throw new IllegalArgumentException("discord.feed.secret-environment is invalid");
+        }
+        String secretFile = required(yaml, "discord.feed.secret-file");
+        if (!secretFile.matches("[A-Za-z0-9._-]{1,128}")) {
+            throw new IllegalArgumentException("discord.feed.secret-file must be a simple file name");
+        }
+        String secret = resolveSecret(secretEnvironment, secretFile);
+        BridgeConfiguration.DiscordSettings discord = new BridgeConfiguration.DiscordSettings(
+                yaml.getBoolean("discord.enabled"),
+                yaml.getString("discord.channel-id", ""),
+                severity(yaml, "discord.minimum-severity"),
+                yaml.getInt("discord.queue-capacity"),
+                yaml.getInt("discord.maximum-messages-per-minute"),
+                yaml.getBoolean("discord.mention-role-enabled"),
+                yaml.getString("discord.mention-role-id", ""),
+                required(yaml, "discord.feed.host"),
+                yaml.getInt("discord.feed.port"),
+                secret,
+                secretFile);
+        BridgeConfiguration.PermissionSettings permissions =
+                new BridgeConfiguration.PermissionSettings(
+                        required(yaml, "permissions.alerts"),
+                        required(yaml, "permissions.verbose"),
+                        required(yaml, "permissions.inspect"),
+                        required(yaml, "permissions.admin"));
+        return new BridgeConfiguration(
+                yaml.getInt("flag-queue-capacity"),
+                yaml.getInt("maximum-drain-per-tick"),
+                allowlist,
+                evidence,
+                staff,
+                discord,
+                permissions);
+    }
+
+    private String resolveSecret(String environmentName, String fileName) {
+        String environment = System.getenv(environmentName);
+        if (environment != null && !environment.isBlank()) {
+            return environment.trim();
+        }
+        Path destination = plugin.getDataFolder().toPath().resolve(fileName).normalize();
+        if (!destination.getParent().equals(plugin.getDataFolder().toPath().normalize())) {
+            throw new IllegalArgumentException("feed secret file escapes the plugin data directory");
+        }
+        try {
+            Files.createDirectories(destination.getParent());
+            if (Files.isRegularFile(destination)) {
+                String existing = Files.readString(destination, StandardCharsets.UTF_8).trim();
+                if (existing.length() >= 32 && existing.length() <= 256) {
+                    return existing;
+                }
+                throw new IllegalArgumentException("existing feed secret must contain 32-256 characters");
+            }
+            byte[] random = new byte[32];
+            new SecureRandom().nextBytes(random);
+            String generated = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+            Path temporary = destination.resolveSibling(destination.getFileName() + ".tmp");
+            Files.writeString(temporary, generated + System.lineSeparator(), StandardCharsets.UTF_8);
+            try {
+                Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException exception) {
+                Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING);
+            }
+            plugin.getLogger().info("Generated an untracked anticheat feed secret at " + destination);
+            return generated;
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("could not load or create the local feed secret", exception);
+        }
+    }
+
+    private static EvidenceSeverity severity(YamlConfiguration yaml, String path) {
+        try {
+            return EvidenceSeverity.valueOf(required(yaml, path).toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(path + " must be LOW, MEDIUM, HIGH, or CRITICAL", exception);
+        }
+    }
+
+    private static String required(YamlConfiguration yaml, String path) {
+        String value = yaml.getString(path);
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(path + " is required");
+        }
+        return value.trim();
+    }
+}

@@ -1,0 +1,7 @@
+config-version: 1
+overload:
+  backlog-degraded: 512
+  safe-result: INCONCLUSIVE
+history:
+  evidence-per-player: 128
+  movement-states-per-player: 64

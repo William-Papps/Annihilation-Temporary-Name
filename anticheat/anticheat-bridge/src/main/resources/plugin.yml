@@ -1,0 +1,24 @@
+name: AnnihilationAnticheat
+version: '${version}'
+main: dev.annihilation.anticheat.bridge.AnnihilationAnticheatBridgePlugin
+api-version: '1.21.11'
+author: AnnihilationProject
+description: Detection-only Grim bridge for Annihilation.
+depend: [GrimAC]
+commands:
+  ac:
+    description: Observation-only anticheat alerts, evidence, and health.
+    usage: /ac <status|health|checks|alerts|verbose|inspect|reload|testalert>
+permissions:
+  annihilationanticheat.alerts:
+    description: Receive observation-only anticheat alerts.
+    default: op
+  annihilationanticheat.verbose:
+    description: Receive verbose anticheat evidence.
+    default: op
+  annihilationanticheat.inspect:
+    description: Inspect retained anticheat evidence.
+    default: op
+  annihilationanticheat.admin:
+    description: View health, reload configuration, and send test alerts.
+    default: op

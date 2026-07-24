@@ -1,0 +1,5 @@
+config-version: 1
+velocity:
+  enabled: true
+  mode: SHADOW
+  minimum-horizontal-velocity: 0.25

@@ -1,0 +1,4 @@
+config-version: 2
+prefix: '<dark_gray>[</dark_gray><aqua>AC</aqua><dark_gray>]</dark_gray> '
+no-permission: '<red>You do not have permission to use this command.</red>'
+alert-format: '<dark_gray>AC</dark_gray> <gray>›</gray> <white><player></white> <gray>flagged</gray> <check_colour><check></check_colour> <gray>[</gray><confidence_colour><confidence>%</confidence_colour> <dark_gray>|</dark_gray> <yellow>VL <vl></yellow><gray>]</gray>'

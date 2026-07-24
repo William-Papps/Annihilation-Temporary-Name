@@ -1,0 +1,5 @@
+config-version: 1
+annihilation-api: true
+folia-supported: false
+viaversion-supported: false
+geyser-supported: false

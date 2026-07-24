@@ -8,8 +8,8 @@ Repository push delivery is deliberately independent of the Minecraft server and
 
 ## Detection-only anticheat integration
 
-The game has an API-only composite-build dependency on the separate
-`AnnihilationAnticheat` project and declares its bridge as a soft runtime
+The game has an API-only composite-build dependency on the tracked
+`anticheat/` project and declares its bridge as a soft runtime
 dependency. The deployed detector is GrimAC 2.3.73; the project bridge cancels
 all Grim flag events and forwards only `Simulation`, `Reach`, and `FastBreak`
 into bounded evidence and alert pipelines. A ten-tick context task publishes

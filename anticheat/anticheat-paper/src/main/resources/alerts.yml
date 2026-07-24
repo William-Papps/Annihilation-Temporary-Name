@@ -1,0 +1,14 @@
+config-version: 2
+enabled: true
+minimum-severity: MEDIUM
+verbose-default: false
+include-experimental: false
+duplicate-window-millis: 2500
+per-player-cooldown-millis: 3000
+per-check-cooldown-millis: 5000
+concise-format: '<dark_gray>AC</dark_gray> <gray>›</gray> <white><player></white> <gray>flagged</gray> <check_colour><check></check_colour> <gray>[</gray><confidence_colour><confidence>%</confidence_colour> <dark_gray>|</dark_gray> <yellow>VL <vl></yellow><gray>]</gray>'
+colours:
+  LOW: '#8b8b8b'
+  MEDIUM: '#f1c40f'
+  HIGH: '#e67e22'
+  CRITICAL: '#e74c3c'

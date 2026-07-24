@@ -4,6 +4,9 @@ build/
 bin/
 out/
 *.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+!anticheat/gradle/wrapper/gradle-wrapper.jar
 
 # IDE and operating-system state
 .idea/

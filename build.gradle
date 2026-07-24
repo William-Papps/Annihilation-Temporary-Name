@@ -31,3 +31,13 @@ tasks.withType(JavaCompile).configureEach {
 tasks.named('test') {
     useJUnitPlatform()
 }
+
+def anticheatBuild = gradle.includedBuild('anticheat')
+
+tasks.named('clean') {
+    dependsOn anticheatBuild.task(':clean')
+}
+
+tasks.named('build') {
+    dependsOn anticheatBuild.task(':build')
+}

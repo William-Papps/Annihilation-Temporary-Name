@@ -2,7 +2,7 @@
 
 ## Detection-only anticheat bridge
 
-The separate `AnnihilationAnticheat` project now has a production-candidate
+The tracked `anticheat/` project now has a production-candidate
 bridge around pinned GrimAC 2.3.73. It observes only Grim's exact `Simulation`,
 `Reach`, and `FastBreak` flags, cancels every Grim flag, and globally applies
 Grim's no-setback/no-packet-modification permissions. The former custom
@@ -13,8 +13,8 @@ teleports and velocities, and exact infinite-resource replacement actions
 through the optional typed API. Applicable player-specific actions suppress
 only their matching detection family. There are no kicks, bans, setbacks, or
 punishment commands. Private cheat-client and full-match calibration remain
-incomplete; see `../AnnihilationAnticheat/DeploymentGuide.md`,
-`CheckAllowlist.md`, and `TestingMatrix.md`.
+incomplete; see `anticheat/DeploymentGuide.md`,
+`anticheat/CheckAllowlist.md`, and `anticheat/TestingMatrix.md`.
 
 AnnihilationPlugin is a Paper reimplementation of Shotbow's Annihilation. The project aims to reproduce the current official game and all 40 current classes as closely as Paper permits, while keeping class behavior isolated, configurable, testable, and easy to extend.
 

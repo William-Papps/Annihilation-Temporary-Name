@@ -88,7 +88,7 @@ Use the smallest relevant test first, then the complete suite before handoff.
 Plugin:
 
 ```powershell
-gradle clean build --console=plain --warning-mode=all
+.\gradlew.bat clean build --console=plain --warning-mode=all
 ```
 
 Discord bot:
@@ -99,9 +99,9 @@ npm ci
 npm test
 ```
 
-When the sibling anticheat repository is unavailable, report that build
-prerequisite explicitly. Do not remove or fake its API to make the build appear
-green.
+The anticheat is tracked under `anticheat/` and participates in the root build.
+Do not replace its API with an arbitrary downloaded JAR or deploy its legacy
+`anticheat-paper` module.
 
 For gameplay changes, add focused automated tests and document any manual Paper
 scenarios still required. Never claim live multiplayer verification that was

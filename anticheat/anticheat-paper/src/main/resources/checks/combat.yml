@@ -1,0 +1,7 @@
+config-version: 2
+
+# Code-owned maturity. Configuration cannot promote this check.
+reach:
+  enabled: true
+  maturity: EXPERIMENTAL
+  historical-window-ticks: 6

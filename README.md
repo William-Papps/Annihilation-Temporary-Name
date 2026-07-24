@@ -3,7 +3,8 @@
 A Paper reimplementation of Shotbow's Annihilation, targeting Paper 1.21.11 and
 Java 21. The repository contains the Minecraft plugin, its automated tests,
 configuration and map resources, project documentation, and the companion
-Discord bot.
+Discord bot. The complete detection-only anticheat source and deployment
+launcher are tracked in the same repository.
 
 The class framework and all current kits are already established. Unless a task
 explicitly concerns a kit, new work should extend the non-class gameplay,
@@ -17,7 +18,9 @@ without redesigning class behavior.
 ├── src/main/java/          Paper plugin source
 ├── src/main/resources/     Plugin configuration, menus, maps, and assets
 ├── src/test/java/          Automated plugin tests
+├── anticheat/              Grim bridge, API, evidence pipeline, tests, and docs
 ├── discord-bot/            Stats, anticheat-feed, and development-log bot
+├── start.bat               One-click build, verified deployment, and startup
 ├── .github/                GitHub automation and pull-request template
 ├── AGENTS.md               Mandatory instructions for coding agents
 ├── DEVELOPMENT.md          Developer setup, workflow, testing, and releases
@@ -30,31 +33,22 @@ files, and unrelated projects are deliberately excluded.
 ## Prerequisites
 
 - Java 21
-- Gradle 9.x
+- Included Gradle wrapper (or a compatible Gradle 9.x installation)
 - Paper 1.21.11
 - Node.js 18 or later when running or testing the Discord bot
-- The separate `AnnihilationAnticheat` project in a sibling directory
 
-The current Gradle build consumes the anticheat API through a composite build.
-Use this directory layout:
-
-```text
-Minecraft/
-├── AnnihilationPlugin/
-└── AnnihilationAnticheat/
-```
-
-The anticheat remains a separate project. Its deployed `anticheat-bridge`
-depends on the separately installed, pinned GrimAC 2.3.73 release; the legacy
-custom detector and standalone PacketEvents jar are not deployed. Grim and
-other third-party binaries must not be committed here.
+The root build consumes the tracked `anticheat/anticheat-api` through an
+in-repository composite build and validates every anticheat module. The deployed
+`anticheat-bridge` depends on the separately installed, pinned GrimAC 2.3.73
+release; the legacy custom detector and standalone PacketEvents jar are not
+deployed. Grim and other third-party binaries must not be committed.
 
 ## Build and test
 
 From the repository root:
 
 ```powershell
-gradle clean build --console=plain --warning-mode=all
+.\gradlew.bat clean build --console=plain --warning-mode=all
 ```
 
 The game plugin is produced under:
@@ -62,6 +56,16 @@ The game plugin is produced under:
 ```text
 build/libs/
 ```
+
+The anticheat bridge is produced under:
+
+```text
+anticheat/anticheat-bridge/build/libs/
+```
+
+For a local server whose `paper.jar`, `plugins/`, and `eula.txt` are in the
+repository's parent directory, run `start.bat`. It builds the complete source
+tree and downloads the checksum-pinned official Grim artifact.
 
 For the Discord bot:
 
@@ -106,6 +110,7 @@ the private Discord development-log channel.
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Local setup, Git workflow, tests, and manual release process |
 | [HANDOFF.md](HANDOFF.md) | Shared branch ownership, completed work, and next objectives |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Commit and pull-request expectations |
+| [anticheat/README.md](anticheat/README.md) | Anticheat architecture, safety boundary, deployment, and validation |
 
 Official Shotbow behavior takes precedence over convenience. Missing mechanics
 must be documented rather than silently invented.
