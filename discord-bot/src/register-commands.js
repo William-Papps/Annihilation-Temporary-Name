@@ -1,4 +1,9 @@
-import { REST, Routes, SlashCommandBuilder } from 'discord.js';
+import {
+  PermissionFlagsBits,
+  REST,
+  Routes,
+  SlashCommandBuilder,
+} from 'discord.js';
 import { config } from 'dotenv';
 config();
 
@@ -6,11 +11,46 @@ const commands = [
   new SlashCommandBuilder()
     .setName('stats')
     .setDescription("Look up a player's Annihilation stats")
-    .addStringOption(opt =>
-      opt
+    .addStringOption(option =>
+      option
         .setName('player')
         .setDescription('Player name or UUID')
         .setRequired(true)
+    )
+    .toJSON(),
+  new SlashCommandBuilder()
+    .setName('devlog')
+    .setDescription('Admin tools for the GitHub development log')
+    .setDMPermission(false)
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .addSubcommand(subcommand =>
+      subcommand
+        .setName('status')
+        .setDescription('Show the development-log configuration')
+    )
+    .addSubcommand(subcommand =>
+      subcommand
+        .setName('test')
+        .setDescription('Post a test update in the development-log channel')
+    )
+    .addSubcommand(subcommand =>
+      subcommand
+        .setName('announce')
+        .setDescription('Post a manual development update')
+        .addStringOption(option =>
+          option
+            .setName('summary')
+            .setDescription('Plain-language explanation of the change')
+            .setMinLength(3)
+            .setMaxLength(2000)
+            .setRequired(true)
+        )
+        .addStringOption(option =>
+          option
+            .setName('commit')
+            .setDescription('Optional GitHub commit link')
+            .setRequired(false)
+        )
     )
     .toJSON(),
 ];

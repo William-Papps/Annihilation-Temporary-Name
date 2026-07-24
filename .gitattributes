@@ -10,7 +10,9 @@
 *.yaml text eol=lf
 *.md text eol=lf
 *.js text eol=lf
+*.mjs text eol=lf
 *.json text eol=lf
+.env.example text eol=lf
 
 *.bat text eol=crlf
 *.cmd text eol=crlf

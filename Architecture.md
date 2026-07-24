@@ -1,5 +1,11 @@
 # Architecture
 
+## Discord development log
+
+Discord integration remains outside the Paper runtime under `discord-bot`. The local Node process owns `/stats`, the anticheat feed subscriber, and administrator-only `/devlog status`, `/devlog test`, and `/devlog announce` commands. Command registration limits `/devlog` to guild administrators and the runtime handler repeats that authorization check before accessing the configured channel.
+
+Repository push delivery is deliberately independent of the Minecraft server and local bot uptime. `.github/workflows/discord-devlog.yml` runs on every pushed branch, reads commit metadata with GitHub's short-lived workflow token, creates one plain-language embed per commit, and sends it through Discord's REST API using the same bot identity. The workflow uses repository secrets for the bot token and destination channel, suppresses Discord mentions, honors `[skip devlog]`, and checks recent channel history by commit URL to avoid duplicate posts on workflow reruns. Commit bodies are authoritative human-readable explanations; a pure, tested formatter falls back to changed-area descriptions when the body is absent.
+
 ## Shadow anticheat integration
 
 The game has an API-only composite-build dependency on the separate `AnnihilationAnticheat` project and declares it as a soft runtime dependency. A ten-tick context task publishes each online player's active class, team, game phase, and per-round match ID through Bukkit's services manager. The anticheat remains optional: if its service is absent, the task performs no work and gameplay continues unchanged. Discord-specific code remains confined to `discord-bot`; the game and anticheat share no Discord dependency.

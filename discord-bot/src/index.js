@@ -2,6 +2,7 @@ import { Client, GatewayIntentBits, EmbedBuilder, Colors } from 'discord.js';
 import config from './config.js';
 import { fetchStats } from './statsApi.js';
 import { startAnticheatSubscriber } from './anticheatFeed.js';
+import { handleDevlogCommand } from './devlog/devlogCommand.js';
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
@@ -11,9 +12,7 @@ client.once('ready', () => {
 
 client.once('ready', () => startAnticheatSubscriber(client));
 
-client.on('interactionCreate', async interaction => {
-  if (!interaction.isChatInputCommand() || interaction.commandName !== 'stats') return;
-
+async function handleStatsCommand(interaction) {
   const player = interaction.options.getString('player', true);
   await interaction.deferReply();
 
@@ -38,10 +37,10 @@ client.on('interactionCreate', async interaction => {
       { name: 'Bow Kills',         value: String(stats.bowKills),        inline: true },
       { name: 'Deaths',            value: String(stats.deaths),          inline: true },
       { name: 'K/D',               value: stats.kd,                      inline: true },
-      { name: '​',            value: '​',                      inline: true },
+      { name: '​',                  value: '​',                           inline: true },
       { name: 'Nexus Hits',        value: String(stats.nexusHits),       inline: true },
       { name: 'Nexus Final Blows', value: String(stats.nexusFinalBlows), inline: true },
-      { name: '​',            value: '​',                      inline: true },
+      { name: '​',                  value: '​',                           inline: true },
       { name: 'Wins',              value: String(stats.wins),            inline: true },
       { name: 'Losses',            value: String(stats.losses),          inline: true },
     )
@@ -49,6 +48,26 @@ client.on('interactionCreate', async interaction => {
     .setTimestamp();
 
   await interaction.editReply({ embeds: [embed] });
+}
+
+client.on('interactionCreate', async interaction => {
+  if (!interaction.isChatInputCommand()) return;
+
+  try {
+    if (interaction.commandName === 'stats') {
+      await handleStatsCommand(interaction);
+    } else if (interaction.commandName === 'devlog') {
+      await handleDevlogCommand(interaction, client);
+    }
+  } catch (error) {
+    console.error(`[interaction:${interaction.commandName}]`, error);
+    const response = { content: 'The command could not be completed.', ephemeral: true };
+    if (interaction.deferred || interaction.replied) {
+      await interaction.editReply(response);
+    } else {
+      await interaction.reply(response);
+    }
+  }
 });
 
 client.login(config.discordToken);

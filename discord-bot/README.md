@@ -1,14 +1,23 @@
-# Annihilation Stats Bot
+# Annihilation Discord Bot
 
-A Discord bot that fetches and displays Minecraft Annihilation player stats from your Paper plugin's HTTP API.
+The Discord bot provides:
+
+- `/stats` player-stat lookups from the Paper plugin HTTP API;
+- anticheat evidence delivery from the local anticheat feed;
+- administrator-only development-log tools; and
+- automatic GitHub commit announcements through GitHub Actions.
 
 ## Requirements
 
-- Node.js 18 or later (uses built-in `fetch`)
+- Node.js 18 or later
 - A Discord application with a bot token
-- Your Annihilation Paper plugin running with the Stats API enabled
+- The Annihilation Paper plugin running when `/stats` is used
 
-## Setup
+The automated GitHub development log does not require the Minecraft server or
+the locally hosted bot process to be online. GitHub Actions posts through the
+same Discord bot account.
+
+## Local bot setup
 
 ### 1. Install dependencies
 
@@ -21,94 +30,125 @@ npm install
 
 Copy `.env.example` to `.env` and fill in the values:
 
-```bash
-cp .env.example .env
-```
-
 | Variable | Description |
 |---|---|
 | `DISCORD_TOKEN` | Bot token from the Discord Developer Portal |
-| `CLIENT_ID` | Application (client) ID from the Developer Portal |
-| `GUILD_ID` | *(Optional)* Server ID for instant guild-scoped commands. Leave blank for global commands. |
-| `STATS_API_BASE_URL` | Base URL of the Stats API, e.g. `http://your-server-ip:8765` |
-| `STATS_API_KEY` | API key from `plugins/AnnihilationPlugin/stats-api.yml` |
+| `CLIENT_ID` | Discord application ID |
+| `GUILD_ID` | Optional server ID for instantly updated guild commands |
+| `STATS_API_BASE_URL` | Paper stats API URL |
+| `STATS_API_KEY` | Key from the plugin's `stats-api.yml` |
+| `DEVLOG_CHANNEL_ID` | Discord channel that receives development updates |
+| `GITHUB_REPOSITORY` | GitHub repository in `owner/name` form |
 
-### 3. Enable the Stats API in your plugin
+Enable Discord Developer Mode and use **Copy Channel ID** to obtain
+`DEVLOG_CHANNEL_ID`.
 
-In `plugins/AnnihilationPlugin/stats-api.yml`:
+The bot needs these permissions in the development-log channel:
 
-```yaml
-enabled: true
-host: 0.0.0.0
-port: 8765
-api-key: your_generated_key_here
-```
+- View Channel
+- Send Messages
+- Embed Links
+- Read Message History
 
-Copy the value of `api-key` into `STATS_API_KEY` in your `.env`.
+Read Message History lets the GitHub workflow avoid posting the same commit
+twice when a workflow is rerun.
 
-### 4. Register slash commands
+### 3. Register slash commands
 
-Run this once whenever you add or change commands:
+Run this after adding or changing commands:
 
 ```bash
 npm run register
 ```
 
-If `GUILD_ID` is set the command appears instantly in that server. Without it, global propagation can take up to an hour.
+When `GUILD_ID` is configured, commands update immediately in that server.
+Global commands can take up to an hour to propagate.
 
-### 5. Start the bot
+### 4. Start the bot
 
 ```bash
 npm start
 ```
 
-## Usage
+## Commands
 
-```
+### Player statistics
+
+```text
 /stats player:<name-or-uuid>
 ```
 
-Examples:
-```
-/stats player:Coralanne
-/stats player:069a79f4-44e9-4726-a5be-fca90e38aaf5
-```
+### Administrator-only development tools
 
-## Embed output
-
-```
-Coralanne's Annihilation Stats
-────────────────────────────────
-Total Kills   │ Melee Kills  │ Bow Kills
-4             │ 3            │ 1
-Deaths        │ K/D          │
-2             │ 2.00         │
-Nexus Hits    │ Nexus Final… │
-12            │ 1            │
-Wins          │ Losses
-2             │ 1
-────────────────────────────────
-UUID: uuid-here
+```text
+/devlog status
+/devlog test
+/devlog announce summary:<plain-language text> commit:<optional commit URL>
 ```
 
-## Error messages
+Discord also enforces Administrator as the default permission for `/devlog`.
+The bot repeats the permission check at runtime rather than relying only on the
+command visibility setting.
 
-| Situation | Bot reply |
-|---|---|
-| Wrong API key | ⚠️ Stats API key is invalid or missing. |
-| Unknown player | ⚠️ No stats found for **PlayerName**. |
-| Server unreachable | ⚠️ Stats API is offline or unreachable. |
+## Automatic GitHub commit announcements
 
-## Project structure
+The repository workflow `.github/workflows/discord-devlog.yml` runs for every
+branch push. Each new commit receives its own Discord embed containing:
 
+- a plain-language explanation;
+- author and branch;
+- a clickable commit SHA;
+- additions, deletions, and file count; and
+- a short changed-file list.
+
+The commit body is used as the explanation. If a commit has no body, the
+workflow generates a fallback summary from the areas changed, such as gameplay,
+maps, tests, configuration, documentation, or Discord integration.
+
+Add these GitHub Actions repository secrets:
+
+1. Open the GitHub repository.
+2. Select **Settings → Secrets and variables → Actions**.
+3. Create `DISCORD_BOT_TOKEN` with the existing Discord bot token.
+4. Create `DISCORD_DEVLOG_CHANNEL_ID` with the destination channel ID.
+
+Do not put either value in a tracked file. The local `.env` remains ignored by
+Git.
+
+The workflow uses GitHub's temporary built-in token only to read commit
+metadata. It does not require a personal access token.
+
+To intentionally suppress a commit announcement, include `[skip devlog]` in
+the commit message.
+
+## Writing useful commit explanations
+
+Both developers and coding agents should use a short subject followed by a
+plain-language body:
+
+```text
+Add match selector foundation
+
+Players can now see voting and running matches in one menu.
+Joining a match also validates its capacity before moving the player.
 ```
-discord-bot/
-├── src/
-│   ├── config.js            # Loads and validates env vars
-│   ├── statsApi.js          # HTTP calls to the plugin API
-│   ├── register-commands.js # One-time slash command registration
-│   └── index.js             # Bot entry point
-├── .env.example
-├── package.json
-└── README.md
+
+The subject becomes the Discord embed title and the body becomes the
+**What changed** section.
+
+## Tests
+
+```bash
+npm test
 ```
+
+Tests cover the commit-message explanation, changed-area fallback, and Discord
+embed construction without connecting to Discord or GitHub.
+
+## Security notes
+
+- Never commit `.env`.
+- Never print the Discord token in workflow logs.
+- Keep `/devlog` administrator-only.
+- Restrict the bot to the intended development-log channel.
+- Rotate the Discord bot token immediately if it is ever exposed.

@@ -1,0 +1,35 @@
+name: Discord development log
+
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-devlog-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    name: Post commits to Discord
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out pushed revision
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Post development log
+        run: node .github/scripts/post-devlog.mjs
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_DEVLOG_CHANNEL_ID: ${{ secrets.DISCORD_DEVLOG_CHANNEL_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
