@@ -1,0 +1,23 @@
+The bundled Siege 1v1 template was extracted on 24 July 2026 from the
+project-owner-supplied `CleanMaps archive2.zip`.
+
+The source is a multi-map build world. Its saved player position identified the
+intended two-team arena. The packaged runtime template contains only level.dat
+and the two Anvil region files required by that arena. Player data, entities,
+POI data, statistics, UUIDs, locks, unrelated dimensions, and the remaining
+build-world regions are intentionally excluded.
+
+Verified source anchors:
+
+- Red spawn marker: beacon/glass/carpet stack at 2873,183-185,3887
+- Red Nexus: End Stone at 2871,158,3897
+- Blue spawn marker: beacon/glass/carpet stack at 3031,183-185,4261
+- Blue Nexus: End Stone at 3033,158,4251
+- Middle marker: beacon/purple glass at 2952,144-145,4074
+- Phase 3 diamond nodes: 19 Diamond Ore blocks around the middle marker
+- Boss portal frames: two five-block-wide End Portal Frame rings centered at
+  2898,151,4074 and 3006,151,4074
+
+The map display name "Siege 1v1" is owner-supplied. No public-source attribution
+or license was present in the archive, so this source note does not claim an
+official Shotbow map revision.

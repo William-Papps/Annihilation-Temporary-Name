@@ -19,6 +19,13 @@ $GrimFileName = 'grimac-bukkit-2.3.73.jar'
 $GrimDownloadUrl = 'https://cdn.modrinth.com/data/LJNGWSvH/versions/1FIGlM6Q/grimac-bukkit-2.3.73.jar'
 $GrimSha256 = 'a095331a8ba47286b27bdb9b51f0d35ae4a227632a2c50b25cedba85439f1810'
 $GrimTarget = Join-Path $PluginsDirectory $GrimFileName
+$OldCombatMechanicsVersion = '2.5.1'
+$OldCombatMechanicsFileName = 'OldCombatMechanics-2.5.1.jar'
+$OldCombatMechanicsDownloadUrl = 'https://hangar.papermc.io/api/v1/projects/kernitus/OldCombatMechanics/versions/2.5.1/PAPER/download'
+$OldCombatMechanicsSha256 = '51cd75c0e51ace79e240bee066316f3e3c33a57b16b2b831c92963e3f00f9a9a'
+$OldCombatMechanicsTarget = Join-Path $PluginsDirectory $OldCombatMechanicsFileName
+$OldCombatMechanicsConfigSource = Join-Path $PluginProject 'server-config\OldCombatMechanics\config.yml'
+$OldCombatMechanicsConfigTarget = Join-Path $PluginsDirectory 'OldCombatMechanics\config.yml'
 
 function Write-Step {
     param([string] $Message)
@@ -142,32 +149,72 @@ function Remove-OldPluginCopies {
     }
 }
 
-function Install-Grim {
-    Write-Step "Checking GrimAC $GrimVersion"
+function Install-VerifiedPlugin {
+    param(
+        [string] $DisplayName,
+        [string] $Version,
+        [string] $FileName,
+        [string] $DownloadUrl,
+        [string] $Sha256,
+        [string] $Target,
+        [string] $ExpectedPluginName
+    )
+
+    Write-Step "Checking $DisplayName $Version"
     New-Item -ItemType Directory -Path $CacheDirectory -Force | Out-Null
 
-    if (Test-Path -LiteralPath $GrimTarget -PathType Leaf) {
-        $actual = (Get-FileHash -LiteralPath $GrimTarget -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($GrimSha256 -eq $actual) {
-            Write-Host "GrimAC $GrimVersion is already installed and verified."
+    if (Test-Path -LiteralPath $Target -PathType Leaf) {
+        $actual = (Get-FileHash -LiteralPath $Target -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($Sha256 -eq $actual) {
+            Write-Host "$DisplayName $Version is already installed and verified."
             return
         }
-        Write-Host 'The installed GrimAC hash is incorrect; downloading the pinned release again.'
+        Write-Host "The installed $DisplayName hash is incorrect; downloading the pinned release again."
     }
 
     $headers = @{ 'User-Agent' = 'AnnihilationLocalLauncher/1.0' }
-    $download = Join-Path $CacheDirectory ($GrimFileName + '.download')
-    Invoke-WebRequest -UseBasicParsing -Headers $headers -Uri $GrimDownloadUrl -OutFile $download
+    $download = Join-Path $CacheDirectory ($FileName + '.download')
+    Invoke-WebRequest -UseBasicParsing -Headers $headers -Uri $DownloadUrl -OutFile $download
     $actualHash = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($GrimSha256 -ne $actualHash) {
+    if ($Sha256 -ne $actualHash) {
         Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue
-        throw 'GrimAC failed SHA-256 verification. It was not installed.'
+        throw "$DisplayName failed SHA-256 verification. It was not installed."
     }
 
-    Assert-PluginJar -JarPath $download -ExpectedPluginName 'GrimAC'
-    Copy-Atomically -Source $download -Destination $GrimTarget
+    Assert-PluginJar -JarPath $download -ExpectedPluginName $ExpectedPluginName
+    Copy-Atomically -Source $download -Destination $Target
     Remove-Item -LiteralPath $download -Force
-    Write-Host "Installed and verified $GrimFileName."
+    Write-Host "Installed and verified $FileName."
+}
+
+function Install-Grim {
+    Install-VerifiedPlugin `
+        -DisplayName 'GrimAC' `
+        -Version $GrimVersion `
+        -FileName $GrimFileName `
+        -DownloadUrl $GrimDownloadUrl `
+        -Sha256 $GrimSha256 `
+        -Target $GrimTarget `
+        -ExpectedPluginName 'GrimAC'
+}
+
+function Install-OldCombatMechanics {
+    Install-VerifiedPlugin `
+        -DisplayName 'OldCombatMechanics' `
+        -Version $OldCombatMechanicsVersion `
+        -FileName $OldCombatMechanicsFileName `
+        -DownloadUrl $OldCombatMechanicsDownloadUrl `
+        -Sha256 $OldCombatMechanicsSha256 `
+        -Target $OldCombatMechanicsTarget `
+        -ExpectedPluginName 'OldCombatMechanics'
+
+    if (-not (Test-Path -LiteralPath $OldCombatMechanicsConfigSource -PathType Leaf)) {
+        throw "Tracked OldCombatMechanics configuration is missing: $OldCombatMechanicsConfigSource"
+    }
+    New-Item -ItemType Directory -Path (
+        [System.IO.Path]::GetDirectoryName($OldCombatMechanicsConfigTarget)) -Force | Out-Null
+    Copy-Atomically -Source $OldCombatMechanicsConfigSource -Destination $OldCombatMechanicsConfigTarget
+    Write-Host 'Deployed the tracked OldCombatMechanics 1.8 combat configuration.'
 }
 
 function Confirm-Eula {
@@ -266,6 +313,10 @@ try {
     Install-Grim
     Remove-OldPluginCopies -Patterns @('grimac*.jar', 'GrimAC*.jar') -Keep @($GrimTarget)
     Remove-OldPluginCopies -Patterns @('packetevents*.jar', 'PacketEvents*.jar') -Keep @()
+    Install-OldCombatMechanics
+    Remove-OldPluginCopies `
+        -Patterns @('OldCombatMechanics.jar', 'OldCombatMechanics-*.jar') `
+        -Keep @($OldCombatMechanicsTarget)
 
     if ($DeployOnly) {
         Write-Step 'Deployment validation complete; server start was skipped'

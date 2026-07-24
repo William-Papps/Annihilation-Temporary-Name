@@ -23,28 +23,26 @@ class WorldTemplateInstallerTest {
     Path temporaryDirectory;
 
     @Test
-    void installsBundledCoastalTemplateWithRequiredArenaRegions() throws IOException {
+    void installsBundledSiegeTemplateWithRequiredArenaRegions() throws IOException {
         try (var archive = getClass().getClassLoader().getResourceAsStream(
-                CoastalMapBootstrap.TEMPLATE_RESOURCE)) {
-            assertTrue(archive != null, "bundled Coastal archive must exist");
+                "maps/siege-1v1.zip")) {
+            assertTrue(archive != null, "bundled Siege archive must exist");
             assertEquals(
                     WorldTemplateInstaller.InstallResult.INSTALLED,
                     WorldTemplateInstaller.install(
-                            archive, temporaryDirectory, "annihilation_coastal"));
+                            archive, temporaryDirectory, "annihilation_siege_1v1"));
         }
 
-        Path world = temporaryDirectory.resolve("annihilation_coastal");
+        Path world = temporaryDirectory.resolve("annihilation_siege_1v1");
         assertTrue(Files.isRegularFile(world.resolve("level.dat")));
         assertTrue(Files.size(world.resolve("level.dat")) > 1_000L);
-        assertTrue(Files.size(world.resolve("region/r.-4.0.mca")) > 1_000_000L);
-        assertTrue(Files.size(world.resolve("region/r.-4.1.mca")) > 1_000_000L);
-        assertTrue(Files.size(world.resolve("region/r.-3.0.mca")) > 1_000_000L);
-        assertTrue(Files.size(world.resolve("region/r.-3.1.mca")) > 1_000_000L);
+        assertTrue(Files.size(world.resolve("region/r.5.7.mca")) > 1_000_000L);
+        assertTrue(Files.size(world.resolve("region/r.5.8.mca")) > 1_000_000L);
     }
 
     @Test
     void neverOverwritesAnExistingWorld() throws IOException {
-        Path existing = temporaryDirectory.resolve("annihilation_coastal");
+        Path existing = temporaryDirectory.resolve("annihilation_siege_1v1");
         Files.createDirectories(existing);
         byte[] original = "existing".getBytes(StandardCharsets.UTF_8);
         Files.write(existing.resolve("level.dat"), original);
@@ -54,7 +52,7 @@ class WorldTemplateInstallerTest {
                 WorldTemplateInstaller.install(
                         new ByteArrayInputStream(validArchive()),
                         temporaryDirectory,
-                        "annihilation_coastal"));
+                        "annihilation_siege_1v1"));
         assertArrayEquals(original, Files.readAllBytes(existing.resolve("level.dat")));
     }
 
@@ -77,8 +75,8 @@ class WorldTemplateInstallerTest {
                 () -> WorldTemplateInstaller.validateWorldName("../world"));
         assertThrows(IllegalArgumentException.class,
                 () -> WorldTemplateInstaller.validateWorldName("world/path"));
-        assertEquals("annihilation_coastal",
-                WorldTemplateInstaller.validateWorldName(" annihilation_coastal "));
+        assertEquals("annihilation_siege_1v1",
+                WorldTemplateInstaller.validateWorldName(" annihilation_siege_1v1 "));
     }
 
     private static byte[] validArchive() throws IOException {

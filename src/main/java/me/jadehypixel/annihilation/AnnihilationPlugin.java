@@ -68,7 +68,7 @@ import me.jadehypixel.annihilation.nexus.NexusRepairResult;
 import me.jadehypixel.annihilation.nexus.NexusHealthService;
 import me.jadehypixel.annihilation.nexus.NexusSnapshot;
 import me.jadehypixel.annihilation.movement.MovementStatusService;
-import me.jadehypixel.annihilation.map.CoastalMapBootstrap;
+import me.jadehypixel.annihilation.map.GameMapBootstrap;
 import me.jadehypixel.annihilation.map.MapConfigurationSettings;
 import me.jadehypixel.annihilation.map.MapBlockPosition;
 import me.jadehypixel.annihilation.map.MapPoint;
@@ -204,13 +204,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             "sb_a", "sb_b", "sb_c", "sb_d", "sb_e",
             "sb_f", "sb_g", "sb_h", "sb_i", "sb_j", "sb_k"
     };
-    private static final int BOSS_PORTAL_Y = 10;
-    private static final int BOSS_PORTAL_MIN_X = -1573;
-    private static final int BOSS_PORTAL_MAX_X = -1571;
-    private static final int BOSS_PORTAL_MIN_Z = 284;
-    private static final int BOSS_PORTAL_MAX_Z = 286;
-    private static final Material BOSS_PORTAL_ACTIVE_BLOCK = Material.PURPLE_STAINED_GLASS;
-
     private int redNexusHp;
     private int blueNexusHp;
     private RoundState roundState = RoundState.WAITING;
@@ -234,7 +227,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private final Map<UUID, Integer> playerRankPoints = new HashMap<>();
     private final Map<UUID, PlayerStats> playerStats = new HashMap<>();
     private final Map<UUID, String> playerNames = new HashMap<>();
-    private final Map<UUID, PlayerExpSnapshot> coastalExpSnapshots = new HashMap<>();
+    private final Map<UUID, PlayerExpSnapshot> arenaExpSnapshots = new HashMap<>();
     private final Map<UUID, Set<ClassId>> ownedClasses = new HashMap<>();
     private final Map<UUID, Map<ClassId, Map<Integer, String>>> classLayouts = new HashMap<>();
     private final Map<UUID, Long> combatTaggedUntil = new HashMap<>();
@@ -303,9 +296,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         activateConfiguration(configurationManager.active());
         gameplaySettings = GlobalGameplaySettings.from(configurationManager.active());
         mapSettings = MapConfigurationSettings.from(configurationManager.active());
-        CoastalMapBootstrap.Result arena = CoastalMapBootstrap.load(
+        GameMapBootstrap.Result arena = GameMapBootstrap.load(
                 this, mapSettings.activeMap(), mapSettings.templateResource());
-        getLogger().info("Coastal arena ready in world '" + arena.world().getName()
+        getLogger().info(mapSettings.activeMap().displayName() + " arena ready in world '"
+                + arena.world().getName()
                 + "' (template " + arena.installResult().name().toLowerCase(Locale.ROOT) + ").");
         if (!mapSettings.activeMap().supportsFourTeamMatch()) {
             getLogger().warning("Map definition '" + mapSettings.activeMap().id()
@@ -383,12 +377,12 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 new RegionService() {
                     @Override
                     public boolean isInsidePlayableMap(Location location) {
-                        return isInsideCoastalBounds(location);
+                        return isInsideArenaBounds(location);
                     }
 
                     @Override
                     public boolean isProtectedFor(UUID playerId, Location location) {
-                        return isInCoastalBaseProtection(location)
+                        return isInArenaBaseProtection(location)
                                 || isInProtectedZone(location);
                     }
 
@@ -738,7 +732,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
         NexusTeam nexus = getNexusAt(blockLocation);
         if (nexus == null) {
-            if (isInCoastalBaseProtection(blockLocation)) {
+            if (isInArenaBaseProtection(blockLocation)) {
                 event.setCancelled(true);
                 event.getPlayer().sendActionBar(Component.text("You can't break blocks here.", NamedTextColor.RED));
                 return;
@@ -803,7 +797,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
 
-        if (isInCoastalBaseProtection(event.getBlockPlaced().getLocation())
+        if (isInArenaBaseProtection(event.getBlockPlaced().getLocation())
                 || isInProtectedZone(event.getBlockPlaced().getLocation())) {
             event.setCancelled(true);
             event.getPlayer().sendActionBar(Component.text("You can't place blocks here.", NamedTextColor.RED));
@@ -822,7 +816,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
 
-        if (isOutsideCoastalBounds(event.getBlockPlaced().getLocation())) {
+        if (isOutsideArenaBounds(event.getBlockPlaced().getLocation())) {
             event.setCancelled(true);
             event.getPlayer().sendActionBar(Component.text("You can't build outside the map.", NamedTextColor.RED));
             return;
@@ -833,7 +827,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
     @EventHandler
     public void onBlockFromTo(BlockFromToEvent event) {
-        if (!isCoastalWorld(event.getBlock().getLocation())) {
+        if (!isArenaWorld(event.getBlock().getLocation())) {
             return;
         }
 
@@ -842,8 +836,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
 
-        if (isInsideCoastalBounds(event.getBlock().getLocation())
-                && isOutsideCoastalBounds(event.getToBlock().getLocation())) {
+        if (isInsideArenaBounds(event.getBlock().getLocation())
+                && isOutsideArenaBounds(event.getToBlock().getLocation())) {
             event.setCancelled(true);
         }
     }
@@ -854,7 +848,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
 
-        if (isCoastalWorld(event.getBlock().getLocation())) {
+        if (isArenaWorld(event.getBlock().getLocation())) {
             event.setCancelled(true);
         }
     }
@@ -1715,7 +1709,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
 
         Location location = player.getLocation();
-        if (!isCoastalWorld(location)) {
+        if (!isArenaWorld(location)) {
             return;
         }
 
@@ -1814,7 +1808,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
     @EventHandler
     public void onChunkLoad(ChunkLoadEvent event) {
-        if (isCoastalWorld(new Location(event.getWorld(), 0, 0, 0))
+        if (isArenaWorld(new Location(event.getWorld(), 0, 0, 0))
                 && roundState == RoundState.RUNNING
                 && classFramework.phases().current().orElse(GamePhase.PHASE_1).number() < 3) {
             suppressDiamonds(event.getChunk());
@@ -1854,8 +1848,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             classFramework.players().deactivate(event.getPlayer().getUniqueId(), UnequipReason.DISCONNECT);
         }
         boolean wasOnTeam = isOnTeam(event.getPlayer(), RED_TEAM) || isOnTeam(event.getPlayer(), BLUE_TEAM);
-        if (roundState == RoundState.RUNNING && wasOnTeam && isCoastalWorld(event.getPlayer().getLocation())) {
-            saveCoastalExpSnapshot(event.getPlayer());
+        if (roundState == RoundState.RUNNING && wasOnTeam && isArenaWorld(event.getPlayer().getLocation())) {
+            saveArenaExpSnapshot(event.getPlayer());
         }
         if (wasOnTeam) {
             removeFromTeams(event.getPlayer());
@@ -3726,7 +3720,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
 
         mapVotes.clear();
-        coastalExpSnapshots.clear();
+        arenaExpSnapshots.clear();
         stopBossSystem();
         restoreRoundBlocks();
         resetNexuses();
@@ -3769,7 +3763,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
 
         mapVotes.clear();
-        coastalExpSnapshots.clear();
+        arenaExpSnapshots.clear();
         stopBossSystem();
         restoreRoundBlocks();
         resetNexuses();
@@ -3836,7 +3830,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         classFramework.phases().startRound();
         startPhaseProgression();
         String selectedMap = getWinningMapVote();
-        coastalExpSnapshots.clear();
+        arenaExpSnapshots.clear();
         roundBlockChanges.clear();
         respawningOres.clear();
         stopBossSystem();
@@ -4159,11 +4153,14 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
 
-        for (int x = BOSS_PORTAL_MIN_X; x <= BOSS_PORTAL_MAX_X; x++) {
-            for (int z = BOSS_PORTAL_MIN_Z; z <= BOSS_PORTAL_MAX_Z; z++) {
-                Location location = new Location(world, x, BOSS_PORTAL_Y, z).toBlockLocation();
-                trackRoundBlockChange(location, location.getBlock().getBlockData());
-                location.getBlock().setType(BOSS_PORTAL_ACTIVE_BLOCK, false);
+        var portal = mapSettings.bossPortal();
+        for (int x = portal.region().minimumX(); x <= portal.region().maximumX(); x++) {
+            for (int y = portal.region().minimumY(); y <= portal.region().maximumY(); y++) {
+                for (int z = portal.region().minimumZ(); z <= portal.region().maximumZ(); z++) {
+                    Location location = new Location(world, x, y, z).toBlockLocation();
+                    trackRoundBlockChange(location, location.getBlock().getBlockData());
+                    location.getBlock().setType(bossPortalActiveBlock(), false);
+                }
             }
         }
         bossPortalActive = true;
@@ -4176,9 +4173,12 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
 
-        for (int x = BOSS_PORTAL_MIN_X; x <= BOSS_PORTAL_MAX_X; x++) {
-            for (int z = BOSS_PORTAL_MIN_Z; z <= BOSS_PORTAL_MAX_Z; z++) {
-                world.getBlockAt(x, BOSS_PORTAL_Y, z).setType(Material.AIR, false);
+        var portal = mapSettings.bossPortal();
+        for (int x = portal.region().minimumX(); x <= portal.region().maximumX(); x++) {
+            for (int y = portal.region().minimumY(); y <= portal.region().maximumY(); y++) {
+                for (int z = portal.region().minimumZ(); z <= portal.region().maximumZ(); z++) {
+                    world.getBlockAt(x, y, z).setType(Material.AIR, false);
+                }
             }
         }
         bossPortalActive = false;
@@ -4203,21 +4203,28 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private boolean isBossPortalBlock(Location location) {
-        if (!bossPortalActive || !isCoastalWorld(location)) {
+        if (!bossPortalActive || !isArenaWorld(location)) {
             return false;
         }
 
-        int x = location.getBlockX();
-        int y = location.getBlockY();
-        int z = location.getBlockZ();
-        return y == BOSS_PORTAL_Y
-                && x >= BOSS_PORTAL_MIN_X && x <= BOSS_PORTAL_MAX_X
-                && z >= BOSS_PORTAL_MIN_Z && z <= BOSS_PORTAL_MAX_Z
-                && location.getBlock().getType() == BOSS_PORTAL_ACTIVE_BLOCK;
+        return mapSettings.bossPortal().region().contains(
+                location.getBlockX(),
+                location.getBlockY(),
+                location.getBlockZ())
+                && location.getBlock().getType() == bossPortalActiveBlock();
     }
 
     private Location bossArenaSpawn() {
         return mapLocation(mapSettings.bossArenaSpawn());
+    }
+
+    private Material bossPortalActiveBlock() {
+        Material material = Material.matchMaterial(mapSettings.bossPortal().activeBlock());
+        if (material == null || !material.isBlock()) {
+            throw new IllegalStateException("Configured boss portal material is not a block: "
+                    + mapSettings.bossPortal().activeBlock());
+        }
+        return material;
     }
 
     private ItemStack randomBossLoot() {
@@ -4606,7 +4613,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         for (PotionEffect effect : player.getActivePotionEffects()) {
             player.removePotionEffect(effect.getType());
         }
-        coastalExpSnapshots.remove(player.getUniqueId());
+        arenaExpSnapshots.remove(player.getUniqueId());
         clearExperienceBar(player);
         player.setFireTicks(0);
         player.setFoodLevel(20);
@@ -4729,21 +4736,21 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         return x * x + y * y + z * z <= 200.0 * 200.0;
     }
 
-    private boolean isInCoastalBaseProtection(Location location) {
-        if (!isCoastalWorld(location)) {
+    private boolean isInArenaBaseProtection(Location location) {
+        if (!isArenaWorld(location)) {
             return false;
         }
         return mapSettings.activeMap().isProtected(
                 location.getBlockX(), location.getBlockY(), location.getBlockZ());
     }
 
-    private boolean isCoastalWorld(Location location) {
+    private boolean isArenaWorld(Location location) {
         return location.getWorld() != null
                 && mapSettings.activeMap().worldName().equals(location.getWorld().getName());
     }
 
-    private boolean isInsideCoastalBounds(Location location) {
-        if (!isCoastalWorld(location)) {
+    private boolean isInsideArenaBounds(Location location) {
+        if (!isArenaWorld(location)) {
             return false;
         }
 
@@ -4751,8 +4758,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 location.getBlockX(), location.getBlockY(), location.getBlockZ());
     }
 
-    private boolean isOutsideCoastalBounds(Location location) {
-        return isCoastalWorld(location) && !isInsideCoastalBounds(location);
+    private boolean isOutsideArenaBounds(Location location) {
+        return isArenaWorld(location) && !isInsideArenaBounds(location);
     }
 
     private void teleport(Player player, Location destination) {
@@ -4898,24 +4905,24 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private void applyWorldExperienceRules(Player player, World world) {
         if (mapSettings.lobbyWorld().equals(world.getName())
                 || mapSettings.votingWorld().equals(world.getName())) {
-            coastalExpSnapshots.remove(player.getUniqueId());
+            arenaExpSnapshots.remove(player.getUniqueId());
             clearExperienceBar(player);
             return;
         }
 
         if (mapSettings.activeMap().worldName().equals(world.getName())) {
-            restoreCoastalExpSnapshot(player);
+            restoreArenaExpSnapshot(player);
         }
     }
 
-    private void saveCoastalExpSnapshot(Player player) {
-        coastalExpSnapshots.put(
+    private void saveArenaExpSnapshot(Player player) {
+        arenaExpSnapshots.put(
                 player.getUniqueId(),
                 new PlayerExpSnapshot(player.getLevel(), player.getExp(), player.getTotalExperience()));
     }
 
-    private void restoreCoastalExpSnapshot(Player player) {
-        PlayerExpSnapshot snapshot = coastalExpSnapshots.remove(player.getUniqueId());
+    private void restoreArenaExpSnapshot(Player player) {
+        PlayerExpSnapshot snapshot = arenaExpSnapshots.remove(player.getUniqueId());
         if (snapshot == null) {
             return;
         }

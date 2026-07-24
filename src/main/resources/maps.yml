@@ -1,9 +1,9 @@
 # Enabled map registry. Loaded world/template changes require a restart.
 config-version: 1
 
-default-map: coastal
+default-map: siege-1v1
 maps:
-  coastal:
+  siege-1v1:
     enabled: true
-    file: maps/coastal.yml
+    file: maps/siege-1v1.yml
     vote-icon: minecraft:filled_map

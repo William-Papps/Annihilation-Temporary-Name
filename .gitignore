@@ -23,6 +23,7 @@ replay_pid*
 
 # Node dependencies and private bot state
 node_modules/
+usethese/
 discord-bot/.env
 discord-bot/.anticheat-cursor
 

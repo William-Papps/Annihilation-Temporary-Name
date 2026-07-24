@@ -25,13 +25,21 @@ or after merging a milestone.
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
-| Map package/import/validation | Unassigned | Planned | Coordinate manifest types with lobby/match owner |
+| Map package/import/validation | `codex/siege-combat` | Siege 1v1 replacement implemented and isolated boot validated; two-client playtest pending | Coordinate future four-team packages with lobby/match owner |
 | Isolated boss arena and portals | Unassigned | Planned | Begin after match/world lifecycle boundaries exist |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
 | Grim anticheat bridge | `codex/anticheat-mvp` | Reporting and targeted Reach/FastBreak prevention implemented; live calibration pending | Source travels with the shared repository; do not deploy its legacy Paper jar |
+| Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 and matching tracked owner config implemented; isolated load validated and live PvP pending | Keep third-party JAR external and edit canonical config under `server-config/` |
 
 ## Recently completed
 
+- Replaced the bundled Coastal selection with the owner-supplied Siege 1v1
+  arena, including verified spawn/Nexus/center anchors, bounded two-region
+  packaging, map-generic bootstrap validation, boss-pad configuration, and
+  backed-up live configuration migration.
+- Added checksum-pinned OldCombatMechanics 2.5.1 deployment and the supplied
+  pre-1.9 combat configuration to the one-click launcher without committing a
+  third-party JAR or the unsupported KnockbackSync runtime folder.
 - Replaced the inactive custom anticheat deployment with a GrimAC 2.3.73 bridge
   that observes only movement simulation, reach, and fast-break signals.
 - Added global flag cancellation, no-setback/no-packet-modification permissions,
@@ -81,6 +89,11 @@ On 24 July 2026:
 - The exact live legacy anticheat config was reproduced in isolation; migration,
   bridge startup, game startup, and clean shutdown all passed. A separate
   no-anticheat startup also passed without API class-loading errors.
+- The Siege/legacy-combat milestone passed the complete 53-task clean Gradle
+  build (690 passing tests, two intentional skips), all nine Discord tests, and
+  an isolated Paper 1.21.11 boot. Siege installed and validated, all 40 class
+  entries initialized, OldCombatMechanics 2.5.1 loaded without rewriting its
+  schema-73 configuration, and the server stopped cleanly.
 - `npm audit --audit-level=low` reported zero vulnerabilities after the
   dependency refresh.
 - Local Markdown links and the tracked-file credential scan passed.
@@ -95,7 +108,8 @@ infrastructure:
 1. Persistent Annihilation lobby and game selector.
 2. Match-specific voting lobbies and explicit match lifecycle.
 3. Versioned map packages with validation and safe-location resolution.
-4. Coastal migration into the map package format.
+4. A verified four-team map package alongside the intentionally two-team Siege
+   1v1 package.
 5. Runtime world instances.
 6. Phase 4 portals into isolated queued boss arenas.
 
@@ -111,7 +125,8 @@ rewrite match lifecycle, map schema, and boss-world orchestration.
   separately from its official release and must not be committed.
 - Discord bot changes require a separate Node deployment/restart; GitHub commit
   announcements do not.
-- Live server configuration and player data are not stored in Git.
+- Canonical third-party plugin configuration is tracked under `server-config/`;
+  generated plugin state and player data remain untracked.
 - Existing class behavior should remain untouched during the non-class
   infrastructure milestone.
 

@@ -22,9 +22,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-/** Migrates the version-four monolithic class tree into independent class files. */
+/** Applies one-time, backed-up migrations to the extracted configuration bundle. */
 final class ConfigurationBundleMigrator {
-    static final int CURRENT_BUNDLE_VERSION = 1;
+    static final int CURRENT_BUNDLE_VERSION = 2;
     private static final String MARKER = ".configuration-bundle-version";
     private static final DateTimeFormatter BACKUP_TIME = DateTimeFormatter
             .ofPattern("uuuuMMdd-HHmmss")
@@ -55,13 +55,44 @@ final class ConfigurationBundleMigrator {
             YamlConfiguration legacy = new YamlConfiguration();
             legacy.load(config.toFile());
             backupExistingYaml();
-            for (ClassId classId : OfficialClassIds.ALL) {
-                migrateClass(legacy, classId);
+            if (markedVersion < 1) {
+                for (ClassId classId : OfficialClassIds.ALL) {
+                    migrateClass(legacy, classId);
+                }
+            }
+            if (markedVersion < 2) {
+                migrateActiveMap();
             }
             writeAtomically(marker, Integer.toString(CURRENT_BUNDLE_VERSION) + System.lineSeparator());
         } catch (IOException | InvalidConfigurationException | RuntimeException exception) {
             problems.add(ConfigurationProblem.error("<migration>", "<root>",
-                    "Could not migrate the version-four configuration bundle: " + exception.getMessage()));
+                    "Could not migrate the configuration bundle: " + exception.getMessage()));
+        }
+    }
+
+    private void migrateActiveMap() throws IOException, InvalidConfigurationException {
+        Path mapsPath = dataDirectory.resolve("maps.yml");
+        if (Files.isRegularFile(mapsPath)) {
+            YamlConfiguration maps = new YamlConfiguration();
+            maps.load(mapsPath.toFile());
+            if ("coastal".equals(maps.getString("default-map"))) {
+                maps.set("default-map", "siege-1v1");
+            }
+            maps.set("maps.coastal", null);
+            maps.set("maps.siege-1v1.enabled", true);
+            maps.set("maps.siege-1v1.file", "maps/siege-1v1.yml");
+            maps.set("maps.siege-1v1.vote-icon", "minecraft:filled_map");
+            saveAtomically(maps, mapsPath);
+        }
+
+        Path lobbyPath = dataDirectory.resolve("lobby.yml");
+        if (Files.isRegularFile(lobbyPath)) {
+            YamlConfiguration lobby = new YamlConfiguration();
+            lobby.load(lobbyPath.toFile());
+            if ("coastal".equals(lobby.getString("map-voting.default-map"))) {
+                lobby.set("map-voting.default-map", "siege-1v1");
+                saveAtomically(lobby, lobbyPath);
+            }
         }
     }
 
@@ -170,6 +201,17 @@ final class ConfigurationBundleMigrator {
         Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".tmp");
         try {
             Files.writeString(temporary, content, StandardCharsets.UTF_8);
+            moveAtomically(temporary, target);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    private static void saveAtomically(YamlConfiguration configuration, Path target) throws IOException {
+        Files.createDirectories(target.getParent());
+        Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".tmp");
+        try {
+            configuration.save(temporary.toFile());
             moveAtomically(temporary, target);
         } finally {
             Files.deleteIfExists(temporary);

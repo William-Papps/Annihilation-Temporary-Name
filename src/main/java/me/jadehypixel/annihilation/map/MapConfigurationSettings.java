@@ -18,7 +18,8 @@ public record MapConfigurationSettings(
         String votingWorld,
         List<MapPoint> lobbySpawns,
         MapPoint votingSpawn,
-        MapPoint bossArenaSpawn) {
+        MapPoint bossArenaSpawn,
+        MapPortalDefinition bossPortal) {
 
     public MapConfigurationSettings {
         Objects.requireNonNull(activeMap, "activeMap");
@@ -31,6 +32,7 @@ public record MapConfigurationSettings(
         }
         Objects.requireNonNull(votingSpawn, "votingSpawn");
         Objects.requireNonNull(bossArenaSpawn, "bossArenaSpawn");
+        Objects.requireNonNull(bossPortal, "bossPortal");
     }
 
     public static MapConfigurationSettings from(ConfigurationSnapshot snapshot) {
@@ -68,7 +70,8 @@ public record MapConfigurationSettings(
                 lobby.text("worlds.voting"),
                 lobbySpawns,
                 point(lobby, "spawns.voting"),
-                point(map, "points.boss-arena-spawn"));
+                point(map, "points.boss-arena-spawn"),
+                portal(map, "points.boss-portal"));
     }
 
     private static List<TeamMapDefinition> teams(ConfigurationDocument map) {
@@ -114,6 +117,20 @@ public record MapConfigurationSettings(
                 integer(document, path + ".x"),
                 integer(document, path + ".y"),
                 integer(document, path + ".z"));
+    }
+
+    private static MapPortalDefinition portal(ConfigurationDocument document, String path) {
+        String minimum = path + ".minimum.";
+        String maximum = path + ".maximum.";
+        return new MapPortalDefinition(
+                new MapRegion(
+                        integer(document, minimum + "x"),
+                        integer(document, maximum + "x"),
+                        integer(document, minimum + "y"),
+                        integer(document, maximum + "y"),
+                        integer(document, minimum + "z"),
+                        integer(document, maximum + "z")),
+                document.text(path + ".active-block"));
     }
 
     private static int integer(ConfigurationDocument document, String path) {

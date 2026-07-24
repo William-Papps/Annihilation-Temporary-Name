@@ -1,7 +1,10 @@
 package me.jadehypixel.annihilation.config;
 
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockbukkit.mockbukkit.MockBukkit;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -21,6 +24,16 @@ class ConfigurationManagerTest {
     @TempDir
     Path directory;
 
+    @BeforeAll
+    static void startBukkitRegistry() {
+        MockBukkit.mock();
+    }
+
+    @AfterAll
+    static void stopBukkitRegistry() {
+        MockBukkit.unmock();
+    }
+
     @Test
     void extractsAndLoadsTheCompleteStandardBundle() {
         ConfigurationManager manager = new ConfigurationManager(
@@ -31,7 +44,8 @@ class ConfigurationManagerTest {
         assertTrue(result.successful(), () -> result.problems().toString());
         assertEquals(1L, manager.active().revision());
         assertEquals(ConfigurationCatalog.standardFiles().size(), manager.active().documents().size());
-        assertEquals("Coastal", manager.active().require("maps/coastal.yml").text("display-name"));
+        assertEquals("Siege 1v1",
+                manager.active().require("maps/siege-1v1.yml").text("display-name"));
         assertTrue(Files.isRegularFile(directory.resolve("classes/wizard.yml")));
         assertTrue(Files.isRegularFile(directory.resolve("menus/team-selector.yml")));
     }
@@ -121,6 +135,44 @@ class ConfigurationManagerTest {
         try (var backups = Files.walk(directory.resolve("backups"))) {
             assertTrue(backups.anyMatch(path -> path.endsWith("config.yml")));
         }
+    }
+
+    @Test
+    void migratesTheBundledCoastalSelectionToSiegeOneVsOne() throws Exception {
+        Files.createDirectories(directory);
+        Files.writeString(directory.resolve("config.yml"), "config-version: 4\n",
+                StandardCharsets.UTF_8);
+        Files.writeString(directory.resolve(".configuration-bundle-version"), "1\n",
+                StandardCharsets.UTF_8);
+        Files.writeString(directory.resolve("maps.yml"), """
+                config-version: 1
+                default-map: coastal
+                maps:
+                  coastal:
+                    enabled: true
+                    file: maps/coastal.yml
+                    vote-icon: minecraft:filled_map
+                """, StandardCharsets.UTF_8);
+        Files.writeString(directory.resolve("lobby.yml"), """
+                config-version: 1
+                map-voting:
+                  enabled: true
+                  default-map: coastal
+                """, StandardCharsets.UTF_8);
+
+        ConfigurationManager manager = new ConfigurationManager(
+                directory, getClass().getClassLoader(), Logger.getAnonymousLogger());
+        ConfigurationReloadResult result = manager.initialize();
+
+        assertTrue(result.successful(), () -> result.problems().toString());
+        assertEquals("siege-1v1", manager.active().require("maps.yml").text("default-map"));
+        assertEquals("maps/siege-1v1.yml",
+                manager.active().require("maps.yml").text("maps.siege-1v1.file"));
+        assertEquals("siege-1v1",
+                manager.active().require("lobby.yml").text("map-voting.default-map"));
+        assertTrue(Files.isRegularFile(directory.resolve("maps/siege-1v1.yml")));
+        assertTrue(Files.readString(directory.resolve(".configuration-bundle-version"))
+                .trim().equals("2"));
     }
 
     @Test

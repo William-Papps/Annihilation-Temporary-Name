@@ -18,4 +18,4 @@ queue:
   enabled: false
 map-voting:
   enabled: true
-  default-map: coastal
+  default-map: siege-1v1

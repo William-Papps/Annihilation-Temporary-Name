@@ -123,12 +123,15 @@ Then:
 4. Upload the new JAR from `build/libs/`.
 5. When the anticheat changes, upload its `anticheat-bridge` JAR and the pinned
    official GrimAC 2.3.73 JAR.
-6. Remove the legacy project-anticheat and standalone PacketEvents JARs; the
+6. For the pre-1.9 combat deployment, install official OldCombatMechanics
+   2.5.1 and upload `server-config/OldCombatMechanics/config.yml` to
+   `plugins/OldCombatMechanics/config.yml`.
+7. Remove the legacy project-anticheat and standalone PacketEvents JARs; the
    pinned Grim Bukkit artifact contains its own packet library.
-7. Start Paper normally; do not use `/reload`.
-8. Review startup logs, configuration migration messages, map validation, class
+8. Start Paper normally; do not use `/reload`.
+9. Review startup logs, configuration migration messages, map validation, class
    registration, and Discord/anticheat connectivity.
-9. Retain the previous known-good JAR for rollback.
+10. Retain the previous known-good JAR for rollback.
 
 Uploading the Paper plugin JAR does not update the Node Discord bot. Deploy bot
 source separately and restart its Node process when `discord-bot/` changes.
@@ -139,6 +142,10 @@ GitHub commit announcements continue independently through GitHub Actions.
 Tracked files under `src/main/resources` are packaged defaults. Live files under
 `plugins/AnnihilationPlugin` belong to the hosted server and must not be copied
 back into source without review.
+
+Canonical third-party plugin settings under `server-config/` are deployed
+separately from the Annihilation JAR. The local launcher overwrites their live
+counterparts so shared changes are explicit and reviewable.
 
 When adding configuration:
 

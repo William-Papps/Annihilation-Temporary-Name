@@ -30,6 +30,9 @@ without redesigning class behavior.
 Generated build output, dependencies, IDE state, logs, private environment
 files, and unrelated projects are deliberately excluded.
 
+Tracked third-party server-plugin settings live under `server-config/`; the
+third-party JARs themselves remain external dependencies.
+
 ## Prerequisites
 
 - Java 21
@@ -65,7 +68,8 @@ anticheat/anticheat-bridge/build/libs/
 
 For a local server whose `paper.jar`, `plugins/`, and `eula.txt` are in the
 repository's parent directory, run `start.bat`. It builds the complete source
-tree and downloads the checksum-pinned official Grim artifact.
+tree, downloads the checksum-pinned Grim and OldCombatMechanics artifacts, and
+deploys the tracked pre-1.9 combat configuration.
 
 For the Discord bot:
 

@@ -10,22 +10,16 @@ import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.Objects;
 
-/** Installs, loads, and validates the bundled Coastal arena before matches can begin. */
-public final class CoastalMapBootstrap {
-    public static final String TEMPLATE_RESOURCE = "maps/coastal.zip";
-
-    private CoastalMapBootstrap() {
+/** Installs, loads, and validates the configured immutable arena template. */
+public final class GameMapBootstrap {
+    private GameMapBootstrap() {
     }
 
-    public static Result load(JavaPlugin plugin, String worldName) {
-        return load(plugin, CoastalMapDefinition.create(worldName));
-    }
-
-    public static Result load(JavaPlugin plugin, GameMapDefinition definition) {
-        return load(plugin, definition, TEMPLATE_RESOURCE);
-    }
-
-    public static Result load(JavaPlugin plugin, GameMapDefinition definition, String templateResource) {
+    public static Result load(
+            JavaPlugin plugin,
+            GameMapDefinition definition,
+            String templateResource
+    ) {
         JavaPlugin checkedPlugin = Objects.requireNonNull(plugin, "plugin");
         GameMapDefinition checkedDefinition = Objects.requireNonNull(definition, "definition");
         String checkedTemplate = Objects.requireNonNull(templateResource, "templateResource");
@@ -46,21 +40,17 @@ public final class CoastalMapBootstrap {
                             template, container, checkedName);
                 } catch (IOException error) {
                     throw new IllegalStateException(
-                            "Could not install the bundled Coastal arena", error);
+                            "Could not install arena '" + checkedDefinition.displayName() + "'", error);
                 }
             }
             loaded = checkedPlugin.getServer().createWorld(
                     new WorldCreator(checkedName).generateStructures(false));
         }
         if (loaded == null) {
-            throw new IllegalStateException("Could not load Coastal arena world '" + checkedName + "'");
+            throw new IllegalStateException("Could not load arena world '" + checkedName + "'");
         }
         validate(loaded, checkedDefinition);
         return new Result(loaded, installResult);
-    }
-
-    public static void validate(World world) {
-        validate(world, CoastalMapDefinition.create(world.getName()));
     }
 
     public static void validate(World world, GameMapDefinition definition) {
@@ -80,6 +70,13 @@ public final class CoastalMapBootstrap {
                     (int) Math.floor(spawn.z()),
                     team.team() + " spawn floor");
             MapBlockPosition nexus = team.nexus();
+            requireMaterial(
+                    checked,
+                    nexus.x(),
+                    nexus.y(),
+                    nexus.z(),
+                    Material.END_STONE,
+                    team.team() + " Nexus");
             requireSolid(
                     checked,
                     nexus.x(),
@@ -94,6 +91,22 @@ public final class CoastalMapBootstrap {
         if (material.isAir() || !material.isSolid()) {
             throw new IllegalStateException(anchor + " is missing at "
                     + x + "," + y + "," + z + " in world '" + world.getName() + "'");
+        }
+    }
+
+    private static void requireMaterial(
+            World world,
+            int x,
+            int y,
+            int z,
+            Material expected,
+            String anchor
+    ) {
+        Material actual = world.getBlockAt(x, y, z).getType();
+        if (actual != expected) {
+            throw new IllegalStateException(anchor + " must be " + expected + " at "
+                    + x + "," + y + "," + z + " in world '" + world.getName()
+                    + "' but found " + actual);
         }
     }
 
