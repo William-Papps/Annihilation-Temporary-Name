@@ -33,6 +33,16 @@ is eligible for publication. Staff and Discord aggregation have independent
 cooldowns. A shared evidence ID links the disk record, hoverable staff alert,
 `/ac inspect` output, and Discord embed.
 
+Real Discord events must meet `discord.minimum-severity` and default to
+`MEDIUM`. Movement must additionally reach
+`discord.movement-minimum-score`, default 16, so isolated Grim `Simulation`
+observations remain local while sustained evidence can still publish. This
+extra gate does not apply to reach or fast-break. `/ac testalert` is an explicit
+administrative exception that always enters the feed. The Node bot presents a
+compact, plain-language embed with the severity, activity, player, game context,
+map coordinates, evidence summary, and event ID; detailed engine diagnostics
+remain in local evidence.
+
 ## Defence in depth
 
 The bridge applies these Grim permissions to every player and refreshes Grim's

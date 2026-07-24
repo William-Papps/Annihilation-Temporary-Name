@@ -7,6 +7,15 @@ bridge around pinned GrimAC 2.3.73. It observes only Grim's exact `Simulation`,
 `Reach`, and `FastBreak` flags, cancels every Grim flag, and globally applies
 Grim's no-setback/no-packet-modification permissions. The former custom
 PacketEvents detector remains as research source but is no longer deployed.
+Real Discord detections begin at `MEDIUM`. Movement additionally has to reach a
+decaying evidence score of 16, roughly four to five closely grouped invalid
+findings,
+which keeps isolated observations in local evidence instead of notifying
+Discord. Discord embeds use plain-language movement, reach, and fast-breaking
+descriptions with only the player, match context, location, severity, evidence
+summary, and shared event ID.
+In-game staff alerts use the same plain-language activity names and state the
+severity directly.
 
 This plugin continues to publish class, team, phase, match, exact accepted
 teleports and velocities, and exact infinite-resource replacement actions

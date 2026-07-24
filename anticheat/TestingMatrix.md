@@ -3,9 +3,10 @@
 ## Results recorded 24 July 2026
 
 - Full anticheat `clean build`: passed with `-Xlint:all` and `-Werror`.
-- Bridge tests: 8 passed across 6 suites; 0 failed, errored, or skipped.
+- Bridge tests: 13 passed across 8 suites; 0 failed, errored, or skipped.
 - Full Annihilation plugin `clean build`: passed.
-- Discord bot: 7 tests passed.
+- Discord bot: 9 tests passed after a clean `npm ci`; dependency audit reported
+  zero vulnerabilities.
 - Official Grim artifact: SHA-256 matched the deployment manifest and its
   embedded `plugin.yml` identified GrimAC 2.3.73.
 - Isolated Paper 1.21.11 smoke server: GrimAC, bridge, and game plugin all
@@ -24,11 +25,13 @@ detection or false-positive calibration acceptance criteria.
 - Per-player suppression isolation
 - Evidence accumulation and shared event IDs
 - Staff/Discord deduplication and rate limits
+- Discord MEDIUM severity filtering and movement score gating
 - Local evidence persistence and queue overflow
 - Feed authentication, missing secrets, and health output
 - Configuration validation and reload
 - Defence-in-depth no-setback/no-packet-modification permissions
-- Discord bot parsing, formatting, cursor handling, and outage retry
+- Discord bot parsing, compact plain-language formatting, cursor handling, and
+  outage retry
 
 ## Private Paper server: legitimate
 

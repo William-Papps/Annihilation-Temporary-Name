@@ -74,7 +74,7 @@ class BridgeConfigurationTest {
                         Duration.ZERO, Duration.ZERO, Duration.ZERO, false),
                 new BridgeConfiguration.DiscordSettings(
                         false, "", EvidenceSeverity.MEDIUM,
-                        32, 12, false, "", "127.0.0.1",
+                        16.0D, 32, 12, false, "", "127.0.0.1",
                         8_766, "01234567890123456789012345678901",
                         "feed-secret.key"),
                 new BridgeConfiguration.PermissionSettings(

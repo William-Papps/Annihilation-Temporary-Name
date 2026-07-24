@@ -3,7 +3,11 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { loadFeedConfig, makeEmbed } from '../src/anticheatFeed.js';
+import {
+  describeFinding,
+  loadFeedConfig,
+  makeEmbed,
+} from '../src/anticheatFeed.js';
 
 test('feed config prefers an environment secret without a tracked default', () => {
   const directory = mkdtempSync(join(tmpdir(), 'anni-ac-feed-'));
@@ -45,7 +49,25 @@ test('feed config has no usable fixed secret when setup is incomplete', () => {
   assert.equal(loaded.apiKey, '');
 });
 
-test('embed uses the shared event ID and marks observation-only output', () => {
+test('known checks are explained in plain language', () => {
+  assert.deepEqual(describeFinding({
+    check: 'grim_simulation',
+    family: 'MOVEMENT',
+  }), {
+    title: 'Unusual movement',
+    detail: 'Movement repeatedly differed from the server physics Grim expected.',
+  });
+  assert.equal(describeFinding({
+    check: 'grim_fastbreak',
+    family: 'MINING',
+  }).title, 'Possible fast breaking');
+  assert.equal(describeFinding({
+    check: 'grim_reach',
+    family: 'COMBAT',
+  }).title, 'Possible extended reach');
+});
+
+test('embed shows only the useful player activity location and evidence', () => {
   const json = makeEmbed({
     eventId: 'E-0000000000000001',
     timestamp: '2026-07-24T00:00:00Z',
@@ -76,11 +98,29 @@ test('embed uses the shared event ID and marks observation-only output', () => {
     explanation: 'Detection-only evidence.',
   }).toJSON();
 
-  assert.match(json.description, /OBSERVE ONLY/);
-  assert.ok(json.fields.some(field =>
-    field.name === 'Event ID'
-      && field.value.includes('E-0000000000000001')));
-  assert.ok(json.fields.some(field =>
-    field.name === 'Engine' && field.value.includes('2.3.73')));
-  assert.match(json.footer.text, /Map: coastal/);
+  assert.equal(json.title, 'MEDIUM | Possible extended reach');
+  assert.match(json.description, /melee attack appeared to connect/);
+  assert.deepEqual(json.fields.map(field => field.name), [
+    'Who',
+    'Where',
+    'Evidence',
+  ]);
+  assert.match(json.fields[0].value, /Player\nRed \| Civilian \| Phase 1/);
+  assert.match(json.fields[1].value, /Coastal\nX 1\.0 \| Y 64\.0 \| Z 2\.0/);
+  assert.match(json.fields[2].value, /2 related flags \| score 8\.0\nPing 50 ms/);
+  assert.match(json.footer.text, /Observation only - no automatic punishment/);
+  assert.match(json.footer.text, /E-0000000000000001/);
+  assert.doesNotMatch(
+    JSON.stringify(json),
+    /UUID|Engine|Trusted Actions|Grim Evidence/,
+  );
+});
+
+test('administrative test alerts have a clear non-accusatory label', () => {
+  const finding = describeFinding({
+    check: 'bridge_test',
+    family: 'MOVEMENT',
+  });
+  assert.equal(finding.title, 'Alert connection test');
+  assert.match(finding.detail, /administrator tested/);
 });

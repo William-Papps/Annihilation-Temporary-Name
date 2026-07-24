@@ -19,6 +19,16 @@ game's perspective: if its service is absent, publishing is a no-op and gameplay
 continues unchanged. Discord-specific code remains confined to `discord-bot`;
 the game, bridge, and Grim have no Discord dependency.
 
+The bridge applies a Discord-only publication policy before aggregation. Real
+events must meet the configured severity, which defaults to `MEDIUM`;
+`Simulation` must also reach the configured decaying evidence score, currently
+16 (roughly four to five closely grouped invalid findings). Local evidence and
+LOW staff observations remain available for calibration. Administrator
+pipeline tests bypass the real-event gate so a broken integration can still be
+diagnosed. The bot converts internal check IDs into non-accusatory plain
+language and displays only severity, activity, player and game context,
+location, a compact evidence summary, and the shared event ID.
+
 ## Modular configuration boundary
 
 `ConfigurationManager` owns the complete operator-configuration bundle. It extracts missing packaged defaults, parses every document into a candidate snapshot, runs file-local and cross-file validators, and only publishes the candidate after every error has been resolved. Runtime systems receive immutable typed settings or dedicated services; they do not retain Bukkit `ConfigurationSection` objects and do not read raw YAML paths.

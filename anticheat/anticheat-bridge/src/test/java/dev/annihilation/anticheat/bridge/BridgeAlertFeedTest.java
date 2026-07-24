@@ -86,7 +86,7 @@ class BridgeAlertFeedTest {
                 new BridgeConfiguration.DiscordSettings(
                         true, "1526791242560569357",
                         dev.annihilation.anticheat.common.evidence.EvidenceSeverity.LOW,
-                        8, 60, false, "", "127.0.0.1", port, SECRET,
+                        16.0D, 8, 60, false, "", "127.0.0.1", port, SECRET,
                         "feed-secret.key"),
                 new BridgeConfiguration.PermissionSettings(
                         "ac.alerts", "ac.verbose", "ac.inspect", "ac.admin"));

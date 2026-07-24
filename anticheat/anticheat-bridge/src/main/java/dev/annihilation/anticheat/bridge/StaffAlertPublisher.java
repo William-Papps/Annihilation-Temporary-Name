@@ -83,12 +83,13 @@ final class StaffAlertPublisher {
         var evidence = event.evidence();
         String aggregated = event.additionalTriggers() == 0L
                 ? "" : " +" + event.additionalTriggers() + " aggregated";
-        return Component.text("[AC OBSERVE] ", NamedTextColor.DARK_AQUA)
+        return Component.text("[AC " + evidence.severity() + "] ",
+                        severityColour(evidence.severity().name()))
                 .append(Component.text(evidence.context().playerName(), NamedTextColor.WHITE))
-                .append(Component.text(" flagged ", NamedTextColor.GRAY))
-                .append(Component.text(friendlyCheck(evidence.finding().checkId()),
-                        severityColour(evidence.severity().name())))
-                .append(Component.text(" [VL " + oneDecimal(evidence.violationLevel())
+                .append(Component.text(" - ", NamedTextColor.GRAY))
+                .append(Component.text(activity(evidence.finding().checkId()),
+                        NamedTextColor.GRAY))
+                .append(Component.text(" [score " + oneDecimal(evidence.violationLevel())
                         + aggregated + "]", NamedTextColor.YELLOW))
                 .hoverEvent(HoverEvent.showText(hover(event)))
                 .clickEvent(ClickEvent.runCommand(
@@ -127,12 +128,20 @@ final class StaffAlertPublisher {
 
     static String friendlyCheck(String id) {
         return switch (id) {
-            case "grim_simulation" -> "Grim Simulation";
-            case "grim_reach" -> "Grim Reach";
-            case "grim_fastbreak" -> "Grim FastBreak";
-            case "bridge_test" -> "Bridge Test Alert";
+            case "grim_simulation" -> "Unusual Movement";
+            case "grim_reach" -> "Possible Extended Reach";
+            case "grim_fastbreak" -> "Possible Fast Breaking";
+            case "bridge_test" -> "Alert Connection Test";
             default -> id.replace('_', ' ');
         };
+    }
+
+    private static String activity(String id) {
+        String friendly = friendlyCheck(id);
+        if (friendly.isEmpty()) {
+            return friendly;
+        }
+        return Character.toLowerCase(friendly.charAt(0)) + friendly.substring(1);
     }
 
     private static NamedTextColor severityColour(String severity) {

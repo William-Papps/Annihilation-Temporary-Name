@@ -2,6 +2,15 @@
 
 Date: 15 July 2026. Scope: the deployed milestone-two live pipeline before correction. This document describes actual code, not intended behavior.
 
+## Current deployment note
+
+The detector described below is retained legacy research and is not deployed.
+The current bridge uses pinned GrimAC 2.3.73. Real Discord output now requires
+at least `MEDIUM` severity, and movement additionally requires decaying evidence
+score 16 by default. Isolated movement findings remain available in local
+evidence and LOW staff observations. This is a provisional noise-reduction
+gate, not completed false-positive calibration.
+
 ## Executive finding
 
 The movement alerts are not reliable. Synthetic replay tests exercised the same simplified assumptions as the simulator and therefore did not establish legitimacy. The dominant failure is that an accepted PacketEvents flying-family packet was treated as one complete Minecraft simulation step even when it omitted position or arrived in the same server tick as another movement packet. The resulting state pair is not necessarily a client-tick pair. A 0.03-block residual then produced evidence, and repeated ordinary mismatches accumulated into staff/Discord alerts.

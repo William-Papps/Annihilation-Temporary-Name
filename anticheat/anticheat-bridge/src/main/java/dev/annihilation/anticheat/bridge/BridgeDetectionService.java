@@ -182,8 +182,18 @@ final class BridgeDetectionService {
         storage.store(evidence);
         Instant now = Instant.now();
         staffAggregator.accept(evidence, now).ifPresent(staffAlerts::publish);
-        if (configuration.get().discord().enabled()) {
-            discordAggregator.accept(evidence, now).ifPresent(outbox::publish);
+        BridgeConfiguration.DiscordSettings discord = configuration.get().discord();
+        if (discord.enabled() && BridgeDiscordAlertPolicy.permits(
+                evidence.severity(),
+                evidence.family(),
+                evidence.violationLevel(),
+                discord,
+                testAlert)) {
+            if (testAlert) {
+                outbox.publish(new AlertEvent(evidence, 0L, now));
+            } else {
+                discordAggregator.accept(evidence, now).ifPresent(outbox::publish);
+            }
         }
         return Optional.of(evidence);
     }

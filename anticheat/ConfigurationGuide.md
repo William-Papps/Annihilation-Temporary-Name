@@ -15,7 +15,10 @@ three exact check names are the only forwarded findings.
   and severity bands.
 - `staff-alerts` controls staff severity, duplicate suppression, and cooldowns.
 - `discord` controls the local outbox and authenticated loopback feed. It never
-  contacts Discord itself.
+  contacts Discord itself. `minimum-severity` defaults to `MEDIUM`, and
+  `movement-minimum-score` defaults to `16.0`; both conditions must pass before
+  a real movement detection enters the Discord feed. Score 16 is approximately
+  four to five closely grouped invalid observations and decays over time.
 - `permissions` defines the project staff nodes.
 
 `/ac reload` validates a full replacement before publishing it. Invalid
@@ -44,6 +47,21 @@ To enable Discord alerts:
    environment secret;
 4. restart or `/ac reload`, then run `/ac testalert <online-player>`.
 
+`/ac testalert` is an administrative pipeline check and is delivered even
+though its synthetic evidence is LOW. All real Discord detections still obey
+`discord.minimum-severity`. LOW events continue to be retained locally and may
+be shown to staff when `staff-alerts.minimum-severity` is LOW.
+
+Discord messages intentionally omit raw UUID, engine/version, trusted-action
+payloads, verbose Grim text, and the full explanation. They show the severity
+and plain-language activity, who, game context, where, an evidence summary, and
+the shared event ID. Use `/ac inspect <player>` or the local evidence JSON when
+the detailed diagnostic record is needed.
+
+In-game staff alerts likewise say `unusual movement`, `possible extended
+reach`, or `possible fast breaking`, show the severity directly, and retain the
+click-to-inspect diagnostic path.
+
 ## Permissions and commands
 
 - `annihilationanticheat.alerts`: receive/toggle observation alerts.
@@ -62,7 +80,8 @@ Commands:
 - `/ac reload`
 - `/ac testalert [online-player]`
 
-All messages say `OBSERVE`; none imply a conviction or punishment.
+Alerts use `possible`/`unusual` language, and their diagnostic hover or footer
+states that they are observation-only. None imply a conviction or punishment.
 
 ## Grim settings
 

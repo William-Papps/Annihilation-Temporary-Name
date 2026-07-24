@@ -15,6 +15,10 @@ punishment, and no automatic punishment exists in the project.
   cheating.
 - Evidence scores and alert thresholds have automated coverage but have not yet
   been tuned from a high-population Annihilation match.
+- The Discord movement gate currently requires decaying evidence score 16. This
+  is a conservative provisional default chosen to suppress isolated natural
+  movement observations; the legitimate and invalid private-server matrix must
+  be completed before treating it as calibrated.
 
 ## Game-integration limits
 

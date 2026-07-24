@@ -29,6 +29,8 @@ discord:
   enabled: false
   channel-id: ""
   minimum-severity: MEDIUM
+  # Simulation must also reach this decaying evidence score before Discord delivery.
+  movement-minimum-score: 16.0
   queue-capacity: 256
   maximum-messages-per-minute: 12
   mention-role-enabled: false

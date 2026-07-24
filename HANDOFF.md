@@ -37,6 +37,9 @@ or after merging a milestone.
 - Added global flag cancellation, no-setback/no-packet-modification permissions,
   bounded evidence storage, staff alerts, an authenticated Discord feed, and
   player-specific Annihilation trusted-action suppression.
+- Reduced Discord anticheat noise: real detections now begin at MEDIUM,
+  movement additionally requires decaying evidence score 16, and compact embeds
+  explain who did what and where in plain language.
 - Updated the local launcher to checksum-pin Grim, deploy only the bridge, and
   remove the obsolete standalone PacketEvents jar.
 - Consolidated the anticheat source, tests, documentation, Gradle wrapper, and
@@ -64,8 +67,9 @@ On 24 July 2026:
 
 - `.\gradlew.bat clean build --console=plain --warning-mode=all` succeeded from a
   cleaned plugin workspace.
-- `npm ci` and all seven Discord notification tests succeeded after the anticheat
-  feed migration.
+- `npm ci` and all nine Discord notification tests succeeded after the
+  plain-language anticheat feed update; dependency audit reported zero
+  vulnerabilities.
 - An isolated Paper 1.21.11 server loaded GrimAC 2.3.73, the bridge, and the
   game plugin together, reported the three-check allowlist and detection-only
   safety state, and shut down cleanly with exit code 0.

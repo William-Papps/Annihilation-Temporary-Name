@@ -67,67 +67,105 @@ function value(input, fallback = 'unknown') {
   return result.length > 1024 ? `${result.slice(0, 1021)}...` : result;
 }
 
+function finiteNumber(input, decimals = 1) {
+  const number = Number(input);
+  return Number.isFinite(number) ? number.toFixed(decimals) : 'unknown';
+}
+
+function friendlyIdentifier(input) {
+  return value(input)
+    .replace(/^minecraft:/i, '')
+    .replaceAll('_', ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, letter => letter.toUpperCase());
+}
+
+function isKnown(input) {
+  return input !== undefined
+    && input !== null
+    && String(input).trim() !== ''
+    && String(input).toLowerCase() !== 'unknown';
+}
+
+export function describeFinding(event) {
+  const identity = `${event.check ?? ''} ${event.family ?? ''}`.toLowerCase();
+  if (identity.includes('bridge_test') || identity.includes('pipeline test')) {
+    return {
+      title: 'Alert connection test',
+      detail: 'An administrator tested the anticheat alert connection for this player.',
+    };
+  }
+  if (identity.includes('reach') || identity.includes('combat')) {
+    return {
+      title: 'Possible extended reach',
+      detail: 'A melee attack appeared to connect from farther away than expected.',
+    };
+  }
+  if (identity.includes('fastbreak') || identity.includes('fast break')
+      || identity.includes('mining')) {
+    return {
+      title: 'Possible fast breaking',
+      detail: 'Blocks appeared to be broken faster than expected for the tool and conditions.',
+    };
+  }
+  if (identity.includes('simulation') || identity.includes('movement')) {
+    return {
+      title: 'Unusual movement',
+      detail: 'Movement repeatedly differed from the server physics Grim expected.',
+    };
+  }
+  return {
+    title: 'Unusual player activity',
+    detail: 'The server recorded repeated activity that needs an administrator to review.',
+  };
+}
+
 export function makeEmbed(event) {
-  const aggregated = event.additionalTriggers > 0
-    ? ` (+${event.additionalTriggers} aggregated)`
+  const severity = String(event.severity ?? 'LOW').toUpperCase();
+  const finding = describeFinding(event);
+  const context = [event.team, event.class, event.phase]
+    .filter(isKnown)
+    .map(friendlyIdentifier);
+  const who = context.length > 0
+    ? `${value(event.player)}\n${context.join(' | ')}`
+    : value(event.player);
+  const place = isKnown(event.map)
+    ? friendlyIdentifier(event.map)
+    : friendlyIdentifier(event.world);
+  const where = `${place}\nX ${finiteNumber(event.x)} | `
+    + `Y ${finiteNumber(event.y)} | Z ${finiteNumber(event.z)}`;
+  const count = Number(event.evidenceCount);
+  const countText = Number.isFinite(count)
+    ? `${count} related ${count === 1 ? 'flag' : 'flags'}`
+    : 'Evidence count unavailable';
+  const grouped = Number(event.additionalTriggers);
+  const groupedText = Number.isFinite(grouped) && grouped > 0
+    ? ` | ${grouped} grouped`
     : '';
-  return new EmbedBuilder()
-    .setTitle(`Annihilation Anticheat — ${value(event.severity)}`)
-    .setColor(colours[event.severity] ?? colours.LOW)
-    .setDescription(
-      `**OBSERVE ONLY** — ${value(event.player)} triggered `
-      + `**${value(event.check)}**${aggregated}`)
+  const ping = Number(event.pingMillis);
+  const pingText = Number.isFinite(ping) ? `\nPing ${Math.round(ping)} ms` : '';
+  const eventId = value(event.eventId ?? event.evidenceId);
+  const timestamp = new Date(event.timestamp);
+  const embed = new EmbedBuilder()
+    .setTitle(`${severity} | ${finding.title}`)
+    .setColor(colours[severity] ?? colours.LOW)
+    .setDescription(`**${value(event.player)}** - ${finding.detail}`)
     .addFields(
-      { name: 'Player', value: value(event.player), inline: true },
-      { name: 'UUID', value: value(event.uuid), inline: true },
-      { name: 'Check', value: value(event.check), inline: true },
+      { name: 'Who', value: who, inline: true },
+      { name: 'Where', value: where, inline: true },
       {
-        name: 'Engine',
-        value: `${value(event.engine)} ${value(event.engineVersion)}`,
-        inline: true,
+        name: 'Evidence',
+        value: `${countText}${groupedText} | score `
+          + `${finiteNumber(event.violationLevel)}${pingText}`,
       },
-      { name: 'Evidence Family', value: value(event.family), inline: true },
-      { name: 'Severity', value: value(event.severity), inline: true },
-      {
-        name: 'Confidence',
-        value: `${Math.round(Number(event.confidence) * 100)}%`,
-        inline: true,
-      },
-      {
-        name: 'Violation Level',
-        value: Number(event.violationLevel).toFixed(1),
-        inline: true,
-      },
-      { name: 'Evidence Count', value: value(event.evidenceCount), inline: true },
-      {
-        name: 'Class / Team / Phase',
-        value: `${value(event.class)} / ${value(event.team)} / ${value(event.phase)}`,
-        inline: true,
-      },
-      {
-        name: 'World / Coordinates',
-        value: `${value(event.world)} @ ${Number(event.x).toFixed(2)}, `
-          + `${Number(event.y).toFixed(2)}, ${Number(event.z).toFixed(2)}`,
-      },
-      {
-        name: 'Connection',
-        value: `Ping ${value(event.pingMillis)} ms • `
-          + `Tick ${Number(event.tickMillis).toFixed(1)} ms`,
-        inline: true,
-      },
-      { name: 'Trusted Actions', value: value(event.trustedActions) },
-      { name: 'Grim Evidence', value: value(event.verbose) },
-      {
-        name: 'Event ID',
-        value: `\`${value(event.eventId ?? event.evidenceId)}\``,
-        inline: true,
-      },
-      { name: 'Explanation', value: value(event.explanation) },
     )
     .setFooter({
-      text: `Match: ${value(event.match)} • Map: ${value(event.map)}`,
-    })
-    .setTimestamp(new Date(event.timestamp));
+      text: `Observation only - no automatic punishment | ${eventId}`,
+    });
+  if (!Number.isNaN(timestamp.getTime())) {
+    embed.setTimestamp(timestamp);
+  }
+  return embed;
 }
 
 function readCursor() {

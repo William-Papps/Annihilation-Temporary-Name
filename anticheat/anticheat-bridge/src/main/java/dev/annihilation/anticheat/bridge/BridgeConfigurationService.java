@@ -138,6 +138,7 @@ final class BridgeConfigurationService {
                 yaml.getBoolean("discord.enabled"),
                 yaml.getString("discord.channel-id", ""),
                 severity(yaml, "discord.minimum-severity"),
+                yaml.getDouble("discord.movement-minimum-score", 16.0D),
                 yaml.getInt("discord.queue-capacity"),
                 yaml.getInt("discord.maximum-messages-per-minute"),
                 yaml.getBoolean("discord.mention-role-enabled"),

@@ -70,6 +70,7 @@ record BridgeConfiguration(
             boolean enabled,
             String channelId,
             EvidenceSeverity minimumSeverity,
+            double movementMinimumScore,
             int queueCapacity,
             int maximumPerMinute,
             boolean mentionRoleEnabled,
@@ -87,6 +88,9 @@ record BridgeConfiguration(
             feedSecret = text(feedSecret, "feedSecret", 256);
             feedSecretFile = text(feedSecretFile, "feedSecretFile", 128);
             if (!"127.0.0.1".equals(feedHost)
+                    || !Double.isFinite(movementMinimumScore)
+                    || movementMinimumScore < 1.0D
+                    || movementMinimumScore > 1_000.0D
                     || queueCapacity < 1 || queueCapacity > 100_000
                     || maximumPerMinute < 1 || maximumPerMinute > 300
                     || feedPort < 1_024 || feedPort > 65_535) {
