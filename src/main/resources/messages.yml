@@ -42,6 +42,14 @@ status:
   phase: '<gold>Phase <phase> - <time></gold>'
   ending: '<red>Ending</red>'
 
+rank:
+  rank-up-private: '<gold>Rank Up!</gold> <gray><old_rank> → <aqua><new_rank></aqua></gray>'
+  rank-up-title: '<gold><bold>Rank Up!</bold></gold>'
+  rank-up-subtitle: '<gray><old_rank> → <aqua><new_rank></aqua></gray>'
+  main-rank-global: '<prefix><player> reached <aqua><new_rank></aqua>!'
+  annihilator-global: '<prefix><light_purple><bold><player> reached Annihilator!</bold></light_purple>'
+  match-cap: '<yellow>You reached this match''s Rank XP cap.</yellow>'
+
 items:
   soulbound: '<red>That item is soulbound.</red>'
   wrong-tool: '<red>You need the correct tool to break that block.</red>'

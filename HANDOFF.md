@@ -31,11 +31,16 @@ or after merging a milestone.
 | Class-item cooldown presentation | `codex/class-item-cooldown-ui` | Ability-only READY state and whole-second countdown implemented across held and rejected-activation feedback; live client check pending | Merge without changing kit mechanics or item identities |
 | Transporter/enchanting playtest fixes | `codex/transporter-enchanting-fixes` | Enemy right-click destruction, redundant incomplete-death cleanup, and full displayed-level enchanting charge implemented; live client check pending | Based on the cooldown-UI branch; merge after that dependency or merge this branch as the combined head |
 | Scout grapple calibration | `codex/scout-grapple-physics` | Owner-calibrated configurable physics and reliable terrain-contact recognition implemented; live movement tuning pending | Based on the Transporter/enchanting branch; use this branch as the combined integration head |
+| Rank progression | `codex/rank-progression` | Separate lifetime Rank XP, match reward sessions, commands, events and schema-3 persistence implemented; clean build and isolated two-boot Paper smoke pass, multiplayer reward verification pending | Based on Scout combined head; high-conflict plugin bootstrap/lifecycle hooks are narrow and documented |
 | Grim anticheat bridge | `codex/anticheat-mvp` | Reporting and targeted Reach/FastBreak prevention implemented; live calibration pending | Source travels with the shared repository; do not deploy its legacy Paper jar |
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
 ## Recently completed
 
+- Added an independent lifetime Rank XP ledger, 22-rank registry, match-scoped
+  anti-farm/contribution/cap accounting, `/rank`, `/rankadmin`, promotion
+  events/presentation, and backward-compatible zero-default persistence without
+  changing kit XP or Minecraft experience.
 - Replaced Scout's prototype curve with a configurable owner-calibrated
   displacement/lift/momentum/clamp profile, trusted server-confirmed terrain
   contact, and a stationary-solid fallback for valid `REEL_IN` variants.

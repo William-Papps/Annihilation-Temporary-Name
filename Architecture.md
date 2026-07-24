@@ -412,6 +412,12 @@ Wizard separates spell selection, impact acquisition, target policy, and world m
 
 `AdminXpCommand` owns the separate administrative currency path. `/givexp` and `/addxp` require the default-operator `annihilation.admin.givexp` permission, resolve only online or previously persisted players, validate positive integer amounts and overflow, update the same local ledger, save synchronously, and notify an online recipient. This keeps permission, parsing, and feedback outside the main command switch while leaving persistence in the existing game adapter.
 
+Rank progression is a separate `long` ledger. `RankDefinition` is the sole ordered threshold registry; `RankService` resolves ranks and interval progress; and `DefaultRankXpService` owns synchronized lifetime `rank_xp` values, persistence requests, structured logging, overflow saturation, cancellable `PlayerRankXpChangeEvent`, observable `PlayerRankUpEvent`, and same-player recursion rejection. Neither this service nor `/rank` references the existing kit-XP map, Bukkit level/experience, experience orbs, or scoreboards. `KitXpCommand` is a behavior-preserving extraction of `/xp` around the original spendable ledger.
+
+`RankMatchService` owns one explicit match snapshot rather than spreading anti-farm state across listeners. Per-player sessions contain earned Rank XP, category breakdown, rewarded kills/assists/defence, Nexus and activity cap progress, repeat-victim windows, result idempotency, and the starting rank. Recent-damage contributions, processed Nexus-hit identities, and death-until-respawn guards are match-owned and cleared at their lifecycle boundaries. The service applies the per-reward policy, Nexus cap, then overall cap before calling `RankXpService`. `RankProgressionListener` is the Paper ingestion adapter for accumulated movement, combat damage, mining, class-item interaction, respawn and logout; the central plugin submits authoritative resolved kills, actual Nexus health loss/destruction, match start, successful result, administrative abort and cleanup.
+
+`RankCommand` and `RankAdminCommand` share `RankPlayerDirectory`, so both support online and persistently known players without blocking name lookup. `RankUpPresentationListener` consumes the committed event for private title/sound feedback and configurable main-rank announcements. A running match snapshots `RankProgressionSettings`; live reload changes presentation and the next match's policy without mutating already-earned session accounting.
+
 Other shared abstractions are introduced as demanded by real classes: packet-level visibility/vanish, movement locks, temporary effects, block ownership/restoration, projectiles, targeting, and holograms.
 
 ## Configuration
@@ -427,6 +433,8 @@ Unknown official values are not assigned arbitrary canonical defaults. The affec
 ## Persistence
 
 Player data is versioned. The first migration preserves current YAML ownership, selected class, and layout data while translating legacy enum names to stable IDs. Reads tolerate old data; successful writes use the new schema. A backup is made before an irreversible schema migration.
+
+Player-data schema 3 adds `players.<uuid>.rank_xp` as a non-negative `long`. A missing field loads as zero. Kit XP remains at the unchanged `.xp` key, and neither it nor the dormant historical `.rankPoints` field is converted into Rank XP. Every accepted Rank XP mutation uses the existing immediate YAML save boundary; synchronized in-memory mutation prevents close-together awards from losing increments.
 
 Runtime objects are not assumed to survive a server restart unless an official mechanic requires it and the implementation explicitly serializes them. Official persistence through player death or class changes is distinct from restart persistence.
 

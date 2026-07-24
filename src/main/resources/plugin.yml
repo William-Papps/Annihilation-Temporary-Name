@@ -23,6 +23,14 @@ commands:
   xp:
     description: Show your XP balance.
     usage: /xp
+  rank:
+    description: Show a persistent Rank XP profile.
+    usage: /rank [player]
+    permission: annihilation.command.rank
+  rankadmin:
+    description: Inspect or modify persistent Rank XP.
+    usage: /rankadmin <get|add|remove|set> <player> [amount]
+    permission: annihilation.rank.admin
   givexp:
     description: Grant local kit-purchase XP to a player.
     usage: /givexp <player> <amount>
@@ -60,6 +68,12 @@ commands:
     usage: /anni <reload|validate|status>
     permission: annihilation.admin.reload
 permissions:
+  annihilation.command.rank:
+    description: Allows viewing persistent Rank XP profiles.
+    default: true
+  annihilation.rank.admin:
+    description: Allows inspecting and modifying persistent Rank XP.
+    default: op
   annihilation.admin.givexp:
     description: Allows granting local kit-purchase XP.
     default: op

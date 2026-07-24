@@ -198,6 +198,7 @@ Phase ids, display names, duration, feature flags, Nexus multiplier, announcemen
 | Current behavior/default | Location | Configurable now | Proposed key | Validation | Reload |
 |---|---|---:|---|---|---|
 | Kill 5 XP, bow kill 12, Nexus hit 10, destroy 50, win 50 | `AnnihilationPlugin:203-207` | No | `progression.yml rewards.*` | Non-negative integer | Live |
+| Lifetime Rank XP rewards, repeat scaling, assist/activity eligibility, Nexus/overall caps and promotion presentation | `rank/*`, authoritative match/Nexus/death hooks | Yes | `progression.yml rank-xp.*` | Typed non-negative rewards, percentages, durations, scales, sound key | Live presentation; policy next match |
 | Standard purchasable class price 15,000 XP; rank unlocks embedded in metadata | class constructors/`LegacyClassCatalog` | No | `classes/<class>.yml unlock` | Typed unlock expression | Live/new purchase |
 | Stats fields and menu layout are embedded | player data and `openStatsGui` | No | `progression.yml statistics.*`, `menus/stats.yml` | Known statistic ids | Live/new view |
 | Cosmetics contain only fixed default/lightning, thunder, two message variants | enums/menu/event methods | No | `menus/cosmetics.yml`, `messages.yml cosmetics.*`, typed cosmetics catalog | Unique ids/valid effects | Live |
@@ -437,4 +438,3 @@ Migration design:
 - Default configuration reproduces the current plugin's behavior and presentation.
 - `ConfigurationGuide.md`, `PROJECT.md` and `Architecture.md` explain ownership, validation, reload and migration.
 - Clean build and complete test suite pass.
-

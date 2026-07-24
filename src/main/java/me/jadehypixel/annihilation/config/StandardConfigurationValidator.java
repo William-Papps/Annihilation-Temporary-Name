@@ -4,6 +4,7 @@ import me.jadehypixel.annihilation.classes.ClassId;
 import me.jadehypixel.annihilation.classes.OfficialClassIds;
 import me.jadehypixel.annihilation.game.GlobalGameplaySettings;
 import me.jadehypixel.annihilation.map.MapConfigurationSettings;
+import me.jadehypixel.annihilation.rank.RankProgressionSettings;
 
 import java.util.HashSet;
 import java.util.List;
@@ -46,6 +47,12 @@ final class StandardConfigurationValidator implements ConfigurationValidator {
         } catch (IllegalArgumentException exception) {
             problems.add(ConfigurationProblem.error("<bundle>", "maps",
                     "Map settings are inconsistent: " + exception.getMessage()));
+        }
+        try {
+            RankProgressionSettings.from(candidate);
+        } catch (IllegalArgumentException exception) {
+            problems.add(ConfigurationProblem.error("<bundle>", "rank-xp",
+                    "Rank progression settings are inconsistent: " + exception.getMessage()));
         }
     }
 

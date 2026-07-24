@@ -81,6 +81,10 @@ final class MessageConfigurationValidator implements ConfigurationValidator {
         schemas.put("nexus.destroyed", Set.of("team", "player"));
         schemas.put("status.countdown", Set.of("seconds"));
         schemas.put("status.phase", Set.of("phase", "time"));
+        schemas.put("rank.rank-up-private", Set.of("old_rank", "new_rank"));
+        schemas.put("rank.rank-up-subtitle", Set.of("old_rank", "new_rank"));
+        schemas.put("rank.main-rank-global", Set.of("player", "new_rank"));
+        schemas.put("rank.annihilator-global", Set.of("player"));
         return Map.copyOf(schemas);
     }
 

@@ -106,6 +106,7 @@ the private Discord development-log channel.
 | [PROJECT.md](PROJECT.md) | Product scope, accuracy policy, current state, and roadmap |
 | [Architecture.md](Architecture.md) | Current technical architecture and extension boundaries |
 | [GameplayAudit.md](GameplayAudit.md) | Official non-class gameplay research and implementation status |
+| [RankProgression.md](RankProgression.md) | Rank XP currency boundary, thresholds, rewards, commands, persistence, and verification |
 | [ConfigurationAudit.md](ConfigurationAudit.md) | Configuration ownership, gaps, and migration decisions |
 | [ClassResearch.md](ClassResearch.md) | Sourced class behavior and implementation evidence |
 | [ImplementedClasses.md](ImplementedClasses.md) | Class completion criteria and current status |
