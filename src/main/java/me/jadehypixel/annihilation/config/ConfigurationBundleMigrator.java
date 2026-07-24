@@ -29,6 +29,7 @@ final class ConfigurationBundleMigrator {
     private static final String SCOUT_CLASS_PHYSICS = "mechanics.grapple.physics";
     private static final String SCOUT_ROOT_PHYSICS = "classes.scout.grapple.physics";
     private static final Map<String, Double> SCOUT_PHYSICS_DEFAULT_MIGRATIONS = Map.of(
+            "horizontal-multiplier", 0.26D,
             "vertical-difference-multiplier", 0.04D,
             "distance-vertical-multiplier", 0.0167D,
             "vertical-boost", 0.15D);
@@ -123,6 +124,7 @@ final class ConfigurationBundleMigrator {
             if (value instanceof Number number
                     && SCOUT_PHYSICS_DEFAULT_MIGRATIONS.containsKey(key)) {
                 double oldDefault = switch (key) {
+                    case "horizontal-multiplier" -> 0.28D;
                     case "vertical-difference-multiplier" -> 0.12D;
                     case "distance-vertical-multiplier" -> 0.05D;
                     case "vertical-boost" -> 0.45D;

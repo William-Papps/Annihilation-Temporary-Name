@@ -276,7 +276,7 @@ public final class ScoutClass implements AnnihilationClass {
         if (event.getState() == PlayerFishEvent.State.FISHING) {
             // Casting is always allowed outside the combat/status restrictions. The short
             // grapple cooldown is checked only when the player reels for a boost.
-            if (showUseBlock(player, false)) {
+            if (showUseBlock(player)) {
                 event.setCancelled(true);
                 event.getHook().remove();
                 return;
@@ -293,7 +293,7 @@ public final class ScoutClass implements AnnihilationClass {
         if (session == null || !session.hook.getUniqueId().equals(event.getHook().getUniqueId())) {
             return;
         }
-        if (showUseBlock(player, false)) {
+        if (showUseBlock(player)) {
             event.setCancelled(true);
             clearGrapple(player.getUniqueId(), true);
             return;
@@ -397,7 +397,7 @@ public final class ScoutClass implements AnnihilationClass {
                 "Grapple must connect to a solid block.", NamedTextColor.RED));
     }
 
-    private boolean showUseBlock(Player player, boolean includeAbilityCooldown) {
+    private boolean showUseBlock(Player player) {
         CooldownKey combatKey = combatTagKey(player.getUniqueId());
         Optional<ScoutRules.GrappleBlockReason> reason = ScoutRules.grappleBlockReason(
                 player.getFireTicks() > 0,
@@ -415,12 +415,6 @@ public final class ScoutClass implements AnnihilationClass {
             return true;
         }
 
-        CooldownKey grappleKey = grappleCooldownKey(player.getUniqueId());
-        if (includeAbilityCooldown && !environment.cooldowns().isReady(grappleKey)) {
-            environment.cooldownDisplay().show(
-                    player, "Grapple", environment.cooldowns().remaining(grappleKey));
-            return true;
-        }
         return false;
     }
 
@@ -429,8 +423,6 @@ public final class ScoutClass implements AnnihilationClass {
         clearGrapple(player.getUniqueId(), true);
         CooldownKey grappleKey = grappleCooldownKey(player.getUniqueId());
         if (!environment.cooldowns().isReady(grappleKey)) {
-            environment.cooldownDisplay().show(
-                    player, "Grapple", environment.cooldowns().remaining(grappleKey));
             return;
         }
         if (hookLocation == null
@@ -568,7 +560,7 @@ public final class ScoutClass implements AnnihilationClass {
                 "minecraft:fishing_rod",
                 1,
                 "Grapple",
-                ClassItemPolicy.standardSoulbound());
+                ClassItemPolicy.utilitySoulbound());
         return ClassLoadout.overlay(
                 ClassLoadout.overlay(common, new ClassLoadout(
                         OfficialClassIds.SCOUT,

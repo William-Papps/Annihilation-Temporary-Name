@@ -112,4 +112,36 @@ class PluginConfigurationMigratorTest {
         assertEquals(0.15D, configuration.getDouble(
                 "classes.scout.grapple.physics.vertical-boost"));
     }
+
+    @Test
+    void versionSixAddsUpwardLiftAndSlightlyReducesTheOldHorizontalDefault() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("config-version", 5);
+        configuration.set(
+                "classes.scout.grapple.physics.horizontal-multiplier", 0.28D);
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+
+        assertEquals(0.26D, configuration.getDouble(
+                "classes.scout.grapple.physics.horizontal-multiplier"));
+        assertEquals(0.06D, configuration.getDouble(
+                "classes.scout.grapple.physics.upward-difference-bonus-multiplier"));
+    }
+
+    @Test
+    void versionSixPreservesCustomHorizontalAndUpwardScoutPhysics() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("config-version", 5);
+        configuration.set(
+                "classes.scout.grapple.physics.horizontal-multiplier", 0.24D);
+        configuration.set(
+                "classes.scout.grapple.physics.upward-difference-bonus-multiplier", 0.08D);
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+
+        assertEquals(0.24D, configuration.getDouble(
+                "classes.scout.grapple.physics.horizontal-multiplier"));
+        assertEquals(0.08D, configuration.getDouble(
+                "classes.scout.grapple.physics.upward-difference-bonus-multiplier"));
+    }
 }

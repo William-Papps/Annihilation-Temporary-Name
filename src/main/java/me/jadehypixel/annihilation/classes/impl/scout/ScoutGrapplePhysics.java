@@ -21,9 +21,11 @@ final class ScoutGrapplePhysics {
                 .subtract(Objects.requireNonNull(playerPosition, "playerPosition"));
         double distance = pull.length();
         ScoutPhysicsSettings checked = Objects.requireNonNull(settings, "settings");
+        double upwardDifference = Math.max(0.0D, pull.getY());
         Vector launch = new Vector(
                 pull.getX() * checked.horizontalMultiplier(),
                 pull.getY() * checked.verticalDifferenceMultiplier()
+                        + upwardDifference * checked.upwardDifferenceBonusMultiplier()
                         + distance * checked.distanceVerticalMultiplier()
                         + checked.verticalBoost(),
                 pull.getZ() * checked.horizontalMultiplier());

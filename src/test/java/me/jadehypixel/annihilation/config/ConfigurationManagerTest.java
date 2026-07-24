@@ -117,7 +117,7 @@ class ConfigurationManagerTest {
     void migratesCustomizedLegacyClassValuesAfterCreatingBackup() throws Exception {
         Files.createDirectories(directory);
         Files.writeString(directory.resolve("config.yml"), """
-                config-version: 5
+                config-version: 6
                 classes:
                   scout:
                     grapple:
@@ -140,7 +140,7 @@ class ConfigurationManagerTest {
     @Test
     void migratesTheBundledCoastalSelectionToSiegeOneVsOne() throws Exception {
         Files.createDirectories(directory);
-        Files.writeString(directory.resolve("config.yml"), "config-version: 5\n",
+        Files.writeString(directory.resolve("config.yml"), "config-version: 6\n",
                 StandardCharsets.UTF_8);
         Files.writeString(directory.resolve(".configuration-bundle-version"), "1\n",
                 StandardCharsets.UTF_8);
@@ -204,6 +204,10 @@ class ConfigurationManagerTest {
         ConfigurationDocument root = migrated.active().require("config.yml");
         assertEquals(0.04D, root.decimal(
                 "classes.scout.grapple.physics.vertical-difference-multiplier"));
+        assertEquals(0.26D, root.decimal(
+                "classes.scout.grapple.physics.horizontal-multiplier"));
+        assertEquals(0.06D, root.decimal(
+                "classes.scout.grapple.physics.upward-difference-bonus-multiplier"));
         assertEquals(0.0167D, root.decimal(
                 "classes.scout.grapple.physics.distance-vertical-multiplier"));
         assertEquals(0.15D, root.decimal(

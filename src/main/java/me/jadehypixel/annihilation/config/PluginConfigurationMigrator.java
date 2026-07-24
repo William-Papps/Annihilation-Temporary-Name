@@ -7,7 +7,7 @@ import java.util.Objects;
 
 /** Applies narrowly scoped migrations to configuration files created by older plugin builds. */
 public final class PluginConfigurationMigrator {
-    public static final int CURRENT_VERSION = 5;
+    public static final int CURRENT_VERSION = 6;
     private static final String VERSION_PATH = "config-version";
     private static final String TRANSPORTER_COOLDOWN_PATH =
             "classes.transporter.travel.cooldown-seconds";
@@ -45,6 +45,11 @@ public final class PluginConfigurationMigrator {
             "classes.scout.grapple.physics.vertical-boost", 0.15D,
             "classes.scout.grapple.physics.momentum-multiplier", 0.5D,
             "classes.scout.grapple.physics.maximum-speed", 2.5D);
+    private static final Map<String, DefaultChange> VERSION_SIX_DEFAULTS = Map.of(
+            "classes.scout.grapple.physics.horizontal-multiplier",
+            new DefaultChange(0.28D, 0.26D));
+    private static final Map<String, Double> VERSION_SIX_ADDITIONS = Map.of(
+            "classes.scout.grapple.physics.upward-difference-bonus-multiplier", 0.06D);
 
     private PluginConfigurationMigrator() {
     }
@@ -106,6 +111,20 @@ public final class PluginConfigurationMigrator {
                 }
             });
             VERSION_FIVE_ADDITIONS.forEach((path, value) -> {
+                if (!checked.contains(path, true)) {
+                    checked.set(path, value);
+                }
+            });
+        }
+        if (version < 6) {
+            VERSION_SIX_DEFAULTS.forEach((path, change) -> {
+                Object value = checked.get(path);
+                if (value instanceof Number number
+                        && Double.compare(number.doubleValue(), change.oldValue()) == 0) {
+                    checked.set(path, change.newValue());
+                }
+            });
+            VERSION_SIX_ADDITIONS.forEach((path, value) -> {
                 if (!checked.contains(path, true)) {
                     checked.set(path, value);
                 }

@@ -1,4 +1,4 @@
-config-version: 5
+config-version: 6
 
 # Class configuration values are added as classes migrate from the legacy implementation.
 # Bundled defaults follow Shotbow except explicitly documented local overrides and are validated at startup.
@@ -674,8 +674,9 @@ classes:
       durability-loss-chance: 0.25
       # Owner-calibrated profile. Shotbow publishes stronger high/distant pulls, not constants.
       physics:
-        horizontal-multiplier: 0.28
+        horizontal-multiplier: 0.26
         vertical-difference-multiplier: 0.04
+        upward-difference-bonus-multiplier: 0.06
         distance-vertical-multiplier: 0.0167
         vertical-boost: 0.15
         momentum-multiplier: 0.5

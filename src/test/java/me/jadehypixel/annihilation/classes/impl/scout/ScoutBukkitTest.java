@@ -105,6 +105,8 @@ class ScoutBukkitTest {
         assertEquals(Material.FISHING_ROD, grapple.getType());
         assertEquals(ScoutClass.GRAPPLE,
                 framework.itemTagger().identify(grapple).orElseThrow());
+        assertFalse(scout.loadout().require(ScoutClass.GRAPPLE)
+                .item().policy().abilityStatusVisible());
         assertNotNull(scoutPlayer.getPotionEffect(PotionEffectType.SPEED));
         assertEquals(0, scoutPlayer.getPotionEffect(PotionEffectType.SPEED).getAmplifier());
         assertTrue(scoutPlayer.getPotionEffect(PotionEffectType.SPEED).isInfinite());

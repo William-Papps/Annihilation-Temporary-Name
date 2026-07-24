@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ScoutGrapplePhysicsTest {
     private static final ScoutPhysicsSettings SETTINGS = new ScoutPhysicsSettings(
-            0.28D, 0.04D, 0.0167D, 0.15D, 0.5D, 2.5D);
+            0.26D, 0.04D, 0.06D, 0.0167D, 0.15D, 0.5D, 2.5D);
 
     @Test
     void aHigherHookProducesAStrongerVerticalLaunch() {
@@ -34,8 +34,8 @@ class ScoutGrapplePhysicsTest {
                 new Vector(0.0D, 0.0D, 1.0D),
                 SETTINGS);
 
-        assertEquals(0.56D, result.getX(), 0.000_001D);
-        assertEquals(0.04D + Math.sqrt(5.0D) * 0.0167D + 0.15D,
+        assertEquals(0.52D, result.getX(), 0.000_001D);
+        assertEquals(0.04D + 0.06D + Math.sqrt(5.0D) * 0.0167D + 0.15D,
                 result.getY(), 0.000_001D);
         assertEquals(0.5D, result.getZ(), 0.000_001D);
     }
@@ -64,6 +64,36 @@ class ScoutGrapplePhysicsTest {
                 SETTINGS);
 
         assertEquals(0.15D, result.getY(), 0.000_001D);
+    }
+
+    @Test
+    void upwardAnchorsReceiveExtraLiftWithoutIncreasingDownwardPull() {
+        ScoutPhysicsSettings noUpwardBonus = new ScoutPhysicsSettings(
+                0.26D, 0.04D, 0.0D, 0.0167D, 0.15D, 0.5D, 2.5D);
+        Vector upward = ScoutGrapplePhysics.launchVelocity(
+                new Vector(0.0D, 64.0D, 0.0D),
+                new Vector(4.0D, 67.0D, 0.0D),
+                new Vector(),
+                SETTINGS);
+        Vector upwardWithoutBonus = ScoutGrapplePhysics.launchVelocity(
+                new Vector(0.0D, 64.0D, 0.0D),
+                new Vector(4.0D, 67.0D, 0.0D),
+                new Vector(),
+                noUpwardBonus);
+        Vector downward = ScoutGrapplePhysics.launchVelocity(
+                new Vector(0.0D, 67.0D, 0.0D),
+                new Vector(4.0D, 64.0D, 0.0D),
+                new Vector(),
+                SETTINGS);
+        Vector downwardWithoutBonus = ScoutGrapplePhysics.launchVelocity(
+                new Vector(0.0D, 67.0D, 0.0D),
+                new Vector(4.0D, 64.0D, 0.0D),
+                new Vector(),
+                noUpwardBonus);
+
+        assertEquals(0.18D, upward.getY() - upwardWithoutBonus.getY(), 0.000_001D);
+        assertEquals(downwardWithoutBonus.getY(), downward.getY(), 0.000_001D);
+        assertTrue(upward.getY() > 0.5D);
     }
 
     @Test

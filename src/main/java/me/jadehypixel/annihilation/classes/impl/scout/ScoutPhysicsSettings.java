@@ -8,6 +8,7 @@ import java.util.Objects;
 public record ScoutPhysicsSettings(
         double horizontalMultiplier,
         double verticalDifferenceMultiplier,
+        double upwardDifferenceBonusMultiplier,
         double distanceVerticalMultiplier,
         double verticalBoost,
         double momentumMultiplier,
@@ -16,11 +17,16 @@ public record ScoutPhysicsSettings(
     static ScoutPhysicsSettings from(ClassConfig config) {
         ClassConfig checked = Objects.requireNonNull(config, "config");
         return new ScoutPhysicsSettings(
-                checked.decimal("grapple.physics.horizontal-multiplier", 0.28D, 0.0D, 10.0D),
+                checked.decimal("grapple.physics.horizontal-multiplier", 0.26D, 0.0D, 10.0D),
                 checked.decimal(
                         "grapple.physics.vertical-difference-multiplier",
                         0.04D,
                         -10.0D,
+                        10.0D),
+                checked.decimal(
+                        "grapple.physics.upward-difference-bonus-multiplier",
+                        0.06D,
+                        0.0D,
                         10.0D),
                 checked.decimal(
                         "grapple.physics.distance-vertical-multiplier",
