@@ -184,6 +184,38 @@ class TransporterBukkitTest {
     }
 
     @Test
+    void enemyRightClickDestroysConnectionEvenWhenInteractionWasCancelled() {
+        Block first = placePortal(0);
+        Block second = placePortal(10);
+        PlayerInteractEvent interaction = new PlayerInteractEvent(
+                enemy,
+                Action.RIGHT_CLICK_BLOCK,
+                new ItemStack(Material.STICK),
+                first,
+                BlockFace.UP,
+                EquipmentSlot.HAND);
+        interaction.setCancelled(true);
+
+        server.getPluginManager().callEvent(interaction);
+
+        assertEquals(Event.Result.DENY, interaction.useInteractedBlock());
+        assertEquals(Material.STONE, first.getType());
+        assertEquals(Material.STONE, second.getType());
+        assertEquals(0, transporter.pairCount());
+    }
+
+    @Test
+    void deathLifecycleAlsoRemovesIncompleteConnection() {
+        Block incomplete = placePortal(0);
+
+        framework.players().deactivate(
+                owner.getUniqueId(), UnequipReason.DEATH);
+
+        assertEquals(Material.STONE, incomplete.getType());
+        assertEquals(0, transporter.pairCount());
+    }
+
+    @Test
     void thirdPlacementCyclesOldestEndpointAndKeepsOnePair() {
         Block first = placePortal(0);
         Block second = placePortal(10);

@@ -22,6 +22,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -79,7 +80,7 @@ final class TransporterPortalAbility implements Listener {
                 this::validateAndRenderPortals);
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlayerInteract(PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK
                 || event.getHand() != EquipmentSlot.HAND
@@ -92,19 +93,30 @@ final class TransporterPortalAbility implements Listener {
         TransporterPortalPair clickedPair = pairAt(clicked).orElse(null);
         boolean holdingMaker = environment.itemTagger().is(event.getItem(), portalMaker);
         if (clickedPair != null) {
+            event.setCancelled(true);
+            TeamId playerTeam = environment.teams().teamOf(player.getUniqueId())
+                    .orElse(null);
+            if (playerTeam != null && !clickedPair.ownerTeam().equals(playerTeam)) {
+                removePair(clickedPair, DestroyCause.ENEMY, true);
+                player.sendActionBar(Component.text(
+                        "Enemy portals destroyed.", NamedTextColor.AQUA));
+                return;
+            }
             if (holdingMaker && clickedPair.ownerId().equals(player.getUniqueId())) {
-                event.setCancelled(true);
                 removePair(clickedPair, DestroyCause.OWNER, true);
                 player.sendActionBar(Component.text(
                         "Portals removed.", NamedTextColor.AQUA));
             } else if (holdingMaker) {
-                event.setCancelled(true);
                 player.sendActionBar(Component.text(
                         "That portal belongs to another Transporter.", NamedTextColor.RED));
             }
             return;
         }
 
+        if (event.useInteractedBlock() == Event.Result.DENY
+                || event.useItemInHand() == Event.Result.DENY) {
+            return;
+        }
         if (!holdingMaker || !environment.activeClassGuard().isActive(
                 player, OfficialClassIds.TRANSPORTER)) {
             return;
@@ -226,8 +238,12 @@ final class TransporterPortalAbility implements Listener {
 
     @EventHandler(priority = EventPriority.LOW)
     public void onPlayerDeath(PlayerDeathEvent event) {
+        onOwnerDeath(event.getPlayer().getUniqueId());
+    }
+
+    void onOwnerDeath(UUID ownerId) {
         TransporterPortalPair pair = pairsByOwner.get(
-                event.getPlayer().getUniqueId());
+                Objects.requireNonNull(ownerId, "ownerId"));
         if (pair != null && !pair.complete()) {
             removePair(pair, DestroyCause.OWNER_DEATH, true);
         }

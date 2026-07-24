@@ -63,6 +63,7 @@ import me.jadehypixel.annihilation.classes.item.InventoryPosition;
 import me.jadehypixel.annihilation.classes.config.SnapshotClassConfigurationSource;
 import me.jadehypixel.annihilation.game.GamePhase;
 import me.jadehypixel.annihilation.game.GlobalGameplaySettings;
+import me.jadehypixel.annihilation.game.EnchantingLevelCharge;
 import me.jadehypixel.annihilation.game.NexusTarget;
 import me.jadehypixel.annihilation.nexus.NexusRepairResult;
 import me.jadehypixel.annihilation.nexus.NexusHealthService;
@@ -132,6 +133,7 @@ import org.bukkit.command.TabExecutor;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -1487,7 +1489,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEnchantItem(EnchantItemEvent event) {
         if (isKitDefaultItem(event.getItem())) {
             event.setCancelled(true);
@@ -1495,8 +1497,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
 
-        int fullLevelCost = Math.max(event.getLevelHint(), event.getExpLevelCost());
-        if (event.getEnchanter().getLevel() < fullLevelCost) {
+        int fullLevelCost = EnchantingLevelCharge.fullCost(
+                event.getLevelHint(), event.getExpLevelCost());
+        int startingLevel = event.getEnchanter().getLevel();
+        if (startingLevel < fullLevelCost) {
             event.setCancelled(true);
             event.getEnchanter().sendActionBar(Component.text("Not enough levels.", NamedTextColor.RED));
             return;
@@ -1508,7 +1512,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         Player enchanter = event.getEnchanter();
         ItemStack enchantedItem = event.getItem();
         Bukkit.getScheduler().runTask(this, () -> {
-            chargeFullEnchantLevelCost(enchanter, fullLevelCost);
+            if (event.isCancelled()) {
+                return;
+            }
+            chargeFullEnchantLevelCost(enchanter, startingLevel, fullLevelCost);
             maybeApplyCustomEnchant(enchanter, enchantedItem, fullLevelCost);
             fillEnchantLapis(inv);
         });
@@ -3112,8 +3119,13 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         return value == null ? 0 : Math.max(0, Math.min(3, value));
     }
 
-    private void chargeFullEnchantLevelCost(Player player, int fullLevelCost) {
-        player.setLevel(Math.max(0, player.getLevel() - fullLevelCost));
+    private void chargeFullEnchantLevelCost(
+            Player player,
+            int startingLevel,
+            int fullLevelCost
+    ) {
+        player.setLevel(EnchantingLevelCharge.remainingLevels(
+                startingLevel, fullLevelCost));
         player.setExp(0.0F);
     }
 

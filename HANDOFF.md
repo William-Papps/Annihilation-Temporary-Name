@@ -29,11 +29,15 @@ or after merging a milestone.
 | Isolated boss arena and portals | Unassigned | Planned | Begin after match/world lifecycle boundaries exist |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
 | Class-item cooldown presentation | `codex/class-item-cooldown-ui` | Ability-only READY state and whole-second countdown implemented across held and rejected-activation feedback; live client check pending | Merge without changing kit mechanics or item identities |
+| Transporter/enchanting playtest fixes | `codex/transporter-enchanting-fixes` | Enemy right-click destruction, redundant incomplete-death cleanup, and full displayed-level enchanting charge implemented; live client check pending | Based on the cooldown-UI branch; merge after that dependency or merge this branch as the combined head |
 | Grim anticheat bridge | `codex/anticheat-mvp` | Reporting and targeted Reach/FastBreak prevention implemented; live calibration pending | Source travels with the shared repository; do not deploy its legacy Paper jar |
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
 ## Recently completed
 
+- Made enemy right-clicks destroy Transporter connections even through denied
+  protected-block interactions, backed incomplete-death cleanup with the class
+  lifecycle, and corrected full-cost enchanting to use the pre-enchant level.
 - Restricted held-item READY/cooldown output to explicitly marked ability
   controllers, excluded passive gear and common utility items, and changed the
   progressive and rejected-activation countdowns to one shared whole-second

@@ -13,6 +13,8 @@ import me.jadehypixel.annihilation.classes.item.ClassLoadout;
 import me.jadehypixel.annihilation.classes.item.CommonLoadoutFactory;
 import me.jadehypixel.annihilation.classes.item.InventoryPosition;
 import me.jadehypixel.annihilation.classes.item.LoadoutEntry;
+import me.jadehypixel.annihilation.classes.lifecycle.ClassPlayerContext;
+import me.jadehypixel.annihilation.classes.lifecycle.UnequipReason;
 import me.jadehypixel.annihilation.classes.object.TerrainMutationProtection;
 import me.jadehypixel.annihilation.classes.unlock.XpPurchase;
 import me.jadehypixel.annihilation.resource.ResourceRegenerationAware;
@@ -135,6 +137,13 @@ public final class TransporterClass implements AnnihilationClass,
     @Override
     public boolean isProtected(Location location) {
         return portals != null && portals.hasEndpointAt(location);
+    }
+
+    @Override
+    public void onUnequip(ClassPlayerContext context, UnequipReason reason) {
+        if (portals != null && reason == UnequipReason.DEATH) {
+            portals.onOwnerDeath(context.playerId());
+        }
     }
 
     @Override
