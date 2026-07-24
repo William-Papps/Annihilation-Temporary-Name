@@ -22,6 +22,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.Vector;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -246,7 +247,7 @@ class ScoutBukkitTest {
     }
 
     @Test
-    void inconsistentInGroundEventWithoutNearbySolidBlockCannotLaunch() {
+    void serverConfirmedInGroundPullDoesNotDependOnBrittleAdjacencyScan() {
         equipGrapple();
         FishHookMock hook = newHook();
         cast(hook, PlayerFishEvent.State.FISHING);
@@ -255,8 +256,25 @@ class ScoutBukkitTest {
         cast(hook, PlayerFishEvent.State.IN_GROUND);
         server.getScheduler().performTicks(1L);
 
-        assertEquals(0.0D, scoutPlayer.getVelocity().lengthSquared(), 0.000_001D);
-        assertEquals(0, framework.cooldowns().activeCount());
+        assertTrue(scoutPlayer.getVelocity().lengthSquared() > 0.0D);
+        assertEquals(1, framework.cooldowns().activeCount());
+        assertFalse(hook.isValid());
+    }
+
+    @Test
+    void reelInUsesSampledStationarySolidContact() {
+        equipGrapple();
+        FishHookMock hook = newHook();
+        cast(hook, PlayerFishEvent.State.FISHING);
+        hook.teleport(new Location(world, 10.0D, 70.0D, 0.0D));
+        hook.setVelocity(new Vector());
+        world.getBlockAt(10, 69, 0).setType(Material.STONE);
+        server.getScheduler().performTicks(1L);
+
+        cast(hook, PlayerFishEvent.State.REEL_IN);
+
+        assertTrue(scoutPlayer.getVelocity().lengthSquared() > 0.0D);
+        assertEquals(1, framework.cooldowns().activeCount());
         assertFalse(hook.isValid());
     }
 

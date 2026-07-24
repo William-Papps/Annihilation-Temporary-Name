@@ -672,6 +672,14 @@ classes:
       combat-tag-seconds: 5
       fall-damage-multiplier: 0.5
       durability-loss-chance: 0.25
+      # Owner-calibrated profile. Shotbow publishes stronger high/distant pulls, not constants.
+      physics:
+        horizontal-multiplier: 0.28
+        vertical-difference-multiplier: 0.12
+        distance-vertical-multiplier: 0.05
+        vertical-boost: 0.45
+        momentum-multiplier: 0.5
+        maximum-speed: 2.5
   alchemist:
     # Current Wiki Tome table and official Nexus/2020 enhanced-potion balance values.
     tome:
