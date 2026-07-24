@@ -70,6 +70,10 @@ After a complete restart:
 6. run `/ac testalert <player>` and match its event ID in staff chat, local JSON,
    and Discord when enabled.
 
+An upgrade from the retired custom engine logs a legacy-config migration and
+creates `plugins/AnnihilationAnticheat/config.legacy-v2.yml`. Retain that backup
+until the new bridge configuration has been reviewed.
+
 If the bridge fails to enable, stop the server and remove Grim until the bridge
 problem is fixed. Do not operate Grim alone under this observation contract.
 

@@ -28,6 +28,7 @@ final class BridgeConfigurationService {
 
     BridgeConfiguration initialize() {
         plugin.saveDefaultConfig();
+        migrateLegacyConfiguration();
         current = load();
         return current;
     }
@@ -50,6 +51,49 @@ final class BridgeConfigurationService {
                     + exception.getMessage());
             return false;
         }
+    }
+
+    private void migrateLegacyConfiguration() {
+        File file = new File(plugin.getDataFolder(), "config.yml");
+        YamlConfiguration yaml = new YamlConfiguration();
+        try {
+            yaml.load(file);
+            if (yaml.contains("observation-only") || !isLegacyConfiguration(yaml)) {
+                return;
+            }
+            Path source = file.toPath();
+            Path backup = availableLegacyBackup(source.getParent());
+            Files.copy(source, backup);
+            plugin.saveResource("config.yml", true);
+            plugin.getLogger().warning(
+                    "Migrated the legacy custom-anticheat config to the detection-only "
+                            + "Grim bridge defaults. Previous config backed up to "
+                            + backup.getFileName() + ".");
+        } catch (IOException | InvalidConfigurationException exception) {
+            throw new IllegalArgumentException(
+                    "legacy config.yml could not be safely migrated", exception);
+        }
+    }
+
+    static boolean isLegacyConfiguration(YamlConfiguration yaml) {
+        return "SHADOW".equalsIgnoreCase(yaml.getString("mode", ""))
+                && (yaml.contains("packet-mailbox-capacity")
+                || yaml.contains("replay-recording")
+                || yaml.getInt("config-version") == 2);
+    }
+
+    private static Path availableLegacyBackup(Path directory) throws IOException {
+        Files.createDirectories(directory);
+        Path candidate = directory.resolve("config.legacy-v2.yml");
+        int suffix = 1;
+        while (Files.exists(candidate)) {
+            candidate = directory.resolve("config.legacy-v2-" + suffix + ".yml");
+            suffix++;
+            if (suffix > 1_000) {
+                throw new IOException("too many legacy configuration backups");
+            }
+        }
+        return candidate;
     }
 
     private BridgeConfiguration load() {

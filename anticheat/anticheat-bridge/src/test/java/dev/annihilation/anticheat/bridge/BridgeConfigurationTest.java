@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.bukkit.configuration.file.YamlConfiguration;
 
 class BridgeConfigurationTest {
     @Test
@@ -39,6 +40,25 @@ class BridgeConfigurationTest {
                 ObservationSafetyListener.NO_SETBACK_PERMISSION);
         assertEquals("grim.nomodifypacket",
                 ObservationSafetyListener.NO_PACKET_MODIFICATION_PERMISSION);
+    }
+
+    @Test
+    void recognizesOnlyTheKnownLegacyShadowConfiguration() {
+        YamlConfiguration legacy = new YamlConfiguration();
+        legacy.set("mode", "SHADOW");
+        legacy.set("config-version", 2);
+        legacy.set("packet-mailbox-capacity", 1_024);
+        assertTrue(BridgeConfigurationService.isLegacyConfiguration(legacy));
+
+        YamlConfiguration unsafe = new YamlConfiguration();
+        unsafe.set("mode", "ENFORCE");
+        unsafe.set("config-version", 2);
+        assertTrue(!BridgeConfigurationService.isLegacyConfiguration(unsafe));
+
+        YamlConfiguration current = new YamlConfiguration();
+        current.set("observation-only", true);
+        current.set("config-version", 1);
+        assertTrue(!BridgeConfigurationService.isLegacyConfiguration(current));
     }
 
     private static BridgeConfiguration configuration(Set<String> allowlist) {

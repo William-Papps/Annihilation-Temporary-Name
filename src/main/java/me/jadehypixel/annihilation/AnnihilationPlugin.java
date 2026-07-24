@@ -437,10 +437,15 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         getCommand("anni").setExecutor(anniAdminCommand);
         getCommand("anni").setTabCompleter(anniAdminCommand);
         getServer().getPluginManager().registerEvents(this, this);
-        getServer().getPluginManager().registerEvents(new AnticheatCompatibilityBridge(this,
-                this::anticheatClassId, () -> anticheatMatchId), this);
         runtimeInitialized = true;
-        startAnticheatContextSync();
+        if (getServer().getPluginManager().isPluginEnabled("AnnihilationAnticheat")) {
+            getServer().getPluginManager().registerEvents(new AnticheatCompatibilityBridge(this,
+                    this::anticheatClassId, () -> anticheatMatchId), this);
+            startAnticheatContextSync();
+        } else {
+            getLogger().warning("AnnihilationAnticheat is unavailable; gameplay remains enabled "
+                    + "without trusted-action publishing.");
+        }
     }
 
     private void activateConfiguration(ConfigurationSnapshot snapshot) {

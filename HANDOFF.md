@@ -41,6 +41,9 @@ or after merging a milestone.
   remove the obsolete standalone PacketEvents jar.
 - Consolidated the anticheat source, tests, documentation, Gradle wrapper, and
   one-click launcher into this shared repository.
+- Fixed the first consolidated deployment regression: legacy SHADOW config is
+  backed up and migrated, and the game now remains enabled when the optional
+  anticheat bridge is unavailable.
 - Initialized and published the repository.
 - Created `main` and the isolated `codex/gameplay-systems` working branch.
 - Excluded private bot state, dependencies, generated output, and unrelated
@@ -66,6 +69,9 @@ On 24 July 2026:
 - An isolated Paper 1.21.11 server loaded GrimAC 2.3.73, the bridge, and the
   game plugin together, reported the three-check allowlist and detection-only
   safety state, and shut down cleanly with exit code 0.
+- The exact live legacy anticheat config was reproduced in isolation; migration,
+  bridge startup, game startup, and clean shutdown all passed. A separate
+  no-anticheat startup also passed without API class-loading errors.
 - `npm audit --audit-level=low` reported zero vulnerabilities after the
   dependency refresh.
 - Local Markdown links and the tracked-file credential scan passed.

@@ -23,6 +23,19 @@ Do not deploy:
 The legacy modules remain in source for regression research. They do not
 participate in the new live flow.
 
+## Configuration migration
+
+On first bridge startup, a recognized legacy `mode: SHADOW` version-2
+configuration is copied to `config.legacy-v2.yml` and replaced with the complete
+detection-only bridge defaults. If that backup name already exists, a numbered
+backup is used. Existing evidence, replay, calibration, and auxiliary YAML files
+are left untouched.
+
+Only the known legacy SHADOW signature is migrated automatically. An unknown
+configuration or an enforcement-like mode is not overwritten and still fails
+closed. This prevents a stale file from disabling the bridge while preserving
+the observation-only safety boundary.
+
 ## Rollback
 
 1. Stop the Paper server.

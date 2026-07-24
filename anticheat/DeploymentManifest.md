@@ -4,8 +4,8 @@ Validated on 24 July 2026 for Paper 1.21.11 and Java 21.
 
 | Component | Version | Origin | Integrity |
 |---|---|---|---|
-| AnnihilationPlugin | 0.1.0 | local build | current verified build SHA-256 `ff30321a404bd30635ed507449240308b927d1fd4bab4ea8a7ede146de50b47a` |
-| AnnihilationAnticheatBridge | 0.1.0-SNAPSHOT | local build | current verified build SHA-256 `4f4dbe4d3811d12f8a0820b5c3cd1d4ebc64ce9767068295e0f3fa6c8df4ad41` |
+| AnnihilationPlugin | 0.1.0 | local build | current verified build SHA-256 `d1ba2dae698b261c21aa47476b24f11b4a30cc03d8bc42565d57c373f3ccdbb5` |
+| AnnihilationAnticheatBridge | 0.1.0-SNAPSHOT | local build | current verified build SHA-256 `f1bb9634739aee45946198bb90a97fd6e9e5762fbe8caaba5aa9e35926e41a59` |
 | GrimAC Bukkit | 2.3.73 | [official Modrinth artifact](https://cdn.modrinth.com/data/LJNGWSvH/versions/1FIGlM6Q/grimac-bukkit-2.3.73.jar) | SHA-256 `a095331a8ba47286b27bdb9b51f0d35ae4a227632a2c50b25cedba85439f1810` |
 | GrimAPI | 1.2.4.0 | Grim embedded runtime / official Grim repository | compile-only; not staged separately |
 | PacketEvents | Grim-embedded | included by the official GrimAC Bukkit jar | no standalone jar |
