@@ -43,6 +43,7 @@ import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
 
 import java.time.Duration;
@@ -91,8 +92,17 @@ public final class ScoutClass implements AnnihilationClass {
     private final ClassLoadout loadout = createLoadout();
     private final Map<UUID, GrappleSession> grapples = new HashMap<>();
     private final Map<UUID, SpeedSession> speedSessions = new HashMap<>();
+    private final ScoutCollisionShapeProvider collisionShapes;
     private ClassEnvironment environment;
     private ScoutSettings settings;
+
+    public ScoutClass() {
+        this(ScoutCollisionShapeProvider.paper());
+    }
+
+    ScoutClass(ScoutCollisionShapeProvider collisionShapes) {
+        this.collisionShapes = Objects.requireNonNull(collisionShapes, "collisionShapes");
+    }
 
     @Override
     public ClassMetadata metadata() {
@@ -305,16 +315,18 @@ public final class ScoutClass implements AnnihilationClass {
             // while Paper still exposes the landed hook location.
             case IN_GROUND -> {
                 event.setCancelled(true);
-                // Paper has already confirmed terrain contact. Trust that server state
-                // rather than rejecting legitimate edge/corner hits with a brittle
-                // neighbouring-block scan.
-                session.attachment = event.getHook().getLocation().clone();
+                session.attachment = nearbyAllowedContact(event.getHook().getLocation())
+                        .orElse(null);
+                if (session.attachment == null) {
+                    rejectUnanchoredGrapple(player);
+                    return;
+                }
                 pullToAttachment(player, session);
             }
             case REEL_IN -> {
                 event.setCancelled(true);
                 if (session.attachment == null) {
-                    nearbySolidContact(event.getHook().getLocation()).ifPresent(
+                    nearbyAllowedContact(event.getHook().getLocation()).ifPresent(
                             attachment -> session.attachment = attachment);
                 }
                 if (session.attachment == null) {
@@ -347,48 +359,51 @@ public final class ScoutClass implements AnnihilationClass {
             clearGrapple(playerId, false);
             return;
         }
-        nearbySolidContact(session.hook.getLocation()).ifPresent(
+        nearbyAllowedContact(session.hook.getLocation()).ifPresent(
                 attachment -> session.attachment = attachment);
     }
 
-    private static Optional<Location> nearbySolidContact(Location hookLocation) {
+    private Optional<Location> nearbyAllowedContact(Location hookLocation) {
         if (hookLocation.getWorld() == null) {
             return Optional.empty();
         }
         Block origin = hookLocation.getBlock();
         double nearestDistanceSquared = Double.POSITIVE_INFINITY;
+        boolean nearestAllowed = false;
         for (int x = -1; x <= 1; x++) {
             for (int y = -1; y <= 1; y++) {
                 for (int z = -1; z <= 1; z++) {
                     Block candidate = origin.getRelative(x, y, z);
-                    if (!candidate.getType().isSolid()) {
+                    Collection<BoundingBox> boxes =
+                            collisionShapes.collisionBoxes(candidate);
+                    if (boxes.isEmpty()) {
                         continue;
                     }
-                    double distanceSquared = squaredDistanceToBlock(
-                            hookLocation, candidate);
-                    if (distanceSquared < nearestDistanceSquared) {
-                        nearestDistanceSquared = distanceSquared;
+                    boolean allowed = ScoutGrappleSurfaceRules.allowsContact(
+                            hookLocation.getX(),
+                            hookLocation.getY(),
+                            hookLocation.getZ(),
+                            boxes);
+                    for (BoundingBox box : boxes) {
+                        double distanceSquared = ScoutGrappleSurfaceRules.distanceSquared(
+                                hookLocation.getX(),
+                                hookLocation.getY(),
+                                hookLocation.getZ(),
+                                box);
+                        if (distanceSquared + 1.0E-7D < nearestDistanceSquared) {
+                            nearestDistanceSquared = distanceSquared;
+                            nearestAllowed = allowed;
+                        } else if (Math.abs(distanceSquared - nearestDistanceSquared)
+                                <= 1.0E-7D) {
+                            nearestAllowed |= allowed;
+                        }
                     }
                 }
             }
         }
-        return nearestDistanceSquared <= CONTACT_SAMPLE_RADIUS_SQUARED
+        return nearestAllowed && nearestDistanceSquared <= CONTACT_SAMPLE_RADIUS_SQUARED
                 ? Optional.of(hookLocation.clone())
                 : Optional.empty();
-    }
-
-    private static double squaredDistanceToBlock(Location point, Block block) {
-        double dx = distanceToInterval(point.getX(), block.getX(), block.getX() + 1.0D);
-        double dy = distanceToInterval(point.getY(), block.getY(), block.getY() + 1.0D);
-        double dz = distanceToInterval(point.getZ(), block.getZ(), block.getZ() + 1.0D);
-        return dx * dx + dy * dy + dz * dz;
-    }
-
-    private static double distanceToInterval(double value, double minimum, double maximum) {
-        if (value < minimum) {
-            return minimum - value;
-        }
-        return value > maximum ? value - maximum : 0.0D;
     }
 
     private void rejectUnanchoredGrapple(Player player) {

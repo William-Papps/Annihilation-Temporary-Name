@@ -56,6 +56,30 @@ class ScoutGrapplePhysicsTest {
     }
 
     @Test
+    void opposingMomentumCannotSendThePlayerBackwardsFromTheHook() {
+        Vector result = ScoutGrapplePhysics.launchVelocity(
+                new Vector(0.0D, 64.0D, 0.0D),
+                new Vector(4.0D, 67.0D, 0.0D),
+                new Vector(-3.0D, 0.0D, 0.0D),
+                SETTINGS);
+
+        assertTrue(result.getX() > 0.0D);
+    }
+
+    @Test
+    void aDirectlyOverheadHookDoesNotRetainHorizontalDrift() {
+        Vector result = ScoutGrapplePhysics.launchVelocity(
+                new Vector(0.0D, 64.0D, 0.0D),
+                new Vector(0.0D, 68.0D, 0.0D),
+                new Vector(-1.0D, 0.0D, 0.5D),
+                SETTINGS);
+
+        assertEquals(0.0D, result.getX(), 0.000_001D);
+        assertEquals(0.0D, result.getZ(), 0.000_001D);
+        assertTrue(result.getY() > 0.0D);
+    }
+
+    @Test
     void closeTerrainContactStillProducesLift() {
         Vector result = ScoutGrapplePhysics.launchVelocity(
                 new Vector(0.0D, 64.0D, 0.0D),

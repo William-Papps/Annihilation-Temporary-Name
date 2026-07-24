@@ -29,11 +29,28 @@ final class ScoutGrapplePhysics {
                         + distance * checked.distanceVerticalMultiplier()
                         + checked.verticalBoost(),
                 pull.getZ() * checked.horizontalMultiplier());
-        launch.add(Objects.requireNonNull(currentVelocity, "currentVelocity").clone()
-                .multiply(checked.momentumMultiplier()));
+        Vector momentum = Objects.requireNonNull(currentVelocity, "currentVelocity").clone()
+                .multiply(checked.momentumMultiplier());
+        preventOpposingHorizontalMomentum(pull, momentum);
+        launch.add(momentum);
         if (launch.lengthSquared() > checked.maximumSpeed() * checked.maximumSpeed()) {
             launch.normalize().multiply(checked.maximumSpeed());
         }
         return launch;
+    }
+
+    private static void preventOpposingHorizontalMomentum(Vector pull, Vector momentum) {
+        Vector horizontalDirection = new Vector(pull.getX(), 0.0D, pull.getZ());
+        if (horizontalDirection.lengthSquared() <= 1.0E-12D) {
+            momentum.setX(0.0D);
+            momentum.setZ(0.0D);
+            return;
+        }
+        horizontalDirection.normalize();
+        double alongHook = momentum.getX() * horizontalDirection.getX()
+                + momentum.getZ() * horizontalDirection.getZ();
+        if (alongHook < 0.0D) {
+            momentum.subtract(horizontalDirection.multiply(alongHook));
+        }
     }
 }
