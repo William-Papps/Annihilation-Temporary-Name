@@ -3,6 +3,7 @@ package me.jadehypixel.annihilation.classes.event;
 import me.jadehypixel.annihilation.classes.AnnihilationClass;
 import me.jadehypixel.annihilation.classes.ClassRegistry;
 import me.jadehypixel.annihilation.classes.PlayerClassService;
+import me.jadehypixel.annihilation.classes.cooldown.CooldownFormatter;
 import me.jadehypixel.annihilation.classes.cooldown.CooldownScope;
 import me.jadehypixel.annihilation.classes.cooldown.CooldownService;
 import me.jadehypixel.annihilation.classes.item.ClassItemDefinition;
@@ -30,6 +31,8 @@ import java.util.UUID;
 
 /** Keeps the selected ability and its cooldown visible while a class item is held. */
 public final class HeldClassItemDisplay implements Listener {
+    private static final CooldownFormatter COOLDOWN_FORMATTER = new CooldownFormatter();
+
     private final ClassRegistry registry;
     private final PlayerClassService players;
     private final ClassItemTagger tagger;
@@ -111,10 +114,9 @@ public final class HeldClassItemDisplay implements Listener {
                     definition.displayName() + " \u2022 Ready",
                     NamedTextColor.GREEN));
         }
-        long seconds = Math.max(1L, (shown.getValue().toMillis() + 999L) / 1_000L);
         return Optional.of(Component.text(
                 definition.displayName() + " \u2022 " + readable(shown.getKey()) + ": "
-                        + seconds + "s",
+                        + COOLDOWN_FORMATTER.remainingText(shown.getValue()),
                 NamedTextColor.RED));
     }
 

@@ -28,7 +28,7 @@ or after merging a milestone.
 | Map package/import/validation | `codex/siege-combat` | Siege 1v1 replacement implemented and isolated boot validated; two-client playtest pending | Coordinate future four-team packages with lobby/match owner |
 | Isolated boss arena and portals | Unassigned | Planned | Begin after match/world lifecycle boundaries exist |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
-| Class-item cooldown presentation | `codex/class-item-cooldown-ui` | Ability-only READY state and whole-second countdown implemented; live client check pending | Merge without changing kit mechanics or item identities |
+| Class-item cooldown presentation | `codex/class-item-cooldown-ui` | Ability-only READY state and whole-second countdown implemented across held and rejected-activation feedback; live client check pending | Merge without changing kit mechanics or item identities |
 | Grim anticheat bridge | `codex/anticheat-mvp` | Reporting and targeted Reach/FastBreak prevention implemented; live calibration pending | Source travels with the shared repository; do not deploy its legacy Paper jar |
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
@@ -36,7 +36,8 @@ or after merging a milestone.
 
 - Restricted held-item READY/cooldown output to explicitly marked ability
   controllers, excluded passive gear and common utility items, and changed the
-  progressive countdown to whole-second ceiling intervals.
+  progressive and rejected-activation countdowns to one shared whole-second
+  ceiling rule.
 - Replaced the bundled Coastal selection with the owner-supplied Siege 1v1
   arena, including verified spawn/Nexus/center anchors, bounded two-region
   packaging, map-generic bootstrap validation, boss-pad configuration, and
