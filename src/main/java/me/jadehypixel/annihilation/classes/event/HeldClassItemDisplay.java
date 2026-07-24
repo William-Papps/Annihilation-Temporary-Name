@@ -15,14 +15,18 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 import java.time.Duration;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 /** Keeps the selected ability and its cooldown visible while a class item is held. */
 public final class HeldClassItemDisplay implements Listener {
@@ -30,6 +34,7 @@ public final class HeldClassItemDisplay implements Listener {
     private final PlayerClassService players;
     private final ClassItemTagger tagger;
     private final CooldownService cooldowns;
+    private final Set<UUID> displaying = new HashSet<>();
 
     public HeldClassItemDisplay(
             Plugin plugin,
@@ -52,6 +57,11 @@ public final class HeldClassItemDisplay implements Listener {
         show(event.getPlayer(), selected);
     }
 
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        displaying.remove(event.getPlayer().getUniqueId());
+    }
+
     private void refreshOnlinePlayers() {
         for (Player player : Bukkit.getOnlinePlayers()) {
             show(player, player.getInventory().getItemInMainHand());
@@ -62,26 +72,56 @@ public final class HeldClassItemDisplay implements Listener {
         Optional<ClassItemId> tagged = tagger.identify(item);
         if (tagged.isEmpty() || players.active(player.getUniqueId())
                 .filter(tagged.get().classId()::equals).isEmpty()) {
+            clear(player);
             return;
         }
         ClassItemId id = tagged.get();
-        String displayName = definition(id).map(ClassItemDefinition::displayName)
-                .orElseGet(() -> readable(id.itemId()));
-        Map<String, Duration> active = cooldowns.activeFor(
-                id.classId(), CooldownScope.PLAYER, player.getUniqueId().toString());
-        Map.Entry<String, Duration> shown = active.entrySet().stream()
-                .filter(entry -> entry.getKey().equals(id.itemId()))
-                .findFirst()
-                .orElseGet(() -> active.entrySet().stream()
-                        .min(Comparator.comparing(Map.Entry::getValue)).orElse(null));
-        if (shown == null) {
-            player.sendActionBar(Component.text(displayName + " • Ready", NamedTextColor.GREEN));
+        Optional<ClassItemDefinition> definition = definition(id);
+        if (definition.isEmpty()) {
+            clear(player);
             return;
         }
-        double seconds = Math.ceil(shown.getValue().toMillis() / 100.0D) / 10.0D;
-        player.sendActionBar(Component.text(
-                displayName + " • " + readable(shown.getKey()) + ": " + seconds + "s",
+        Map<String, Duration> active = cooldowns.activeFor(
+                id.classId(), CooldownScope.PLAYER, player.getUniqueId().toString());
+        Optional<Component> status = status(definition.get(), active);
+        if (status.isEmpty()) {
+            clear(player);
+            return;
+        }
+        displaying.add(player.getUniqueId());
+        player.sendActionBar(status.get());
+    }
+
+    static Optional<Component> status(
+            ClassItemDefinition definition,
+            Map<String, Duration> activeCooldowns
+    ) {
+        Objects.requireNonNull(definition, "definition");
+        Objects.requireNonNull(activeCooldowns, "activeCooldowns");
+        if (!definition.policy().abilityStatusVisible()) {
+            return Optional.empty();
+        }
+        Map.Entry<String, Duration> shown = activeCooldowns.entrySet().stream()
+                .filter(entry -> entry.getKey().equals(definition.id().itemId()))
+                .findFirst()
+                .orElseGet(() -> activeCooldowns.entrySet().stream()
+                        .min(Comparator.comparing(Map.Entry::getValue)).orElse(null));
+        if (shown == null) {
+            return Optional.of(Component.text(
+                    definition.displayName() + " \u2022 Ready",
+                    NamedTextColor.GREEN));
+        }
+        long seconds = Math.max(1L, (shown.getValue().toMillis() + 999L) / 1_000L);
+        return Optional.of(Component.text(
+                definition.displayName() + " \u2022 " + readable(shown.getKey()) + ": "
+                        + seconds + "s",
                 NamedTextColor.RED));
+    }
+
+    private void clear(Player player) {
+        if (displaying.remove(player.getUniqueId())) {
+            player.sendActionBar(Component.empty());
+        }
     }
 
     private Optional<ClassItemDefinition> definition(ClassItemId id) {

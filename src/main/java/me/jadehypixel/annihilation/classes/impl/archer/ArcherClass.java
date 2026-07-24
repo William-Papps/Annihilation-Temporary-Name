@@ -371,7 +371,7 @@ public final class ArcherClass implements AnnihilationClass {
                 Map.of(),
                 false,
                 Optional.of(new PotionItemData("minecraft:healing")),
-                ClassItemPolicy.standardSoulbound());
+                ClassItemPolicy.utilitySoulbound());
         return ClassLoadout.overlay(common, new ClassLoadout(OfficialClassIds.ARCHER, List.of(
                 new LoadoutEntry(bow, new InventoryPosition(4)),
                 new LoadoutEntry(infinityArrow, new InventoryPosition(5)),

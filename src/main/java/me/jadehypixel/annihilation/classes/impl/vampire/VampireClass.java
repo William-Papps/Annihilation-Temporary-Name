@@ -368,7 +368,7 @@ public final class VampireClass implements AnnihilationClass {
                 Map.of(),
                 false,
                 Optional.of(new PotionItemData("minecraft:night_vision")),
-                ClassItemPolicy.standardSoulbound());
+                ClassItemPolicy.utilitySoulbound());
         ClassItemDefinition bloodSense = ClassItemDefinition.simple(
                 BLOOD_SENSE,
                 "minecraft:music_disc_blocks",

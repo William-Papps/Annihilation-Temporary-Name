@@ -7,7 +7,9 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ClassLoadoutTest {
     @Test
@@ -46,6 +48,9 @@ class ClassLoadoutTest {
     @Test
     void policiesAndCollectionsAreImmutable() {
         ClassItemPolicy policy = ClassItemPolicy.standardSoulbound();
+        assertTrue(policy.abilityStatusVisible());
+        assertFalse(ClassItemPolicy.utilitySoulbound().abilityStatusVisible());
+        assertFalse(ClassItemPolicy.passiveSoulbound().abilityStatusVisible());
         ClassItemDefinition item = ClassItemDefinition.simple(
                 ClassItemId.of(OfficialClassIds.CIVILIAN, "craft_o_matic"),
                 "minecraft:brick",

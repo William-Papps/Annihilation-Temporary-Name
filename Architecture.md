@@ -69,7 +69,7 @@ The old `config-version: 4` monolithic class tree remains a compatibility input 
 
 ## July 2026 correction layer
 
-`HeldClassItemDisplay` is the shared action-bar presenter for tagged main-hand class items. It resolves the active class, refreshes every five ticks, and queries player cooldowns through `CooldownService.activeFor`. `ClassItemTagger` assigns every created class item an opaque instance UUID so independently created controllers cannot merge.
+`HeldClassItemDisplay` is the shared action-bar presenter for tagged main-hand ability controllers. It resolves the active class, refreshes every five ticks, and queries player cooldowns through `CooldownService.activeFor`. Only definitions whose `ClassItemPolicy` opts into ability status can publish READY or cooldown text; passive equipment and common usable utilities remain tagged for identity/lifecycle purposes without taking over the action bar. Remaining time is rounded up and rendered in progressive whole-second intervals. The presenter clears only status it previously owned when the player selects another item, so it does not repeatedly erase unrelated action-bar output. `ClassItemTagger` assigns every created class item an opaque instance UUID so independently created controllers cannot merge.
 
 `PlayerClassService.select` also emits `onSelectionChangedAway` when selection moves away from the currently active class. This is separate from `onUnequip` because selection may happen immediately while the replacement loadout waits until respawn. Round objects that must disappear at selection time, currently Tinkerer pads and Bard boxes, use this idempotent hook while retaining their documented death lifetime.
 
@@ -233,6 +233,7 @@ Class items expose policies such as:
 - movable in inventory;
 - retained or restored after death;
 - usable from the main hand, off hand, or either;
+- eligible to present ability readiness and cooldown state while held;
 - usable while silenced, immobilized, in a protected region, or outside a running game.
 
 Inventory layout remains player-configurable. Saved legacy layout keys will be translated when their class migrates.

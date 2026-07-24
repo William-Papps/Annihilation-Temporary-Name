@@ -235,7 +235,7 @@ public final class WarriorClass implements AnnihilationClass {
                 Map.of(),
                 false,
                 Optional.of(new PotionItemData("minecraft:healing")),
-                ClassItemPolicy.standardSoulbound());
+                ClassItemPolicy.utilitySoulbound());
         return ClassLoadout.overlay(common, new ClassLoadout(OfficialClassIds.WARRIOR, List.of(
                 new LoadoutEntry(frenzy, new InventoryPosition(4)),
                 new LoadoutEntry(healingPotion, new InventoryPosition(5)))));
