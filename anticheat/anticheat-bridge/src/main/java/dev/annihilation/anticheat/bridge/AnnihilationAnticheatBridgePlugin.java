@@ -76,10 +76,12 @@ public final class AnnihilationAnticheatBridgePlugin extends JavaPlugin {
                 staffAlerts,
                 storage);
 
-        // Subscribe before players receive any detector state. Every flag is cancelled in the
-        // Grim async event itself; Bukkit enrichment happens later from the bounded queue.
-        subscriber = new GrimFlagSubscriber(this, grim, ingress);
-        safety = new ObservationSafetyListener(this, grim, integration);
+        // Subscribe before players receive detector state. Reach/FastBreak may use Grim's
+        // packet prevention; movement, unrelated flags, and every command remain cancelled.
+        subscriber = new GrimFlagSubscriber(
+                this, grim, ingress, configurationService::current, integration);
+        safety = new ObservationSafetyListener(
+                this, grim, integration, configurationService::current);
         getServer().getPluginManager().registerEvents(safety, this);
         safety.protectOnlinePlayers();
         getServer().getServicesManager().register(
@@ -112,8 +114,9 @@ public final class AnnihilationAnticheatBridgePlugin extends JavaPlugin {
                 ? "authenticated loopback feed enabled"
                 : "disabled; local evidence and staff alerts remain enabled"));
         getLogger().warning(
-                "Grim bridge is active in DETECTION-ONLY mode. Every Grim flag is cancelled; "
-                        + "punishments, setbacks, and packet modification are disabled.");
+                "Grim bridge is active in PREVENT-AND-REPORT mode. Reach/FastBreak packet "
+                        + "prevention is configurable; punishments, commands, and movement "
+                        + "setbacks remain disabled.");
     }
 
     private void reloadBridge() {
@@ -121,6 +124,7 @@ public final class AnnihilationAnticheatBridgePlugin extends JavaPlugin {
             return;
         }
         detection.reloadPolicies();
+        safety.protectOnlinePlayers();
         restartFeed();
     }
 
@@ -141,6 +145,7 @@ public final class AnnihilationAnticheatBridgePlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         closeResources();
+        disableGrim();
     }
 
     private void closeResources() {

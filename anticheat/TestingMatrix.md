@@ -3,7 +3,7 @@
 ## Results recorded 24 July 2026
 
 - Full anticheat `clean build`: passed with `-Xlint:all` and `-Werror`.
-- Bridge tests: 13 passed across 8 suites; 0 failed, errored, or skipped.
+- Bridge tests: 18 passed across 10 suites; 0 failed, errored, or skipped.
 - Full Annihilation plugin `clean build`: passed.
 - Discord bot: 9 tests passed after a clean `npm ci`; dependency audit reported
   zero vulnerabilities.
@@ -25,11 +25,14 @@ detection or false-positive calibration acceptance criteria.
 - Per-player suppression isolation
 - Evidence accumulation and shared event IDs
 - Staff/Discord deduplication and rate limits
+- Sustained notification grouping while raw evidence remains independent
 - Discord MEDIUM severity filtering and movement score gating
 - Local evidence persistence and queue overflow
 - Feed authentication, missing secrets, and health output
 - Configuration validation and reload
-- Defence-in-depth no-setback/no-packet-modification permissions
+- Global no-setback, per-check packet-modification permissions, and total Grim
+  command cancellation
+- Exact Reach/FastBreak prevention policy and pinned config-name exceptions
 - Discord bot parsing, compact plain-language formatting, cursor handling, and
   outage retry
 
@@ -52,6 +55,12 @@ detection or false-positive calibration acceptance criteria.
 - Melee attacks clearly beyond legal range
 - Clearly impossible or accelerated block breaking
 
+For invalid Reach and FastBreak, acceptance now requires both a matching local
+evidence record and cancellation of the invalid hit/digging action. Record the
+first FastBreak action at which Grim's documented 1000 ms buffer begins
+cancelling. For Reach, separately record borderline 3.00–3.03 and clearly
+impossible distance cases.
+
 ## Acceptance evidence
 
 Each accepted scenario records:
@@ -64,5 +73,5 @@ Each accepted scenario records:
 - false-positive/suppression notes.
 
 Automated tests cannot satisfy this live matrix. Until these sessions are
-recorded, the bridge is an observation build, not a calibrated production
-anticheat.
+recorded, the bridge is an uncalibrated prevent-and-report build, not complete
+cheat prevention or a punishment-ready anticheat.

@@ -1,12 +1,14 @@
 # AnnihilationPlugin
 
-## Detection-only anticheat bridge
+## Anticheat reporting and targeted prevention
 
 The tracked `anticheat/` project now has a production-candidate
 bridge around pinned GrimAC 2.3.73. It observes only Grim's exact `Simulation`,
-`Reach`, and `FastBreak` flags, cancels every Grim flag, and globally applies
-Grim's no-setback/no-packet-modification permissions. The former custom
-PacketEvents detector remains as research source but is no longer deployed.
+`Reach`, and `FastBreak` flags. Movement remains report-only; Reach and
+FastBreak use Grim's compensated packet cancellation when enabled. Every Grim
+command, kick, ban, webhook, proxy alert, and setback remains cancelled. Packet
+modification stays denied for every other check. The former custom PacketEvents
+detector remains as research source but is no longer deployed.
 Real Discord detections begin at `MEDIUM`. Movement additionally has to reach a
 decaying evidence score of 16, roughly four to five closely grouped invalid
 findings,
@@ -15,14 +17,16 @@ Discord. Discord embeds use plain-language movement, reach, and fast-breaking
 descriptions with only the player, match context, location, severity, evidence
 summary, and shared event ID.
 In-game staff alerts use the same plain-language activity names and state the
-severity directly.
+severity directly. Every raw finding is still persisted, while sustained
+findings are combined into a first alert and one grouped summary instead of
+flooding staff chat.
 
 This plugin continues to publish class, team, phase, match, exact accepted
 teleports and velocities, and exact infinite-resource replacement actions
 through the optional typed API. Applicable player-specific actions suppress
-only their matching detection family. There are no kicks, bans, setbacks, or
-punishment commands. Private cheat-client and full-match calibration remain
-incomplete; see `anticheat/DeploymentGuide.md`,
+only their matching detection family. There are no kicks, bans, movement
+setbacks, or punishment commands. Private cheat-client and full-match
+calibration remain incomplete; see `anticheat/DeploymentGuide.md`,
 `anticheat/CheckAllowlist.md`, and `anticheat/TestingMatrix.md`.
 
 AnnihilationPlugin is a Paper reimplementation of Shotbow's Annihilation. The project aims to reproduce the current official game and all 40 current classes as closely as Paper permits, while keeping class behavior isolated, configurable, testable, and easy to extend.

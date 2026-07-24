@@ -1,7 +1,8 @@
 # Known Limitations
 
-This is a detection-only observation build. It is not calibrated for automatic
-punishment, and no automatic punishment exists in the project.
+This is a prevent-and-report build. It is not calibrated for automatic
+punishment, and no automatic punishment exists in the project. Movement remains
+report-only.
 
 ## Detection limits
 
@@ -19,6 +20,17 @@ punishment, and no automatic punishment exists in the project.
   is a conservative provisional default chosen to suppress isolated natural
   movement observations; the legitimate and invalid private-server matrix must
   be completed before treating it as calibrated.
+- Reach prevention is not mathematically total. Pinned Grim explicitly notes
+  that packet ordering can allow borderline 3.00–3.03-block hits even though
+  they may later be reported. Clearly impossible hits use compensated packet
+  cancellation.
+- FastBreak intentionally waits for more than 1000 ms of accumulated timing
+  advantage before cancelling. Early suspicious breaks can therefore complete
+  while Grim builds conservative evidence; confirmed subsequent actions are
+  cancelled and logged.
+- Targeted prevention has automated policy coverage but has not yet completed
+  the real-client valid/invalid matrix. It must not be described as complete
+  cheat prevention.
 
 ## Game-integration limits
 

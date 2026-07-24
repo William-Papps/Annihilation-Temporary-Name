@@ -9,6 +9,7 @@ final class GrimFlagIngress {
     private final ArrayBlockingQueue<GrimFlagObservation> queue;
     private final AtomicLong totalFlags = new AtomicLong();
     private final AtomicLong cancelledFlags = new AtomicLong();
+    private final AtomicLong nativeHandledFlags = new AtomicLong();
     private final AtomicLong ignoredFlags = new AtomicLong();
     private final AtomicLong droppedFlags = new AtomicLong();
 
@@ -19,9 +20,13 @@ final class GrimFlagIngress {
         queue = new ArrayBlockingQueue<>(capacity);
     }
 
-    void recordCancelled() {
+    void recordFlag(boolean cancelled) {
         totalFlags.incrementAndGet();
-        cancelledFlags.incrementAndGet();
+        if (cancelled) {
+            cancelledFlags.incrementAndGet();
+        } else {
+            nativeHandledFlags.incrementAndGet();
+        }
     }
 
     void recordIgnored() {
@@ -44,10 +49,11 @@ final class GrimFlagIngress {
     }
 
     Snapshot snapshot() {
-        return new Snapshot(totalFlags.get(), cancelledFlags.get(), ignoredFlags.get(),
-                droppedFlags.get(), queue.size());
+        return new Snapshot(totalFlags.get(), cancelledFlags.get(), nativeHandledFlags.get(),
+                ignoredFlags.get(), droppedFlags.get(), queue.size());
     }
 
-    record Snapshot(long total, long cancelled, long ignored, long dropped, int queued) {
+    record Snapshot(long total, long cancelled, long nativeHandled, long ignored,
+                    long dropped, int queued) {
     }
 }

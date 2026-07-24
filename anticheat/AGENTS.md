@@ -10,11 +10,15 @@ These instructions apply to the entire `AnnihilationAnticheat` project.
 - Do not deploy `anticheat-paper` or a standalone PacketEvents jar. The former
   custom engine is retained only for research/regression.
 - The only forwarded checks are exact `Simulation`, `Reach`, and `FastBreak`.
-- Every Grim flag must remain cancelled. Global no-setback and
-  no-packet-modification protection must remain active.
-- Never add bans, kicks, freezes, teleports, setbacks, packet cancellation,
-  punishment commands, or automatic enforcement without a separately approved
-  milestone.
+- `Simulation` and every unrelated Grim flag must remain cancelled. Only exact
+  `Reach` and `FastBreak` may complete when their targeted prevention setting is
+  enabled.
+- Global no-setback protection must remain active. Per-check packet
+  modification must be denied for every check except configured `Reach` and
+  `FastBreak`.
+- Every Grim command event must remain cancelled. Never add bans, kicks,
+  freezes, teleports, movement setbacks, punishment commands, or broader
+  automatic enforcement without a separately approved milestone.
 
 ## Integration and safety
 

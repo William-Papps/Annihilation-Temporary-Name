@@ -12,6 +12,7 @@ record BridgeConfiguration(
         EvidenceSettings evidence,
         StaffAlertSettings staffAlerts,
         DiscordSettings discord,
+        PreventionSettings prevention,
         PermissionSettings permissions) {
 
     BridgeConfiguration {
@@ -27,6 +28,7 @@ record BridgeConfiguration(
         Objects.requireNonNull(evidence, "evidence");
         Objects.requireNonNull(staffAlerts, "staffAlerts");
         Objects.requireNonNull(discord, "discord");
+        Objects.requireNonNull(prevention, "prevention");
         Objects.requireNonNull(permissions, "permissions");
     }
 
@@ -96,6 +98,16 @@ record BridgeConfiguration(
                     || feedPort < 1_024 || feedPort > 65_535) {
                 throw new IllegalArgumentException("invalid Discord feed settings");
             }
+        }
+    }
+
+    record PreventionSettings(boolean reach, boolean fastBreak) {
+        boolean enabled(DetectionFamily family) {
+            return switch (family) {
+                case MOVEMENT -> false;
+                case REACH -> reach;
+                case FAST_BREAK -> fastBreak;
+            };
         }
     }
 

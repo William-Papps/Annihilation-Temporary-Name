@@ -1,28 +1,39 @@
 # Configuration Guide
 
 The bridge creates
-`plugins/AnnihilationAnticheat/config.yml`. Its default configuration is
-development-friendly: staff alerts begin at LOW, Discord is disabled, and the
-three exact check names are the only forwarded findings.
+`plugins/AnnihilationAnticheat/config.yml`. Its default configuration stores
+all three exact forwarded findings, groups staff notifications, leaves Discord
+disabled, and enables targeted Reach/FastBreak prevention.
 
 ## Bridge settings
 
-- `observation-only` must be `true`; any other value is rejected.
+- `automatic-punishments` must be `false`; any other value is rejected. Legacy
+  `observation-only: true` remains accepted during migration.
 - `flag-queue-capacity` bounds async Grim-to-Paper ingestion.
 - `maximum-drain-per-tick` bounds main-thread enrichment.
 - `allowlist` must contain only `Simulation`, `Reach`, and/or `FastBreak`.
 - `evidence` controls bounded retention, asynchronous persistence, score decay,
   and severity bands.
-- `staff-alerts` controls staff severity, duplicate suppression, and cooldowns.
+- `staff-alerts` controls staff severity and grouping. Defaults store every raw
+  finding but use 10-second duplicate/player windows and a 15-second check
+  cooldown for notification summaries.
 - `discord` controls the local outbox and authenticated loopback feed. It never
   contacts Discord itself. `minimum-severity` defaults to `MEDIUM`, and
   `movement-minimum-score` defaults to `16.0`; both conditions must pass before
   a real movement detection enters the Discord feed. Score 16 is approximately
   four to five closely grouped invalid observations and decays over time.
 - `permissions` defines the project staff nodes.
+- `prevention.reach` and `prevention.fast-break` independently enable Grim's
+  native compensated cancellation. Neither setting enables punishment.
 
 `/ac reload` validates a full replacement before publishing it. Invalid
 configuration leaves the previous snapshot active.
+
+On startup, bridge config version 1 is backed up as
+`config.bridge-v1.yml` and migrated to version 2. Only the unchanged former
+2.5/3/5-second notification defaults become 10/10/15 seconds; customized
+cooldowns are preserved. Reach and FastBreak prevention default on, and
+automatic punishment remains off.
 
 ## Feed authentication
 
@@ -60,7 +71,9 @@ the detailed diagnostic record is needed.
 
 In-game staff alerts likewise say `unusual movement`, `possible extended
 reach`, or `possible fast breaking`, show the severity directly, and retain the
-click-to-inspect diagnostic path.
+click-to-inspect diagnostic path. A sustained stream emits an initial alert and
+a later `+N aggregated` summary; every underlying finding remains in local
+evidence.
 
 ## Permissions and commands
 
@@ -87,8 +100,9 @@ states that they are observation-only. None imply a conviction or punishment.
 
 Keep Grim's native punishments, webhooks, and staff alerts disabled for this
 deployment. Do not grant native Grim alert permissions to staff. The bridge
-cancels all flags and applies `grim.nosetback`/`grim.nomodifypacket` globally,
-but an operator must not weaken that safety boundary.
+cancels every command event, applies `grim.nosetback` globally, and denies
+packet modification per check except configured Reach/FastBreak. An operator
+must not weaken that safety boundary.
 
 Do not install a separate PacketEvents jar. Grim 2.3.73 includes its packet
 library internally.

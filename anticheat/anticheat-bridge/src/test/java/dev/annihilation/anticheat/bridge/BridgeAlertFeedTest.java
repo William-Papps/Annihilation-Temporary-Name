@@ -88,6 +88,7 @@ class BridgeAlertFeedTest {
                         dev.annihilation.anticheat.common.evidence.EvidenceSeverity.LOW,
                         16.0D, 8, 60, false, "", "127.0.0.1", port, SECRET,
                         "feed-secret.key"),
+                new BridgeConfiguration.PreventionSettings(true, true),
                 new BridgeConfiguration.PermissionSettings(
                         "ac.alerts", "ac.verbose", "ac.inspect", "ac.admin"));
     }

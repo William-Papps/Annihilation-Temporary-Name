@@ -16,16 +16,37 @@ The stable artifact embeds GrimAPI `1.2.4.0` and a shaded PacketEvents
 dependency. A separate PacketEvents plugin must therefore not be installed
 for this deployment.
 
-## Forwarded checks
+## Forwarded checks and action policy
 
-| Exact Grim name | Family | Initial status | Reason |
+| Exact Grim name | Family | Action | Reason |
 |---|---|---|---|
-| `Simulation` | Movement | Observe | Grim's compensated movement prediction is the narrow initial signal for impossible speed/flight movement. |
-| `Reach` | Combat | Observe | Grim reconstructs compensated entity positions and the current interaction-range rules. |
-| `FastBreak` | Mining | Observe | Grim tracks client digging order and compensated block/tool state. |
+| `Simulation` | Movement | Report only | Grim's compensated movement prediction is the narrow initial signal for impossible speed/flight movement. Movement flags remain cancelled and cannot modify packets or setback players. |
+| `Reach` | Combat | Prevent and report | Grim reconstructs compensated entity positions and the current interaction-range rules. Its `block-impossible-hits` path cancels attacks known to be impossible. |
+| `FastBreak` | Mining | Prevent and report | Grim tracks client digging order and compensated block/tool state, then cancels a digging action after its conservative accumulated timing buffer flags. |
 
 Matching is exact and case-insensitive after trimming. Prefix, substring, and
 display-name matching are prohibited.
+
+## Pinned prevention source audit
+
+Reviewed 24 July 2026 against source commit
+`879d566c05bc6b03918c5f24bb5da1a209352b99`:
+
+- [`Reach.java`](https://github.com/GrimAnticheat/Grim/blob/v2.3.73/common/src/main/java/ac/grim/grimac/checks/impl/combat/Reach.java)
+  cancels known-impossible interaction packets when packet modification and
+  `Reach.block-impossible-hits` are enabled. Its source explicitly notes that
+  packet ordering can allow borderline 3.00–3.03-block hits.
+- [`FastBreak.java`](https://github.com/GrimAnticheat/Grim/blob/v2.3.73/common/src/main/java/ac/grim/grimac/checks/impl/breaking/FastBreak.java)
+  cancels the digging action only after the accumulated break-time or
+  inter-break-delay advantage exceeds 1000 ms.
+- [`Check.java`](https://github.com/GrimAnticheat/Grim/blob/v2.3.73/common/src/main/java/ac/grim/grimac/checks/Check.java)
+  shows that cancelling `FlagEvent` makes `flagAndAlert` return false. Reach and
+  FastBreak flags therefore have to complete for their native cancellation path
+  to run.
+- [`PunishmentManager.java`](https://github.com/GrimAnticheat/Grim/blob/v2.3.73/common/src/main/java/ac/grim/grimac/manager/PunishmentManager.java)
+  exposes every configured alert, log, webhook, proxy action, and arbitrary
+  command through cancellable `CommandExecuteEvent`. The bridge cancels all of
+  those events.
 
 ## Explicitly excluded
 
@@ -35,12 +56,15 @@ display-name matching are prohibited.
 check are not forwarded in this milestone.
 
 They may still execute inside an unmodified Grim installation. The bridge
-cancels every Grim flag and applies the global no-setback/no-packet-modification
-permissions, but only the three allowlisted names become project evidence.
+cancels their flags and denies their per-check packet modification permission;
+only the three allowlisted names become project evidence.
 
-## Promotion rule
+## Prevention boundary
 
-No check is enforcement eligible. Changing an allowlist entry requires:
+This milestone authorizes action cancellation only for exact Reach and
+FastBreak. It does not authorize punishment. Every Grim command event and every
+setback remains cancelled. Expanding prevention or changing the allowlist
+requires:
 
 1. source review against the pinned Grim version;
 2. automated mapping/filter coverage;

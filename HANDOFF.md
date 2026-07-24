@@ -16,8 +16,8 @@ or after merging a milestone.
   the owner
 - Local `/devlog` tools: require `DEVLOG_CHANNEL_ID` in the untracked bot
   `.env`
-- Anticheat: tracked under `anticheat/`; detection-only Grim bridge is the
-  deployment artifact
+- Anticheat: tracked under `anticheat/`; the Grim reporting/targeted-prevention
+  bridge is the deployment artifact
 
 ## Current ownership
 
@@ -28,7 +28,7 @@ or after merging a milestone.
 | Map package/import/validation | Unassigned | Planned | Coordinate manifest types with lobby/match owner |
 | Isolated boss arena and portals | Unassigned | Planned | Begin after match/world lifecycle boundaries exist |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
-| Grim detection-only anticheat bridge | `codex/anticheat-mvp` | Automated/smoke verified; live calibration pending | Source travels with the shared repository; do not deploy its legacy Paper jar |
+| Grim anticheat bridge | `codex/anticheat-mvp` | Reporting and targeted Reach/FastBreak prevention implemented; live calibration pending | Source travels with the shared repository; do not deploy its legacy Paper jar |
 
 ## Recently completed
 
@@ -40,6 +40,9 @@ or after merging a milestone.
 - Reduced Discord anticheat noise: real detections now begin at MEDIUM,
   movement additionally requires decaying evidence score 16, and compact embeds
   explain who did what and where in plain language.
+- Grouped sustained findings in staff/Discord notifications while retaining
+  every raw evidence record, and enabled Grim's compensated Reach/FastBreak
+  packet cancellation without enabling commands, kicks, bans, or setbacks.
 - Updated the local launcher to checksum-pin Grim, deploy only the bridge, and
   remove the obsolete standalone PacketEvents jar.
 - Consolidated the anticheat source, tests, documentation, Gradle wrapper, and
@@ -70,6 +73,8 @@ On 24 July 2026:
 - `npm ci` and all nine Discord notification tests succeeded after the
   plain-language anticheat feed update; dependency audit reported zero
   vulnerabilities.
+- The targeted-prevention update passed all 18 bridge tests across 10 suites
+  and the complete 53-task clean Gradle build.
 - An isolated Paper 1.21.11 server loaded GrimAC 2.3.73, the bridge, and the
   game plugin together, reported the three-check allowlist and detection-only
   safety state, and shut down cleanly with exit code 0.

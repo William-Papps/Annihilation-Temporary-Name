@@ -10,14 +10,16 @@ class GrimFlagIngressTest {
     @Test
     void queueIsBoundedAndCountsDroppedAndIgnoredFlags() {
         GrimFlagIngress ingress = new GrimFlagIngress(1);
-        ingress.recordCancelled();
+        ingress.recordFlag(true);
+        ingress.recordFlag(false);
         ingress.recordIgnored();
         ingress.offer(observation());
         ingress.offer(observation());
 
         GrimFlagIngress.Snapshot snapshot = ingress.snapshot();
-        assertEquals(1L, snapshot.total());
+        assertEquals(2L, snapshot.total());
         assertEquals(1L, snapshot.cancelled());
+        assertEquals(1L, snapshot.nativeHandled());
         assertEquals(1L, snapshot.ignored());
         assertEquals(1L, snapshot.dropped());
         assertEquals(1, snapshot.queued());
@@ -34,6 +36,7 @@ class GrimFlagIngressTest {
                 "offset=0.25",
                 1.0D,
                 50,
+                false,
                 false,
                 "2.3.73",
                 Instant.EPOCH);

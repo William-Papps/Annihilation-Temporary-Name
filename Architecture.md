@@ -6,13 +6,16 @@ Discord integration remains outside the Paper runtime under `discord-bot`. The l
 
 Repository push delivery is deliberately independent of the Minecraft server and local bot uptime. `.github/workflows/discord-devlog.yml` runs on every pushed branch, reads commit metadata with GitHub's short-lived workflow token, creates one plain-language embed per commit, and sends it through Discord's REST API using the same bot identity. The workflow uses repository secrets for the bot token and destination channel, suppresses Discord mentions, honors `[skip devlog]`, and checks recent channel history by commit URL to avoid duplicate posts on workflow reruns. Commit bodies are authoritative human-readable explanations; a pure, tested formatter falls back to changed-area descriptions when the body is absent.
 
-## Detection-only anticheat integration
+## Anticheat reporting and targeted prevention
 
 The game has an API-only composite-build dependency on the tracked
 `anticheat/` project and declares its bridge as a soft runtime
 dependency. The deployed detector is GrimAC 2.3.73; the project bridge cancels
-all Grim flag events and forwards only `Simulation`, `Reach`, and `FastBreak`
-into bounded evidence and alert pipelines. A ten-tick context task publishes
+movement and unrelated flag events, while configured Reach and FastBreak events
+may complete so Grim can cancel the invalid action. Every Grim command event is
+cancelled independently, and per-check permissions deny packet modification to
+every other check. Only `Simulation`, `Reach`, and `FastBreak` enter bounded
+evidence and alert pipelines. A ten-tick context task publishes
 each online player's active class, team, game phase, and per-round match ID
 through Bukkit's services manager. The anticheat remains optional from the
 game's perspective: if its service is absent, publishing is a no-op and gameplay
@@ -28,6 +31,13 @@ pipeline tests bypass the real-event gate so a broken integration can still be
 diagnosed. The bot converts internal check IDs into non-accusatory plain
 language and displays only severity, activity, player and game context,
 location, a compact evidence summary, and the shared event ID.
+
+Raw evidence persistence happens before notification aggregation. Staff
+defaults use a 10-second duplicate window, a 10-second per-player cooldown, and
+a 15-second per-check cooldown. Continuous findings therefore produce an
+initial alert and a later count summary rather than one chat line per flag;
+Discord applies the same bounded aggregation while local JSON retains every
+accepted finding.
 
 ## Modular configuration boundary
 

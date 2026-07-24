@@ -13,6 +13,7 @@ record GrimFlagObservation(
         double reportedViolations,
         int transactionPing,
         boolean experimental,
+        boolean nativePreventionEnabled,
         String engineVersion,
         Instant observedAt) {
 

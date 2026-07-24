@@ -114,6 +114,7 @@ final class BridgeDetectionService {
                 1.0D,
                 player.getPing(),
                 false,
+                false,
                 "bridge-" + bridgeVersion,
                 Instant.now());
         return process(observation, true).orElseThrow();
@@ -143,7 +144,9 @@ final class BridgeDetectionService {
         String explanation = testAlert
                 ? "Administrator-generated pipeline test; no player behavior was evaluated."
                 : "Grim " + observation.checkName() + " reported: " + observation.verbose()
-                + ". The bridge cancelled the Grim flag and recorded observation-only evidence.";
+                + (observation.nativePreventionEnabled()
+                ? ". Targeted packet prevention was enabled; the bridge recorded the evidence."
+                : ". The bridge cancelled the Grim flag and recorded evidence only.");
         EvidenceRecord record = new EvidenceRecord(
                 playerKey,
                 checkId,
@@ -172,8 +175,12 @@ final class BridgeDetectionService {
                 noReplay,
                 CheckMaturity.EXPERIMENTAL,
                 observation.family().evidenceFamily(),
-                "observation-only; setback disabled",
-                "packet modification disabled",
+                observation.nativePreventionEnabled()
+                        ? "targeted packet prevention enabled; setback disabled"
+                        : "evidence only; setback disabled",
+                observation.nativePreventionEnabled()
+                        ? "Reach/FastBreak packet cancellation enabled"
+                        : "packet modification disabled",
                 testAlert ? "AnnihilationAnticheatBridge" : "GrimAC",
                 observation.engineVersion(),
                 observation.verbose());

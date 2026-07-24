@@ -29,6 +29,7 @@ final class BridgeConfigurationService {
     BridgeConfiguration initialize() {
         plugin.saveDefaultConfig();
         migrateLegacyConfiguration();
+        migrateBridgeV1Configuration();
         current = load();
         return current;
     }
@@ -66,8 +67,8 @@ final class BridgeConfigurationService {
             Files.copy(source, backup);
             plugin.saveResource("config.yml", true);
             plugin.getLogger().warning(
-                    "Migrated the legacy custom-anticheat config to the detection-only "
-                            + "Grim bridge defaults. Previous config backed up to "
+                    "Migrated the legacy custom-anticheat config to the Grim bridge "
+                            + "defaults. Previous config backed up to "
                             + backup.getFileName() + ".");
         } catch (IOException | InvalidConfigurationException exception) {
             throw new IllegalArgumentException(
@@ -82,12 +83,67 @@ final class BridgeConfigurationService {
                 || yaml.getInt("config-version") == 2);
     }
 
+    private void migrateBridgeV1Configuration() {
+        File file = new File(plugin.getDataFolder(), "config.yml");
+        YamlConfiguration yaml = new YamlConfiguration();
+        try {
+            yaml.load(file);
+            if (!migrateBridgeV1(yaml)) {
+                return;
+            }
+            Path source = file.toPath();
+            Path backup = availableBackup(source.getParent(), "config.bridge-v1");
+            Files.copy(source, backup);
+            yaml.save(file);
+            plugin.getLogger().warning(
+                    "Migrated bridge config version 1 to version 2. Previous config "
+                            + "backed up to " + backup.getFileName() + ".");
+        } catch (IOException | InvalidConfigurationException exception) {
+            throw new IllegalArgumentException(
+                    "bridge config version 1 could not be safely migrated", exception);
+        }
+    }
+
+    static boolean migrateBridgeV1(YamlConfiguration yaml) {
+        if (yaml.getInt("config-version") != 1
+                || !yaml.getBoolean("observation-only")) {
+            return false;
+        }
+        yaml.set("config-version", 2);
+        yaml.set("automatic-punishments", false);
+        yaml.set("observation-only", null);
+        yaml.set("prevention.reach", yaml.getBoolean("prevention.reach", true));
+        yaml.set("prevention.fast-break",
+                yaml.getBoolean("prevention.fast-break", true));
+        replaceUnchanged(yaml, "staff-alerts.duplicate-window-millis",
+                2_500L, 10_000L);
+        replaceUnchanged(yaml, "staff-alerts.per-player-cooldown-millis",
+                3_000L, 10_000L);
+        replaceUnchanged(yaml, "staff-alerts.per-check-cooldown-millis",
+                5_000L, 15_000L);
+        return true;
+    }
+
+    private static void replaceUnchanged(
+            YamlConfiguration yaml,
+            String path,
+            long previousDefault,
+            long replacementDefault) {
+        if (yaml.getLong(path) == previousDefault) {
+            yaml.set(path, replacementDefault);
+        }
+    }
+
     private static Path availableLegacyBackup(Path directory) throws IOException {
+        return availableBackup(directory, "config.legacy-v2");
+    }
+
+    private static Path availableBackup(Path directory, String baseName) throws IOException {
         Files.createDirectories(directory);
-        Path candidate = directory.resolve("config.legacy-v2.yml");
+        Path candidate = directory.resolve(baseName + ".yml");
         int suffix = 1;
         while (Files.exists(candidate)) {
-            candidate = directory.resolve("config.legacy-v2-" + suffix + ".yml");
+            candidate = directory.resolve(baseName + "-" + suffix + ".yml");
             suffix++;
             if (suffix > 1_000) {
                 throw new IOException("too many legacy configuration backups");
@@ -103,8 +159,16 @@ final class BridgeConfigurationService {
         } catch (IOException | InvalidConfigurationException exception) {
             throw new IllegalArgumentException("config.yml could not be parsed", exception);
         }
-        if (!yaml.getBoolean("observation-only")) {
-            throw new IllegalArgumentException("observation-only must remain true");
+        if (!yaml.contains("automatic-punishments")
+                && !yaml.contains("observation-only")) {
+            throw new IllegalArgumentException("automatic-punishments is required");
+        }
+        if (yaml.getBoolean("automatic-punishments", false)) {
+            throw new IllegalArgumentException("automatic-punishments must remain false");
+        }
+        if (yaml.contains("observation-only") && !yaml.getBoolean("observation-only")) {
+            throw new IllegalArgumentException(
+                    "legacy observation-only must remain true when present");
         }
         Set<String> allowlist = yaml.getStringList("allowlist").stream()
                 .map(value -> value.trim().toLowerCase(Locale.ROOT))
@@ -153,6 +217,10 @@ final class BridgeConfigurationService {
                         required(yaml, "permissions.verbose"),
                         required(yaml, "permissions.inspect"),
                         required(yaml, "permissions.admin"));
+        BridgeConfiguration.PreventionSettings prevention =
+                new BridgeConfiguration.PreventionSettings(
+                        yaml.getBoolean("prevention.reach", true),
+                        yaml.getBoolean("prevention.fast-break", true));
         return new BridgeConfiguration(
                 yaml.getInt("flag-queue-capacity"),
                 yaml.getInt("maximum-drain-per-tick"),
@@ -160,6 +228,7 @@ final class BridgeConfigurationService {
                 evidence,
                 staff,
                 discord,
+                prevention,
                 permissions);
     }
 

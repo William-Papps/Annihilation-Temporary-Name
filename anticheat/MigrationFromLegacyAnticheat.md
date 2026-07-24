@@ -27,14 +27,20 @@ participate in the new live flow.
 
 On first bridge startup, a recognized legacy `mode: SHADOW` version-2
 configuration is copied to `config.legacy-v2.yml` and replaced with the complete
-detection-only bridge defaults. If that backup name already exists, a numbered
+bridge defaults. If that backup name already exists, a numbered
 backup is used. Existing evidence, replay, calibration, and auxiliary YAML files
 are left untouched.
 
 Only the known legacy SHADOW signature is migrated automatically. An unknown
-configuration or an enforcement-like mode is not overwritten and still fails
+configuration or a punishment-like mode is not overwritten and still fails
 closed. This prevents a stale file from disabling the bridge while preserving
-the observation-only safety boundary.
+the no-punishment/no-setback safety boundary.
+
+The later Grim bridge version-1 configuration is migrated separately and backed
+up as `config.bridge-v1.yml`. Exact former notification defaults move from
+2.5/3/5 seconds to grouped 10/10/15-second windows; operator-customized values
+are preserved. The migration enables Reach/FastBreak prevention and explicitly
+keeps automatic punishment disabled.
 
 ## Rollback
 

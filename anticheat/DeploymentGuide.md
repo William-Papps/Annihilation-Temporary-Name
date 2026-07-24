@@ -61,21 +61,25 @@ hot-reload anticheat engines.
 After a complete restart:
 
 1. confirm both `GrimAC` and `AnnihilationAnticheat` are enabled;
-2. run `/ac status` and confirm `OBSERVE only`, punishments false, setbacks
-   false, and packet modification false;
-3. run `/ac checks` and confirm exactly `Simulation, Reach, FastBreak`;
+2. run `/ac status` and confirm `PREVENT+REPORT`, Reach/FastBreak true,
+   punishments false, and movement setbacks false;
+3. run `/ac checks` and confirm Simulation is report-only and exactly Reach and
+   FastBreak have targeted prevention;
 4. run `/ac health` and confirm no queue/storage drops;
 5. join with a normal account and ensure movement, combat, and mining are not
    altered;
 6. run `/ac testalert <player>` and match its event ID in staff chat, local JSON,
-   and Discord when enabled.
+   and Discord when enabled;
+7. perform the legitimate and invalid Reach/FastBreak scenarios in
+   `TestingMatrix.md`, confirming invalid actions are cancelled and every
+   finding has local evidence.
 
 An upgrade from the retired custom engine logs a legacy-config migration and
 creates `plugins/AnnihilationAnticheat/config.legacy-v2.yml`. Retain that backup
 until the new bridge configuration has been reviewed.
 
 If the bridge fails to enable, stop the server and remove Grim until the bridge
-problem is fixed. Do not operate Grim alone under this observation contract.
+problem is fixed. Do not operate Grim alone under this prevention contract.
 
 ## Rollback
 

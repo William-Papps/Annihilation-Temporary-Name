@@ -3,8 +3,8 @@
 A Paper reimplementation of Shotbow's Annihilation, targeting Paper 1.21.11 and
 Java 21. The repository contains the Minecraft plugin, its automated tests,
 configuration and map resources, project documentation, and the companion
-Discord bot. The complete detection-only anticheat source and deployment
-launcher are tracked in the same repository.
+Discord bot. The complete anticheat reporting and targeted-prevention source
+and deployment launcher are tracked in the same repository.
 
 The class framework and all current kits are already established. Unless a task
 explicitly concerns a kit, new work should extend the non-class gameplay,

@@ -3,7 +3,7 @@ version: '${version}'
 main: dev.annihilation.anticheat.bridge.AnnihilationAnticheatBridgePlugin
 api-version: '1.21.11'
 author: AnnihilationProject
-description: Detection-only Grim bridge for Annihilation.
+description: Targeted Reach/FastBreak prevention and anticheat reporting for Annihilation.
 depend: [GrimAC]
 commands:
   ac:
@@ -11,7 +11,7 @@ commands:
     usage: /ac <status|health|checks|alerts|verbose|inspect|reload|testalert>
 permissions:
   annihilationanticheat.alerts:
-    description: Receive observation-only anticheat alerts.
+    description: Receive grouped anticheat observation alerts.
     default: op
   annihilationanticheat.verbose:
     description: Receive verbose anticheat evidence.

@@ -1,5 +1,5 @@
-config-version: 1
-observation-only: true
+config-version: 2
+automatic-punishments: false
 flag-queue-capacity: 1024
 maximum-drain-per-tick: 256
 
@@ -20,9 +20,10 @@ evidence:
 staff-alerts:
   enabled: true
   minimum-severity: LOW
-  duplicate-window-millis: 2500
-  per-player-cooldown-millis: 3000
-  per-check-cooldown-millis: 5000
+  # Every raw flag is stored; chat receives one alert plus a grouped summary.
+  duplicate-window-millis: 10000
+  per-player-cooldown-millis: 10000
+  per-check-cooldown-millis: 15000
   verbose-default: false
 
 discord:
@@ -40,6 +41,11 @@ discord:
     port: 8766
     secret-environment: ANNIHILATION_AC_FEED_KEY
     secret-file: feed-secret.key
+
+prevention:
+  # Uses Grim's compensated packet cancellation. It never kicks or bans.
+  reach: true
+  fast-break: true
 
 permissions:
   alerts: annihilationanticheat.alerts

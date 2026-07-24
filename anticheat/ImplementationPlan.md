@@ -1,5 +1,25 @@
 # Implementation Plan
 
+## 24 July 2026 targeted-prevention amendment
+
+The owner separately approved prevention for exact Reach and FastBreak while
+retaining detection/logging and prohibiting punishment. This narrowly
+supersedes the original Phase 2 requirement that every flag remain cancelled:
+
+- Simulation and all unrelated flags remain cancelled.
+- Configured Reach/FastBreak flags may complete so their pinned Grim packet
+  cancellation runs.
+- Every Grim command event remains cancelled, including alert, log, webhook,
+  proxy, kick, ban, and arbitrary server commands.
+- Global no-setback remains active; per-check no-packet-modification remains
+  active for every check except configured Reach/FastBreak.
+- Every accepted raw finding remains persisted; only staff/Discord
+  notifications are grouped.
+
+This amendment does not claim total prevention. Pinned Reach documents a
+borderline packet-order gap, and FastBreak intentionally waits for accumulated
+timing evidence. Live valid/invalid calibration remains required.
+
 ## July 2026 Grim bridge migration
 
 The production candidate will be a new `anticheat-bridge` module. The existing
@@ -75,8 +95,9 @@ explicitly incomplete.
 
 Status on 24 July 2026: automated builds/tests and an isolated Paper startup
 smoke test pass. Private legitimate-player, cheat-client, high-latency, low-TPS,
-ability, reach, and mining sessions remain incomplete, so the system remains an
-observation build.
+ability, reach, and mining sessions remain incomplete. The later approved
+amendment adds targeted Reach/FastBreak action cancellation but does not change
+that incomplete calibration status.
 
 ## Completed foundation
 

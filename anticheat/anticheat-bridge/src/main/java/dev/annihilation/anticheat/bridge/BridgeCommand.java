@@ -62,10 +62,14 @@ final class BridgeCommand implements CommandExecutor, TabCompleter {
                 if (!allowed(sender, permissions.admin())) {
                     return true;
                 }
+                BridgeConfiguration.PreventionSettings prevention =
+                        configuration.get().prevention();
                 sender.sendMessage(Component.text(
-                        "[AC] OBSERVE only; Grim=" + grimVersion.get()
+                        "[AC] PREVENT+REPORT; Grim=" + grimVersion.get()
                                 + "; bridge=" + bridgeVersion
-                                + "; punishments=false; setbacks=false; packet-modification=false",
+                                + "; reach=" + prevention.reach()
+                                + "; fastbreak=" + prevention.fastBreak()
+                                + "; punishments=false; movement-setbacks=false",
                         NamedTextColor.AQUA));
             }
             case "health" -> {
@@ -78,6 +82,7 @@ final class BridgeCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(Component.text(
                         "[AC] flags=" + incoming.total()
                                 + " cancelled=" + incoming.cancelled()
+                                + " nativePreventionFlags=" + incoming.nativeHandled()
                                 + " ignored=" + incoming.ignored()
                                 + " ingressQueued=" + incoming.queued()
                                 + " ingressDropped=" + incoming.dropped(),
@@ -98,7 +103,8 @@ final class BridgeCommand implements CommandExecutor, TabCompleter {
                     return true;
                 }
                 sender.sendMessage(Component.text(
-                        "[AC] forwarded: Simulation, Reach, FastBreak. "
+                        "[AC] Simulation is report-only; Reach and FastBreak are "
+                                + "prevented when configured and always recorded. "
                                 + "All other Grim flags are cancelled and ignored.",
                         NamedTextColor.AQUA));
             }

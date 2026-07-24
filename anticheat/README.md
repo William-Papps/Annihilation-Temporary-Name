@@ -1,15 +1,17 @@
 # Annihilation Anticheat Bridge
 
-This project provides a detection-only Paper 1.21.11 bridge between
-Annihilation and GrimAC. It observes exactly three signals:
+This project provides a Paper 1.21.11 reporting and targeted-prevention bridge
+between Annihilation and GrimAC. It observes exactly three signals:
 
 - `Simulation` for movement;
 - `Reach` for combat reach; and
 - `FastBreak` for block-breaking speed.
 
-Every Grim flag is cancelled by the bridge. Only the allowlisted signals become
-project evidence. The bridge also grants every online player Grim's no-setback
-and no-packet-modification permissions. It contains no kick, ban, setback, or
+Movement and unrelated Grim flags are cancelled by the bridge. Configured
+Reach and FastBreak flags may complete so Grim can cancel the invalid packet;
+they still become the same project evidence. Every Grim command event is
+cancelled, global setbacks remain disabled, and packet modification is denied
+to every other check. It contains no kick, ban, movement-setback, or
 punishment-command path.
 
 The deployable project jar is:
