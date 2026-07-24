@@ -7,7 +7,7 @@ import java.util.Objects;
 
 /** Applies narrowly scoped migrations to configuration files created by older plugin builds. */
 public final class PluginConfigurationMigrator {
-    public static final int CURRENT_VERSION = 4;
+    public static final int CURRENT_VERSION = 5;
     private static final String VERSION_PATH = "config-version";
     private static final String TRANSPORTER_COOLDOWN_PATH =
             "classes.transporter.travel.cooldown-seconds";
@@ -31,6 +31,20 @@ public final class PluginConfigurationMigrator {
     private static final Map<String, Double> VERSION_FOUR_ADDITIONS = Map.of(
             "classes.robin_hood.steed.remount-delay-seconds", 2.0D,
             "classes.scorpio.enemy.teleport-delay-seconds", 0.3D);
+    private static final Map<String, DefaultChange> VERSION_FIVE_DEFAULTS = Map.of(
+            "classes.scout.grapple.physics.vertical-difference-multiplier",
+            new DefaultChange(0.12D, 0.04D),
+            "classes.scout.grapple.physics.distance-vertical-multiplier",
+            new DefaultChange(0.05D, 0.0167D),
+            "classes.scout.grapple.physics.vertical-boost",
+            new DefaultChange(0.45D, 0.15D));
+    private static final Map<String, Double> VERSION_FIVE_ADDITIONS = Map.of(
+            "classes.scout.grapple.physics.horizontal-multiplier", 0.28D,
+            "classes.scout.grapple.physics.vertical-difference-multiplier", 0.04D,
+            "classes.scout.grapple.physics.distance-vertical-multiplier", 0.0167D,
+            "classes.scout.grapple.physics.vertical-boost", 0.15D,
+            "classes.scout.grapple.physics.momentum-multiplier", 0.5D,
+            "classes.scout.grapple.physics.maximum-speed", 2.5D);
 
     private PluginConfigurationMigrator() {
     }
@@ -78,6 +92,20 @@ public final class PluginConfigurationMigrator {
                 }
             });
             VERSION_FOUR_ADDITIONS.forEach((path, value) -> {
+                if (!checked.contains(path, true)) {
+                    checked.set(path, value);
+                }
+            });
+        }
+        if (version < 5) {
+            VERSION_FIVE_DEFAULTS.forEach((path, change) -> {
+                Object value = checked.get(path);
+                if (value instanceof Number number
+                        && Double.compare(number.doubleValue(), change.oldValue()) == 0) {
+                    checked.set(path, change.newValue());
+                }
+            });
+            VERSION_FIVE_ADDITIONS.forEach((path, value) -> {
                 if (!checked.contains(path, true)) {
                     checked.set(path, value);
                 }

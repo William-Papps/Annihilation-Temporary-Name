@@ -1560,24 +1560,31 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
 
         int fullLevelCost = EnchantingLevelCharge.fullCost(
-                event.getLevelHint(), event.getExpLevelCost());
-        int startingLevel = event.getEnchanter().getLevel();
+                event.getExpLevelCost());
+        Player enchanter = event.getEnchanter();
+        int startingLevel = enchanter.getLevel();
+        float startingProgress = enchanter.getExp();
         if (startingLevel < fullLevelCost) {
             event.setCancelled(true);
-            event.getEnchanter().sendActionBar(Component.text("Not enough levels.", NamedTextColor.RED));
+            enchanter.sendActionBar(Component.text("Not enough levels.", NamedTextColor.RED));
             return;
         }
 
-        event.setExpLevelCost(0);
+        if (enchanter.getGameMode() != GameMode.CREATIVE) {
+            chargeSupplementalEnchantLevels(
+                    enchanter, startingLevel, fullLevelCost, event.whichButton());
+        }
         // Lapis is consumed when enchanting; restore it on the next tick
         Inventory inv = event.getInventory();
-        Player enchanter = event.getEnchanter();
         ItemStack enchantedItem = event.getItem();
         Bukkit.getScheduler().runTask(this, () -> {
             if (event.isCancelled()) {
+                if (enchanter.getGameMode() != GameMode.CREATIVE) {
+                    enchanter.setLevel(startingLevel);
+                    enchanter.setExp(startingProgress);
+                }
                 return;
             }
-            chargeFullEnchantLevelCost(enchanter, startingLevel, fullLevelCost);
             maybeApplyCustomEnchant(enchanter, enchantedItem, fullLevelCost);
             fillEnchantLapis(inv);
         });
@@ -3225,13 +3232,14 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         return value == null ? 0 : Math.max(0, Math.min(3, value));
     }
 
-    private void chargeFullEnchantLevelCost(
+    private void chargeSupplementalEnchantLevels(
             Player player,
             int startingLevel,
-            int fullLevelCost
+            int fullLevelCost,
+            int enchantButton
     ) {
-        player.setLevel(EnchantingLevelCharge.remainingLevels(
-                startingLevel, fullLevelCost));
+        player.setLevel(EnchantingLevelCharge.remainingBeforeVanillaCharge(
+                startingLevel, fullLevelCost, enchantButton));
         player.setExp(0.0F);
     }
 

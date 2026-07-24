@@ -32,7 +32,7 @@ public final class ConfigurationCatalog {
 
     public static List<ConfigurationFileSpec> standardFiles() {
         List<ConfigurationFileSpec> files = new ArrayList<>();
-        files.add(new ConfigurationFileSpec("config.yml", 4, ReloadCategory.RESTART));
+        files.add(new ConfigurationFileSpec("config.yml", 5, ReloadCategory.RESTART));
         files.add(file("messages.yml", ReloadCategory.LIVE));
         files.add(file("theme.yml", ReloadCategory.LIVE));
         files.add(file("gameplay.yml", ReloadCategory.NEXT_MATCH));

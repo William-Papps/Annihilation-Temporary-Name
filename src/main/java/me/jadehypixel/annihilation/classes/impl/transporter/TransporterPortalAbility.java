@@ -98,14 +98,10 @@ final class TransporterPortalAbility implements Listener {
                     .orElse(null);
             if (playerTeam != null && !clickedPair.ownerTeam().equals(playerTeam)) {
                 removePair(clickedPair, DestroyCause.ENEMY, true);
-                player.sendActionBar(Component.text(
-                        "Enemy portals destroyed.", NamedTextColor.AQUA));
                 return;
             }
             if (holdingMaker && clickedPair.ownerId().equals(player.getUniqueId())) {
                 removePair(clickedPair, DestroyCause.OWNER, true);
-                player.sendActionBar(Component.text(
-                        "Portals removed.", NamedTextColor.AQUA));
             } else if (holdingMaker) {
                 player.sendActionBar(Component.text(
                         "That portal belongs to another Transporter.", NamedTextColor.RED));
@@ -138,8 +134,6 @@ final class TransporterPortalAbility implements Listener {
         Player breaker = event.getPlayer();
         if (pair.ownerId().equals(breaker.getUniqueId())) {
             removePair(pair, DestroyCause.OWNER, true);
-            breaker.sendActionBar(Component.text(
-                    "Portals removed.", NamedTextColor.AQUA));
             return;
         }
 
@@ -157,8 +151,6 @@ final class TransporterPortalAbility implements Listener {
         }
 
         removePair(pair, DestroyCause.ENEMY, true);
-        breaker.sendActionBar(Component.text(
-                "Enemy portals destroyed.", NamedTextColor.AQUA));
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -314,16 +306,12 @@ final class TransporterPortalAbility implements Listener {
                     UUID.randomUUID(), ownerId, team, endpoint);
             pairsByOwner.put(ownerId, pair);
             endpoints.put(endpoint.position(), ownerId, pair);
-            player.sendActionBar(Component.text(
-                    "First portal placed. Set the second endpoint.", NamedTextColor.AQUA));
             return;
         }
 
         if (!pair.complete()) {
             pair.second(endpoint);
             endpoints.put(endpoint.position(), ownerId, pair);
-            player.sendActionBar(Component.text(
-                    "Portal connection established.", NamedTextColor.AQUA));
             return;
         }
 
@@ -332,8 +320,6 @@ final class TransporterPortalAbility implements Listener {
         pair.first(pair.second());
         pair.second(endpoint);
         endpoints.put(endpoint.position(), ownerId, pair);
-        player.sendActionBar(Component.text(
-                "Oldest endpoint replaced.", NamedTextColor.AQUA));
     }
 
     boolean attemptTravel(Player player) {
@@ -390,8 +376,6 @@ final class TransporterPortalAbility implements Listener {
 
         environment.freshSpawns().clear(player.getUniqueId());
         awardExperience(pair.ownerId(), settings.experiencePerUse());
-        player.sendActionBar(Component.text(
-                "Connection traversed.", NamedTextColor.AQUA));
         return true;
     }
 
@@ -431,14 +415,6 @@ final class TransporterPortalAbility implements Listener {
         player.sendMessage(Component.text(
                 "Portal named " + name + ".", NamedTextColor.AQUA));
         return true;
-    }
-
-    boolean blocksSelfKill(Player player) {
-        TransporterPortalPair pair = pairsByOwner.get(player.getUniqueId());
-        return pair != null
-                && !pair.complete()
-                && environment.activeClassGuard().isActive(
-                        player, OfficialClassIds.TRANSPORTER);
     }
 
     void onResourceRegeneration(Location location) {

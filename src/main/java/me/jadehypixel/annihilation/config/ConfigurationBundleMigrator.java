@@ -24,8 +24,14 @@ import java.util.Objects;
 
 /** Applies one-time, backed-up migrations to the extracted configuration bundle. */
 final class ConfigurationBundleMigrator {
-    static final int CURRENT_BUNDLE_VERSION = 2;
+    static final int CURRENT_BUNDLE_VERSION = 3;
     private static final String MARKER = ".configuration-bundle-version";
+    private static final String SCOUT_CLASS_PHYSICS = "mechanics.grapple.physics";
+    private static final String SCOUT_ROOT_PHYSICS = "classes.scout.grapple.physics";
+    private static final Map<String, Double> SCOUT_PHYSICS_DEFAULT_MIGRATIONS = Map.of(
+            "vertical-difference-multiplier", 0.04D,
+            "distance-vertical-multiplier", 0.0167D,
+            "vertical-boost", 0.15D);
     private static final DateTimeFormatter BACKUP_TIME = DateTimeFormatter
             .ofPattern("uuuuMMdd-HHmmss")
             .withZone(ZoneOffset.UTC);
@@ -63,6 +69,9 @@ final class ConfigurationBundleMigrator {
             if (markedVersion < 2) {
                 migrateActiveMap();
             }
+            if (markedVersion < 3) {
+                migrateScoutPhysics(legacy);
+            }
             writeAtomically(marker, Integer.toString(CURRENT_BUNDLE_VERSION) + System.lineSeparator());
         } catch (IOException | InvalidConfigurationException | RuntimeException exception) {
             problems.add(ConfigurationProblem.error("<migration>", "<root>",
@@ -94,6 +103,43 @@ final class ConfigurationBundleMigrator {
                 saveAtomically(lobby, lobbyPath);
             }
         }
+    }
+
+    private void migrateScoutPhysics(YamlConfiguration root)
+            throws IOException, InvalidConfigurationException {
+        Path scoutPath = dataDirectory.resolve("classes/scout.yml");
+        if (!Files.isRegularFile(scoutPath)) {
+            return;
+        }
+        YamlConfiguration scout = new YamlConfiguration();
+        scout.load(scoutPath.toFile());
+        ConfigurationSection physics = scout.getConfigurationSection(SCOUT_CLASS_PHYSICS);
+        if (physics == null) {
+            return;
+        }
+
+        for (String key : physics.getKeys(false)) {
+            Object value = physics.get(key);
+            if (value instanceof Number number
+                    && SCOUT_PHYSICS_DEFAULT_MIGRATIONS.containsKey(key)) {
+                double oldDefault = switch (key) {
+                    case "vertical-difference-multiplier" -> 0.12D;
+                    case "distance-vertical-multiplier" -> 0.05D;
+                    case "vertical-boost" -> 0.45D;
+                    default -> throw new IllegalStateException("Unexpected Scout physics key " + key);
+                };
+                if (Double.compare(number.doubleValue(), oldDefault) == 0) {
+                    value = SCOUT_PHYSICS_DEFAULT_MIGRATIONS.get(key);
+                }
+            }
+            root.set(SCOUT_ROOT_PHYSICS + "." + key, value);
+            physics.set(key, null);
+        }
+        if (physics.getKeys(false).isEmpty()) {
+            scout.set(SCOUT_CLASS_PHYSICS, null);
+        }
+        saveAtomically(root, dataDirectory.resolve("config.yml"));
+        saveAtomically(scout, scoutPath);
     }
 
     private int readMarker(Path marker) throws IOException {

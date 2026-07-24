@@ -279,6 +279,22 @@ class ScoutBukkitTest {
     }
 
     @Test
+    void immediateReelAcceptsSolidContactBeforeTheHookComesToRest() {
+        equipGrapple();
+        FishHookMock hook = newHook();
+        cast(hook, PlayerFishEvent.State.FISHING);
+        hook.teleport(new Location(world, 10.0D, 70.0D, 0.0D));
+        hook.setVelocity(new Vector(0.8D, 0.0D, 0.0D));
+        world.getBlockAt(10, 69, 0).setType(Material.STONE);
+
+        cast(hook, PlayerFishEvent.State.REEL_IN);
+
+        assertTrue(scoutPlayer.getVelocity().lengthSquared() > 0.0D);
+        assertEquals(1, framework.cooldowns().activeCount());
+        assertFalse(hook.isValid());
+    }
+
+    @Test
     void classChangeRemovesOwnedPassiveSpeedAndRoundEndClearsTimers() {
         equipGrapple();
         server.getPluginManager().callEvent(damage(enemy, scoutPlayer, 2.0D));

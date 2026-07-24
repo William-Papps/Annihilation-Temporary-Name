@@ -117,7 +117,7 @@ class ConfigurationManagerTest {
     void migratesCustomizedLegacyClassValuesAfterCreatingBackup() throws Exception {
         Files.createDirectories(directory);
         Files.writeString(directory.resolve("config.yml"), """
-                config-version: 4
+                config-version: 5
                 classes:
                   scout:
                     grapple:
@@ -140,7 +140,7 @@ class ConfigurationManagerTest {
     @Test
     void migratesTheBundledCoastalSelectionToSiegeOneVsOne() throws Exception {
         Files.createDirectories(directory);
-        Files.writeString(directory.resolve("config.yml"), "config-version: 4\n",
+        Files.writeString(directory.resolve("config.yml"), "config-version: 5\n",
                 StandardCharsets.UTF_8);
         Files.writeString(directory.resolve(".configuration-bundle-version"), "1\n",
                 StandardCharsets.UTF_8);
@@ -172,7 +172,47 @@ class ConfigurationManagerTest {
                 manager.active().require("lobby.yml").text("map-voting.default-map"));
         assertTrue(Files.isRegularFile(directory.resolve("maps/siege-1v1.yml")));
         assertTrue(Files.readString(directory.resolve(".configuration-bundle-version"))
-                .trim().equals("2"));
+                .trim().equals("3"));
+    }
+
+    @Test
+    void movesPreviouslyGeneratedScoutPhysicsBackToTheRootCompatibilitySource()
+            throws Exception {
+        ConfigurationManager initial = new ConfigurationManager(
+                directory, getClass().getClassLoader(), Logger.getAnonymousLogger());
+        assertTrue(initial.initialize().successful());
+        Files.writeString(directory.resolve(".configuration-bundle-version"), "2\n",
+                StandardCharsets.UTF_8);
+        Path scout = directory.resolve("classes/scout.yml");
+        String staleScout = Files.readString(scout, StandardCharsets.UTF_8)
+                .replace("    durability-loss-chance: 0.25",
+                        "    durability-loss-chance: 0.25\n"
+                                + "    physics:\n"
+                                + "      horizontal-multiplier: 0.28\n"
+                                + "      vertical-difference-multiplier: 0.12\n"
+                                + "      distance-vertical-multiplier: 0.05\n"
+                                + "      vertical-boost: 0.45\n"
+                                + "      momentum-multiplier: 0.5\n"
+                                + "      maximum-speed: 2.5");
+        Files.writeString(scout, staleScout, StandardCharsets.UTF_8);
+
+        ConfigurationManager migrated = new ConfigurationManager(
+                directory, getClass().getClassLoader(), Logger.getAnonymousLogger());
+        ConfigurationReloadResult result = migrated.initialize();
+
+        assertTrue(result.successful(), () -> result.problems().toString());
+        ConfigurationDocument root = migrated.active().require("config.yml");
+        assertEquals(0.04D, root.decimal(
+                "classes.scout.grapple.physics.vertical-difference-multiplier"));
+        assertEquals(0.0167D, root.decimal(
+                "classes.scout.grapple.physics.distance-vertical-multiplier"));
+        assertEquals(0.15D, root.decimal(
+                "classes.scout.grapple.physics.vertical-boost"));
+        assertFalse(migrated.active().require("classes/scout.yml")
+                .value("mechanics.grapple.physics").isPresent());
+        assertFalse(result.problems().stream().anyMatch(problem ->
+                problem.file().equals("classes/scout.yml")
+                        && problem.path().contains("physics")));
     }
 
     @Test

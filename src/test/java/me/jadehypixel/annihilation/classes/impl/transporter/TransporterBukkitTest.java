@@ -243,7 +243,7 @@ class TransporterBukkitTest {
     }
 
     @Test
-    void portalCommandNamesOwnedEndpointAndIncompletePortalBlocksKill() {
+    void portalCommandNamesOwnedEndpointAndNeverInterceptsKill() {
         Block first = placePortal(0);
         owner.teleport(first.getLocation().clone().add(0.5D, 1.0D, 0.5D));
         assertEquals(first.getX(), owner.getLocation().getBlockX());
@@ -255,7 +255,7 @@ class TransporterBukkitTest {
                 owner, "portal", new String[]{"Mid", "Route"}));
         assertEquals("Mid Route",
                 transporter.portalNameAt(first.getLocation()).orElseThrow());
-        assertTrue(framework.dispatchClassCommand(
+        assertFalse(framework.dispatchClassCommand(
                 owner, "kill", new String[0]));
 
         placePortal(10);

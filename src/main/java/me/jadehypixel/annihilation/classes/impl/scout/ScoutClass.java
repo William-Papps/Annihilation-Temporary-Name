@@ -61,7 +61,6 @@ public final class ScoutClass implements AnnihilationClass {
     private static final String GRAPPLE_COOLDOWN_ID = "grapple";
     private static final String COMBAT_TAG_ID = "grapple_combat_tag";
     private static final int SPEED_REFRESH_TICKS = 20;
-    private static final double CONTACT_SAMPLE_MAX_SPEED_SQUARED = 0.04D;
     private static final double CONTACT_SAMPLE_RADIUS_SQUARED = 0.25D;
 
     private final ClassMetadata metadata = new ClassMetadata(
@@ -315,6 +314,10 @@ public final class ScoutClass implements AnnihilationClass {
             case REEL_IN -> {
                 event.setCancelled(true);
                 if (session.attachment == null) {
+                    nearbySolidContact(event.getHook().getLocation()).ifPresent(
+                            attachment -> session.attachment = attachment);
+                }
+                if (session.attachment == null) {
                     rejectUnanchoredGrapple(player);
                     return;
                 }
@@ -342,10 +345,6 @@ public final class ScoutClass implements AnnihilationClass {
                 || session.hook.getWorld() != player.getWorld()
                 || !environment.activeClassGuard().isActive(player, OfficialClassIds.SCOUT)) {
             clearGrapple(playerId, false);
-            return;
-        }
-        if (session.hook.getVelocity().lengthSquared()
-                > CONTACT_SAMPLE_MAX_SPEED_SQUARED) {
             return;
         }
         nearbySolidContact(session.hook.getLocation()).ifPresent(
@@ -453,7 +452,6 @@ public final class ScoutClass implements AnnihilationClass {
         player.setFallDistance(0.0F);
         player.setVelocity(velocity);
         player.playSound(player.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 0.9F, 0.8F);
-        player.sendActionBar(Component.text("Grapple!", NamedTextColor.GREEN));
     }
 
     private void damageGrapple(Player player) {

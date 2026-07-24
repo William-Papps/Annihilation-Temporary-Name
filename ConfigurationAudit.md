@@ -6,7 +6,7 @@ This document is the required pre-implementation audit for the modular configura
 
 Audit date: 2026-07-15  
 Plugin version: `0.1.0`  
-Current configuration schema: `config-version: 4`
+Current legacy root configuration schema: `config-version: 5`
 
 The audit covered all 350 production Java files, 209 test Java files, `plugin.yml`, `config.yml`, the bundled Coastal map template, and the existing project documentation. Generated build output and binary contents were inventoried but are not authored configuration sources.
 
@@ -396,7 +396,7 @@ Required new coverage:
 - MiniMessage parsing and placeholder whitelists reject injection/unknown tokens.
 - Item/menu factories produce exact default materials, slots, names, lore, enchants, policies and actions.
 - Each class typed configuration reproduces current defaults and rejects invalid values.
-- Migration backs up old files, migrates `config-version: 4` monolithic class values into per-class files, preserves customized values and is idempotent.
+- Migration backs up old files, migrates legacy monolithic class values into per-class files, upgrades the root schema through `config-version: 5`, preserves customized values and is idempotent.
 - A full clean Gradle build remains green after every migration stage.
 
 Migration design:

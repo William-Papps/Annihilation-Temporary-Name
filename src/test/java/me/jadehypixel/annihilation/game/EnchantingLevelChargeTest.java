@@ -8,26 +8,36 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class EnchantingLevelChargeTest {
     @Test
     void usesTheFullDisplayedRequirement() {
-        assertEquals(30, EnchantingLevelCharge.fullCost(30, 3));
-        assertEquals(17, EnchantingLevelCharge.fullCost(17, 2));
+        assertEquals(30, EnchantingLevelCharge.fullCost(30));
+        assertEquals(17, EnchantingLevelCharge.fullCost(17));
     }
 
     @Test
-    void levelThirtyEnchantConsumesAllThirtyLevels() {
-        assertEquals(0, EnchantingLevelCharge.remainingLevels(30, 30));
+    void levelThirtyBottomOfferLeavesPaperExactlyThreeLevelsToConsume() {
+        assertEquals(3,
+                EnchantingLevelCharge.remainingBeforeVanillaCharge(30, 30, 2));
     }
 
     @Test
-    void chargesFromTheLevelBeforeVanillaProcessesTheEnchant() {
-        assertEquals(10, EnchantingLevelCharge.remainingLevels(40, 30));
-        assertEquals(23, EnchantingLevelCharge.remainingLevels(40, 17));
+    void supplementalAndNativeChargesEqualTheDisplayedRequirement() {
+        int levelThirtyBeforeNative =
+                EnchantingLevelCharge.remainingBeforeVanillaCharge(40, 30, 2);
+        int levelSeventeenBeforeNative =
+                EnchantingLevelCharge.remainingBeforeVanillaCharge(40, 17, 1);
+
+        assertEquals(10, levelThirtyBeforeNative - 3);
+        assertEquals(23, levelSeventeenBeforeNative - 2);
     }
 
     @Test
     void rejectsInvalidNegativeInput() {
         assertThrows(IllegalArgumentException.class,
-                () -> EnchantingLevelCharge.fullCost(-1, 1));
+                () -> EnchantingLevelCharge.fullCost(-1));
         assertThrows(IllegalArgumentException.class,
-                () -> EnchantingLevelCharge.remainingLevels(10, -1));
+                () -> EnchantingLevelCharge.remainingBeforeVanillaCharge(
+                        10, -1, 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> EnchantingLevelCharge.remainingBeforeVanillaCharge(
+                        10, 5, 3));
     }
 }

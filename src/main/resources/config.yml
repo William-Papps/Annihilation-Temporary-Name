@@ -1,4 +1,4 @@
-config-version: 4
+config-version: 5
 
 # Class configuration values are added as classes migrate from the legacy implementation.
 # Bundled defaults follow Shotbow except explicitly documented local overrides and are validated at startup.
@@ -675,9 +675,9 @@ classes:
       # Owner-calibrated profile. Shotbow publishes stronger high/distant pulls, not constants.
       physics:
         horizontal-multiplier: 0.28
-        vertical-difference-multiplier: 0.12
-        distance-vertical-multiplier: 0.05
-        vertical-boost: 0.45
+        vertical-difference-multiplier: 0.04
+        distance-vertical-multiplier: 0.0167
+        vertical-boost: 0.15
         momentum-multiplier: 0.5
         maximum-speed: 2.5
   alchemist:

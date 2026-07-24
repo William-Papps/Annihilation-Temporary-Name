@@ -22,9 +22,9 @@ class ScoutSettingsTest {
         assertEquals(0.5D, settings.fallDamageMultiplier());
         assertEquals(0.25D, settings.durabilityLossChance());
         assertEquals(0.28D, settings.physics().horizontalMultiplier());
-        assertEquals(0.12D, settings.physics().verticalDifferenceMultiplier());
-        assertEquals(0.05D, settings.physics().distanceVerticalMultiplier());
-        assertEquals(0.45D, settings.physics().verticalBoost());
+        assertEquals(0.04D, settings.physics().verticalDifferenceMultiplier());
+        assertEquals(0.0167D, settings.physics().distanceVerticalMultiplier());
+        assertEquals(0.15D, settings.physics().verticalBoost());
         assertEquals(0.5D, settings.physics().momentumMultiplier());
         assertEquals(2.5D, settings.physics().maximumSpeed());
     }

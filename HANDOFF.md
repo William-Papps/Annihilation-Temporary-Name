@@ -32,6 +32,7 @@ or after merging a milestone.
 | Transporter/enchanting playtest fixes | `codex/transporter-enchanting-fixes` | Enemy right-click destruction, redundant incomplete-death cleanup, and full displayed-level enchanting charge implemented; live client check pending | Based on the cooldown-UI branch; merge after that dependency or merge this branch as the combined head |
 | Scout grapple calibration | `codex/scout-grapple-physics` | Owner-calibrated configurable physics and reliable terrain-contact recognition implemented; live movement tuning pending | Based on the Transporter/enchanting branch; use this branch as the combined integration head |
 | Rank progression | `codex/rank-progression` | Separate lifetime Rank XP, match reward sessions, commands, events and schema-3 persistence implemented; clean build and isolated two-boot Paper smoke pass, multiplayer reward verification pending | Based on Scout combined head; high-conflict plugin bootstrap/lifecycle hooks are narrow and documented |
+| Playtest regressions | `codex/playtest-regressions` | Transporter `/kill`, exact enchanting charge, lower/contact-responsive Scout pull, reduced success chatter, and stale Scout-config migration implemented; clean build and isolated Paper boot pass, live multiplayer feel pending | Based on Rank Progression; use as the latest combined integration head |
 | Grim anticheat bridge | `codex/anticheat-mvp` | Reporting and targeted Reach/FastBreak prevention implemented; live calibration pending | Source travels with the shared repository; do not deploy its legacy Paper jar |
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
@@ -127,6 +128,13 @@ On 24 July 2026:
 - Local Markdown links and the tracked-file credential scan passed.
 - Only the intentionally ignored `discord-bot/.env` and anticheat feed cursor
   remained as local runtime state after final cleanup.
+- On 25 July 2026, the playtest-regression branch passed all 734 plugin tests
+  (732 passing, two intentional skips), all tracked anticheat tests, and all
+  nine Discord tests. The exact 11,527,271-byte plugin JAR with SHA-256
+  `52159EF3D3CED9BB9AEDFFB2644039CC8DC1D175473CF88AFAA1150D2D0785EF`
+  migrated stale per-class Scout physics to root schema 5/bundle schema 3,
+  loaded all 40 classes on isolated Paper 1.21.11 with no failure log entries,
+  and shut down through authenticated RCON with all dimensions saved.
 
 ## Next agreed objective
 

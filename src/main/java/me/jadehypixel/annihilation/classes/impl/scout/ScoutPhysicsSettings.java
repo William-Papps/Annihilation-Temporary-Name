@@ -19,15 +19,15 @@ public record ScoutPhysicsSettings(
                 checked.decimal("grapple.physics.horizontal-multiplier", 0.28D, 0.0D, 10.0D),
                 checked.decimal(
                         "grapple.physics.vertical-difference-multiplier",
-                        0.12D,
+                        0.04D,
                         -10.0D,
                         10.0D),
                 checked.decimal(
                         "grapple.physics.distance-vertical-multiplier",
-                        0.05D,
+                        0.0167D,
                         -10.0D,
                         10.0D),
-                checked.decimal("grapple.physics.vertical-boost", 0.45D, -10.0D, 10.0D),
+                checked.decimal("grapple.physics.vertical-boost", 0.15D, -10.0D, 10.0D),
                 checked.decimal("grapple.physics.momentum-multiplier", 0.5D, 0.0D, 10.0D),
                 checked.decimal("grapple.physics.maximum-speed", 2.5D, 0.01D, 20.0D));
     }
