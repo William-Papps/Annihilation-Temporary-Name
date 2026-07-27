@@ -514,33 +514,40 @@ Paper 1.21.11 can represent almost all listed mechanics, but some official effec
 
 ## Boss milestone staging differences
 
-- The official sources audited in `GameplayAudit.md` describe a modern boss
-  roster including Celariel, Firwen, Wither, and Tarus. This milestone
-  explicitly requires the stable internal IDs Firwen, Snowy, and Wither.
-  Snowy is therefore an owner-directed placeholder, not a claim about the
-  current official roster.
-- Firwen and Snowy currently use configurable Iron Golems and Wither uses a
-  configurable vanilla Wither. Their custom AI, second phases, attacks, and
-  final real loot are intentionally deferred until the boss map and behavior
-  specifications are supplied.
+- The July 2026 boss-loot specification supersedes the earlier temporary
+  roster. The only spawnable IDs are `THE_WITHER`, `CELARIEL`, and `FIRWEN`.
+  Tarus and Easter Bunny exist only as inactive item sources; Snowy has been
+  removed completely.
+- Celariel and Firwen temporarily use adult Iron Golems and The Wither uses a
+  tagged vanilla Wither. Their custom AI, second phases, attacks, final maps,
+  queue behavior, and final health balancing remain intentionally deferred.
 - The milestone explicitly disables vanilla boss drops and experience. That
   differs from the official level-30 experience reward documented in the boss
   audit.
-- Boss Buff pools currently fall back through `BossBuffRewardFactory` to the
-  clearly labelled placeholder Nether Star. The exact team-buff items and
-  effects are not invented.
+- The supplied milestone specification is the authority for the exact 16-item
+  Boss Shop, 21-item Legendary catalogue, values, and pools. The prior
+  configurable arbitrary-item pools and placeholder reward are removed.
 - No boss world, boss-world anchors, class portals, or valid frame-ring portal
   centers are bundled for Siege 1v1. Until operators install the world and use
   the setup commands, boss status deliberately reports
-  `CONFIGURATION_BLOCKED`; the rest of the match continues.
-- `/bossloot edit` uses a virtual-copy editor: clicking a player-inventory item
-  adds a clone to the configuration draft, Save atomically replaces the pool,
-  and Cancel or ordinary close discards it. This prevents configuration work
-  from consuming or duplicating the administrator's physical inventory.
-- `/bossbuffloot edit` uses the same secured virtual-copy workflow but writes
-  the separate team-reward pool. Saving a GUI-authored pool creates exact item
-  entries with default weight one; provider/ability/duration fields remain
-  available through the YAML schema for future real Boss Buff handlers.
+  `CONFIGURATION_BLOCKED`; the rest of the match continues. The admin
+  current-location force-spawn path deliberately bypasses only world,
+  anchor, and portal validation while retaining match and single-boss guards.
+- Wither Shot's specification names “bow-impact damage” without a fixed number.
+  The implementation derives it from the removed full-draw Arrow's base damage
+  and velocity rather than introducing a separate constant. Reaper's Scythe
+  scales its native attack event from displayed Sharpness X Golden Hoe damage
+  to Sharpness III Diamond Sword damage so native cooldown/critical modifiers
+  remain in the event pipeline; live OCM interaction still needs verification.
+- Tundra Striders physically freeze only safe Water blocks and restore their
+  exact original `BlockData`; land trails are particle/logical segments. This
+  avoids replacing map terrain, containers, portals, protected blocks, or
+  unbreakable blocks while retaining the slowing trail.
+- Firwen's Fury is implemented as an actual three-projectile spread, consumes
+  exactly three ordinary Arrows even with Infinity, and resolves each tagged
+  impact once. The supplied specification does not publish a spread angle, so
+  the narrow ±0.10-radian spread is an implementation detail pending live
+  verification.
 
 ## July 2026 owner-directed gameplay overrides
 

@@ -131,11 +131,11 @@ The safest implementation order is: complete the newly introduced map/team model
 
 | System | Official behavior | Current implementation | Gap / recommendation | Priority |
 |---|---|---|---|---|
-| Boss selection | P4 randomly selects Celariel, Firwen, Wither, or Tarus and announces the selection/timer. [BOSS] [RR] | Match-scoped Phase-4 random selection supports the milestone's Firwen, Snowy, and Wither IDs, prevents consecutive duplicates, and permits only one active encounter. | Replace owner-directed Snowy and placeholder factories only when the official custom boss implementations are supplied. | P1 |
+| Boss selection | P4 randomly selects Celariel, Firwen, Wither, or Tarus and announces the selection/timer. [BOSS] [RR] | Owner-directed milestone roster is exactly The Wither, Celariel, and Firwen; it prevents consecutive duplicates and permits one active encounter. Tarus remains an inactive catalogue source, not spawnable. | Final roster reconciliation remains blocked on the later boss-map/AI milestone. | P1 |
 | Boss phases/queue | Since 4.2 bosses enter a harder second phase below 50% HP; scoreboard and boss messaging expose selection/timer, and a boss queue system coordinates attempts. [BOSS] [RR] | Isolated arena state, boss bar, bounded forced chunks, exact portal lifecycle, five-minute respawn cooldown, removal recovery, and cleanup are implemented. Advanced phases and queue semantics are not. | Add boss-specific AI/phases and queue policy without replacing the lifecycle state machine. | P1 |
-| Boss rewards | Kill team receives team benefit; highest damage gets a random boss-specific, non-soulbound legendary; boss drops enough vanilla eXP for level 30. [RR] | Encounter-local overkill-clamped damage chooses one deterministic top contributor; exact boss-specific loot goes directly or to `/stash`. A physical atomic claim star distributes one configured Boss Buff item to each eligible online teammate. Vanilla boss XP is disabled by milestone requirement. | Add the separately audited official level-30 eXP and final boss item definitions only if the owner supersedes the current zero-vanilla-drop staging rule. | P1 |
+| Boss rewards | Kill team receives team benefit; highest damage gets a random boss-specific, non-soulbound legendary; boss drops enough vanilla eXP for level 30. [RR] | Encounter-local overkill-clamped damage chooses one deterministic top contributor and rolls exactly one fixed-pool Legendary to inventory or `/stash`. Physical claim-star pickup gives each eligible online teammate one unique one-choice Boss Buff token. Vanilla boss XP remains disabled by milestone requirement. | Add the separately audited official level-30 eXP only if the owner supersedes the current zero-vanilla-drop staging rule. | P1 |
 | Nexus boss heal | Boss victory heals team Nexus by +5 below 5 HP, +4 from 6–15, +3 from 16–25, +2 above 25, max 75 and max 10 healed per game. [RR] | Missing; one prototype pickaxe can heal during enemy Nexus hits. | Implement in boss reward service and track per-team game cap. | P1 |
-| Boss Buff shop | Claim gives every teammate one Boss Buff to open special armor/weapon/potion shop; overflow goes to `/stash`. [GS] [BOSS] | Atomic team distribution, exact configurable pools, `/bossbuffloot`, placeholder items, and stash overflow are implemented. The special shop opened by a real Boss Buff is not. | Implement the Boss Buff shop/handlers against the provider schema after its official stock and effects are verified. | P2 |
+| Boss Buff shop | Claim gives every teammate one Boss Buff to open special armor/weapon/potion shop; overflow goes to `/stash`. [GS] [BOSS] | Complete: fixed 54-slot one-choice shop, unique match/team tokens, atomic full-fit redemption, 16 factory rewards, secure GUI, and implemented normal-item abilities. | Live multiplayer GUI, potion, armor-break, and OCM interaction verification remains. | P3 |
 | Witch miniboss | P3 spawns a vanilla Witch at one designated area per team; it returns if it wanders, drops either one Glowstone Dust or one Gunpowder, and respawns 30 seconds after death with lightning. [BOSS] [NU] | Missing; natural spawning is disabled. | Add one `WitchFeature` per team in map definition and deterministic respawn ownership. | P1 |
 
 ### July 2026 boss milestone status
@@ -144,12 +144,14 @@ The prior table describes the removed prototype. The plugin now has a
 match-scoped single-encounter director, typed placeholder factories, multiple
 validated End-portal anchors, an isolated configured boss world, a
 player-attributed and overkill-clamped damage ledger, exact boss-specific
-Legendary pools, a physical atomic team-claim star, and the reusable `/stash`
+Legendary pools and abilities, a physical atomic team-claim star, unique
+one-choice team tokens, the fixed Boss Shop, and the reusable `/stash`
 overflow path. Phase-two boss abilities, the official modern four-boss roster,
 Nexus healing, boss queue semantics, and the official level-30 vanilla
 experience reward remain open. Sources and their conflicts are unchanged:
-[BOSS] and [RR] remain the official basis; this milestone's Firwen/Snowy/Wither
-roster and zero-vanilla-drop rule are owner-directed staging requirements.
+[BOSS] and [RR] remain the official basis; this milestone's The
+Wither/Celariel/Firwen roster, detailed item specification, and
+zero-vanilla-drop rule are owner-directed staging requirements.
 
 Own-team class portals are also implemented through the normal Nether-portal
 warm-up. Portal class changes reuse the established class lifecycle, retain

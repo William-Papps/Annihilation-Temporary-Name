@@ -1,7 +1,7 @@
 package me.jadehypixel.annihilation.boss;
 
-import me.jadehypixel.annihilation.boss.loot.BossLootRepository;
-import me.jadehypixel.annihilation.boss.loot.BossBuffLootRepository;
+import me.jadehypixel.annihilation.boss.item.BossBuffTokenService;
+import me.jadehypixel.annihilation.boss.item.LegendaryDropService;
 import me.jadehypixel.annihilation.portal.BossPortalService;
 import me.jadehypixel.annihilation.portal.BossWorldAnchors;
 import me.jadehypixel.annihilation.stash.ItemStashService;
@@ -107,8 +107,8 @@ public final class BossLifecycleService implements Listener {
             BossSystemSettings settings,
             BossWorldAnchors anchors,
             BossPortalService portals,
-            BossLootRepository loot,
-            BossBuffLootRepository buffLoot,
+            LegendaryDropService legendaryDrops,
+            BossBuffTokenService buffTokens,
             ItemStashService stash,
             BooleanSupplier matchActive,
             Supplier<String> currentMatchId,
@@ -139,7 +139,7 @@ public final class BossLifecycleService implements Listener {
         encounterKey = new NamespacedKey(plugin, "boss_encounter_id");
         factory = new BossFactory(bossMarker, bossTypeKey, matchKey, encounterKey);
         rewards = new BossRewardService(
-                plugin, settings, loot, buffLoot, stash, teamResolver,
+                plugin, settings, legendaryDrops, buffTokens, stash, teamResolver,
                 eligibleParticipant);
         tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
     }
@@ -227,6 +227,54 @@ public final class BossLifecycleService implements Listener {
             return false;
         }
         return spawn(Objects.requireNonNull(requested, "requested"));
+    }
+
+    /**
+     * Development-only spawn path. It deliberately bypasses world/anchor/portal
+     * validation but retains the match and one-active-encounter guarantees.
+     */
+    public boolean forceSpawnAt(BossType requested, Location location) {
+        Objects.requireNonNull(requested, "requested");
+        Location target = Objects.requireNonNull(location, "location").clone();
+        if (target.getWorld() == null
+                || !matchActive.getAsBoolean()
+                || !Objects.equals(matchId, currentMatchId.get())
+                || activeBoss().isPresent()
+                || state == BossLifecycleState.SPAWNING
+                || state == BossLifecycleState.ACTIVE
+                || state == BossLifecycleState.DEATH_RESOLUTION) {
+            return false;
+        }
+        BossDefinition definition = settings.definitions().get(requested);
+        if (definition == null) {
+            return false;
+        }
+        state = BossLifecycleState.SPAWNING;
+        UUID nextEncounter = UUID.randomUUID();
+        try {
+            LivingEntity spawned = factory.spawn(
+                    definition, target, matchId, nextEncounter);
+            encounterId = nextEncounter;
+            bossId = spawned.getUniqueId();
+            type = requested;
+            previousType = requested;
+            resolving = false;
+            damage.begin(nextEncounter);
+            showBossBar(spawned);
+            portals.close();
+            configurationProblem = "";
+            state = BossLifecycleState.ACTIVE;
+            Bukkit.broadcast(Component.text(
+                    requested.displayName() + " was spawned for development testing.",
+                    NamedTextColor.LIGHT_PURPLE));
+            return true;
+        } catch (RuntimeException exception) {
+            state = BossLifecycleState.CONFIGURATION_BLOCKED;
+            configurationProblem = "Development boss spawn failed: "
+                    + exception.getMessage();
+            plugin.getLogger().log(Level.SEVERE, configurationProblem, exception);
+            return false;
+        }
     }
 
     public boolean kill() {

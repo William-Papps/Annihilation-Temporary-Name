@@ -1,7 +1,7 @@
 package me.jadehypixel.annihilation.boss;
 
-import me.jadehypixel.annihilation.boss.loot.BossBuffLootRepository;
-import me.jadehypixel.annihilation.boss.loot.BossLootRepository;
+import me.jadehypixel.annihilation.boss.item.BossBuffTokenService;
+import me.jadehypixel.annihilation.boss.item.LegendaryDropService;
 import me.jadehypixel.annihilation.stash.ItemStashService;
 import me.jadehypixel.annihilation.stash.StashSourceType;
 import me.jadehypixel.annihilation.team.TeamId;
@@ -45,8 +45,8 @@ import java.util.function.Predicate;
 public final class BossRewardService implements Listener {
     private final Plugin plugin;
     private BossSystemSettings settings;
-    private final BossLootRepository loot;
-    private final BossBuffLootRepository buffLoot;
+    private final LegendaryDropService legendaryDrops;
+    private final BossBuffTokenService buffTokens;
     private final ItemStashService stash;
     private final Function<UUID, Optional<TeamId>> teamResolver;
     private final Predicate<Player> eligibleParticipant;
@@ -56,7 +56,6 @@ public final class BossRewardService implements Listener {
     private final NamespacedKey encounterKey;
     private final NamespacedKey claimIdKey;
     private final NamespacedKey claimTimestampKey;
-    private final BossBuffRewardFactory buffFactory;
     private final Set<UUID> resolvedEncounters = new HashSet<>();
     private final Set<UUID> claimedStars = new HashSet<>();
     private final Map<UUID, BukkitTask> starExpiryTasks = new HashMap<>();
@@ -65,16 +64,16 @@ public final class BossRewardService implements Listener {
     public BossRewardService(
             Plugin plugin,
             BossSystemSettings settings,
-            BossLootRepository loot,
-            BossBuffLootRepository buffLoot,
+            LegendaryDropService legendaryDrops,
+            BossBuffTokenService buffTokens,
             ItemStashService stash,
             Function<UUID, Optional<TeamId>> teamResolver,
             Predicate<Player> eligibleParticipant
     ) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.settings = Objects.requireNonNull(settings, "settings");
-        this.loot = Objects.requireNonNull(loot, "loot");
-        this.buffLoot = Objects.requireNonNull(buffLoot, "buffLoot");
+        this.legendaryDrops = Objects.requireNonNull(legendaryDrops, "legendaryDrops");
+        this.buffTokens = Objects.requireNonNull(buffTokens, "buffTokens");
         this.stash = Objects.requireNonNull(stash, "stash");
         this.teamResolver = Objects.requireNonNull(teamResolver, "teamResolver");
         this.eligibleParticipant = Objects.requireNonNull(
@@ -85,10 +84,6 @@ public final class BossRewardService implements Listener {
         encounterKey = new NamespacedKey(plugin, "boss_encounter_id");
         claimIdKey = new NamespacedKey(plugin, "boss_buff_claim_id");
         claimTimestampKey = new NamespacedKey(plugin, "boss_buff_spawn_timestamp");
-        buffFactory = new BossBuffRewardFactory(
-                new NamespacedKey(plugin, "boss_buff_item"),
-                bossTypeKey,
-                new NamespacedKey(plugin, "boss_buff_entry"));
     }
 
     public void beginMatch(String matchId) {
@@ -190,8 +185,8 @@ public final class BossRewardService implements Listener {
         if (topContributor.isEmpty()) {
             return;
         }
-        Optional<ItemStack> reward = loot.select(
-                defeated, phase, ThreadLocalRandom.current());
+        Optional<ItemStack> reward = legendaryDrops.roll(
+                defeated, ThreadLocalRandom.current());
         if (reward.isEmpty()) {
             plugin.getLogger().warning("No Legendary loot is configured for "
                     + defeated.displayName() + "; no top-damage reward was awarded.");
@@ -304,9 +299,6 @@ public final class BossRewardService implements Listener {
         }
         clearStarTask(star.getUniqueId());
         star.remove();
-        ItemStack reward = buffLoot.selectTemplate(
-                defeated, ThreadLocalRandom.current())
-                .orElseGet(() -> buffFactory.placeholder(defeated));
         Set<UUID> recipients = new HashSet<>();
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (eligibleParticipant.test(player)
@@ -316,7 +308,7 @@ public final class BossRewardService implements Listener {
             }
         }
         recipients.forEach(recipientId ->
-                deliverTeamReward(recipientId, reward, defeated, encounterId));
+                deliverTeamReward(recipientId, team, defeated, encounterId));
         Bukkit.broadcast(Component.text(
                 team.name().charAt(0)
                         + team.name().substring(1).toLowerCase()
@@ -326,7 +318,7 @@ public final class BossRewardService implements Listener {
 
     private void deliverTeamReward(
             UUID recipientId,
-            ItemStack reward,
+            TeamId team,
             BossType defeated,
             UUID encounterId
     ) {
@@ -334,7 +326,8 @@ public final class BossRewardService implements Listener {
         if (recipient == null) {
             return;
         }
-        ItemStack clone = reward.clone();
+        ItemStack clone = buffTokens.create(
+                matchId, encounterId, defeated, team);
         if (ItemStashService.canFit(recipient.getInventory(), clone)) {
             recipient.getInventory().addItem(clone);
             return;
@@ -403,6 +396,7 @@ public final class BossRewardService implements Listener {
         }
         resolvedEncounters.clear();
         claimedStars.clear();
+        buffTokens.clearMatch();
     }
 
     private void clearStarTask(UUID itemId) {

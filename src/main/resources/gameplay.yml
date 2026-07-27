@@ -65,18 +65,44 @@ boss-system:
   enabled-portal-ids:
     - central
   enabled-bosses:
+    the_wither:
+      enabled: true
+      weight: 1
+      placeholder-entity: WITHER
+      max-health: 600.0
+    celariel:
+      enabled: true
+      weight: 1
+      placeholder-entity: IRON_GOLEM
+      max-health: 500.0
     firwen:
       enabled: true
       weight: 1
       placeholder-entity: IRON_GOLEM
       max-health: 500.0
-    snowy:
-      enabled: true
-      weight: 1
-      placeholder-entity: IRON_GOLEM
-      max-health: 500.0
-    wither:
-      enabled: true
-      weight: 1
-      placeholder-entity: WITHER
-      max-health: 600.0
+
+boss-items:
+  boss-shop:
+    sword-of-venom:
+      proc-chance: 0.10
+      poison-seconds: 5
+    bow-of-aether:
+      levitation-seconds: 5
+      cooldown-seconds: 5
+    boots-of-grace:
+      blocks-per-durability: 4.0
+    helmet-of-extinguishment:
+      include-lava: false
+  legendary:
+    earth-shaker:
+      cooldown-seconds: 20
+      radius: 5
+      inner-radius: 2
+      outer-damage-hearts: 3
+      inner-damage-hearts: 6
+    winters-wrath:
+      maximum-duration-seconds: 10
+      minimum-cooldown-seconds: 15
+      maximum-cooldown-seconds: 30
+    stomper:
+      upward-velocity: 1.0

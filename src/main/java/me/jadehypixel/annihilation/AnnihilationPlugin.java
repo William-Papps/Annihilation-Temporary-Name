@@ -62,9 +62,18 @@ import me.jadehypixel.annihilation.config.PluginConfigurationMigrator;
 import me.jadehypixel.annihilation.boss.BossAdminCommand;
 import me.jadehypixel.annihilation.boss.BossLifecycleService;
 import me.jadehypixel.annihilation.boss.BossSystemSettings;
-import me.jadehypixel.annihilation.boss.loot.BossLootGuiController;
-import me.jadehypixel.annihilation.boss.loot.BossLootRepository;
-import me.jadehypixel.annihilation.boss.loot.BossBuffLootRepository;
+import me.jadehypixel.annihilation.boss.item.BossBuffTokenService;
+import me.jadehypixel.annihilation.boss.item.BossItemSettings;
+import me.jadehypixel.annihilation.boss.item.BossItemRuntime;
+import me.jadehypixel.annihilation.boss.item.BossLootCatalogueService;
+import me.jadehypixel.annihilation.boss.item.BossShopService;
+import me.jadehypixel.annihilation.boss.item.LegendaryDropService;
+import me.jadehypixel.annihilation.boss.item.SpecialItemCooldownService;
+import me.jadehypixel.annihilation.boss.item.SpecialItemFactory;
+import me.jadehypixel.annihilation.boss.item.SpecialItemRegistry;
+import me.jadehypixel.annihilation.boss.item.SpecialItemTagger;
+import me.jadehypixel.annihilation.boss.item.SpecialItemContext;
+import me.jadehypixel.annihilation.boss.item.ItemDurability;
 import me.jadehypixel.annihilation.classes.item.InventoryPosition;
 import me.jadehypixel.annihilation.classes.config.SnapshotClassConfigurationSource;
 import me.jadehypixel.annihilation.game.GamePhase;
@@ -322,6 +331,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private RankMatchService rankMatches;
     private RankProgressionListener rankProgressionListener;
     private BossSystemSettings bossSystemSettings;
+    private BossItemSettings bossItemSettings;
     private MapFeatureStore mapFeatureStore;
     private MapFeatureStore.Snapshot mapFeatures;
     private ItemStashService itemStash;
@@ -329,10 +339,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private PortalClassLoadoutService portalClassLoadouts;
     private ClassPortalService classPortals;
     private BossPortalService configuredBossPortals;
-    private BossLootRepository bossLootRepository;
-    private BossBuffLootRepository bossBuffLootRepository;
-    private BossLootGuiController bossLootGui;
-    private BossLootGuiController bossBuffLootGui;
+    private BossLootCatalogueService bossLootCatalogue;
+    private BossShopService bossShop;
+    private SpecialItemCooldownService bossItemCooldowns;
+    private BossItemRuntime bossItemRuntime;
     private BossLifecycleService bossLifecycle;
     private PortalWandCommand portalWands;
 
@@ -356,6 +366,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         gameplaySettings = GlobalGameplaySettings.from(configurationManager.active());
         mapSettings = MapConfigurationSettings.from(configurationManager.active());
         bossSystemSettings = BossSystemSettings.from(configurationManager.active());
+        bossItemSettings = BossItemSettings.from(configurationManager.active());
         String activeMapFile = configurationManager.active().require("maps.yml")
                 .text("maps." + mapSettings.activeMap().id() + ".file");
         mapFeatureStore = new MapFeatureStore(
@@ -371,10 +382,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         itemStash = new ItemStashService(
                 getDataFolder().toPath(), bossSystemSettings.stashExpiry(), getLogger());
         itemStash.load();
-        bossLootRepository = new BossLootRepository(getDataFolder().toPath(), getLogger());
-        bossLootRepository.load();
-        bossBuffLootRepository = new BossBuffLootRepository(
-                getDataFolder().toPath(), getLogger());
         rankService = new RankService();
         rankXpService = new DefaultRankXpService(
                 rankService,
@@ -530,12 +537,37 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         getCommand("portal").setExecutor(this);
         stashGui = new StashGuiController(this, itemStash);
         getCommand("stash").setExecutor(stashGui);
-        bossLootGui = new BossLootGuiController(bossLootRepository);
-        getCommand("bossloot").setExecutor(bossLootGui);
-        getCommand("bossloot").setTabCompleter(bossLootGui);
-        bossBuffLootGui = new BossLootGuiController(bossBuffLootRepository);
-        getCommand("bossbuffloot").setExecutor(bossBuffLootGui);
-        getCommand("bossbuffloot").setTabCompleter(bossBuffLootGui);
+        SpecialItemRegistry specialItemRegistry = new SpecialItemRegistry();
+        SpecialItemTagger specialItemTagger = new SpecialItemTagger(this);
+        SpecialItemFactory specialItemFactory = new SpecialItemFactory(
+                this, specialItemRegistry, specialItemTagger);
+        BossBuffTokenService bossBuffTokens = new BossBuffTokenService(this);
+        bossItemCooldowns = new SpecialItemCooldownService(classFramework.cooldowns());
+        SpecialItemContext bossItemContext = new SpecialItemContext(
+                this,
+                specialItemTagger,
+                () -> bossItemSettings,
+                bossItemCooldowns,
+                classFramework.teams(),
+                classFramework.regions(),
+                classFramework.combat(),
+                this::isEligibleBossParticipant,
+                () -> anticheatMatchId,
+                new ItemDurability());
+        bossItemRuntime = new BossItemRuntime(bossItemContext);
+        bossShop = new BossShopService(
+                specialItemRegistry,
+                specialItemFactory,
+                bossBuffTokens,
+                () -> anticheatMatchId,
+                this::isEligibleBossParticipant,
+                this::getFrameworkTeam);
+        bossLootCatalogue = new BossLootCatalogueService(
+                specialItemRegistry, specialItemFactory);
+        getCommand("bossloot").setExecutor(bossLootCatalogue);
+        getCommand("bossloot").setTabCompleter(bossLootCatalogue);
+        LegendaryDropService legendaryDrops = new LegendaryDropService(
+                specialItemRegistry, specialItemFactory);
         portalClassLoadouts = new PortalClassLoadoutService(classFramework, itemStash);
         classPortals = new ClassPortalService(
                 this,
@@ -558,8 +590,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 bossSystemSettings,
                 mapFeatures.bossWorld(),
                 configuredBossPortals,
-                bossLootRepository,
-                bossBuffLootRepository,
+                legendaryDrops,
+                bossBuffTokens,
                 itemStash,
                 () -> roundState == RoundState.RUNNING,
                 () -> anticheatMatchId,
@@ -615,8 +647,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         getCommand("annimap").setTabCompleter(mapSetupCommand);
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(stashGui, this);
-        getServer().getPluginManager().registerEvents(bossLootGui, this);
-        getServer().getPluginManager().registerEvents(bossBuffLootGui, this);
+        getServer().getPluginManager().registerEvents(bossLootCatalogue, this);
+        getServer().getPluginManager().registerEvents(bossShop, this);
+        bossItemRuntime.listeners().forEach(listener ->
+                getServer().getPluginManager().registerEvents(listener, this));
         getServer().getPluginManager().registerEvents(classPortals, this);
         getServer().getPluginManager().registerEvents(configuredBossPortals, this);
         getServer().getPluginManager().registerEvents(bossLifecycle, this);
@@ -685,14 +719,13 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
         activateConfiguration(configurationManager.active());
         bossSystemSettings = BossSystemSettings.from(configurationManager.active());
+        bossItemSettings = BossItemSettings.from(configurationManager.active());
         if (portalWands != null) {
             portalWands.replaceSettings(bossSystemSettings);
         }
         if (itemStash != null) {
             itemStash.replaceDefaultExpiry(bossSystemSettings.stashExpiry());
         }
-        bossLootRepository.load();
-        bossBuffLootRepository.load();
         applyMapFeatures(mapFeatureStore.load(bossSystemSettings.worldName()));
         if (bossLifecycle != null) {
             bossLifecycle.revalidate();
@@ -770,6 +803,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         stopBossSystem();
         if (bossLifecycle != null) {
             bossLifecycle.close();
+        }
+        if (bossItemRuntime != null) {
+            bossItemRuntime.close();
+            bossItemRuntime = null;
         }
         if (classPortals != null) {
             classPortals.clear();
@@ -4415,6 +4452,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private void stopBossSystem() {
+        if (bossItemRuntime != null) {
+            bossItemRuntime.clearMatch();
+        }
         if (bossLifecycle != null) {
             bossLifecycle.endMatch();
             activeBossId = null;

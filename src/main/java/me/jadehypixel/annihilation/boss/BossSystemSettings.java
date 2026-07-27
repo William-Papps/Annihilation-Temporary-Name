@@ -63,6 +63,14 @@ public record BossSystemSettings(
                 throw new IllegalArgumentException("Invalid boss entity at gameplay.yml:"
                         + path + "placeholder-entity", exception);
             }
+            EntityType expected = switch (type) {
+                case THE_WITHER -> EntityType.WITHER;
+                case CELARIEL, FIRWEN -> EntityType.IRON_GOLEM;
+            };
+            if (entityType != expected) {
+                throw new IllegalArgumentException(type.displayName()
+                        + " placeholder entity must be " + expected);
+            }
             definitions.put(type, new BossDefinition(
                     type,
                     gameplay.bool(path + "enabled"),

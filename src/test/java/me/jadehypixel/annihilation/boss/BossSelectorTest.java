@@ -13,8 +13,8 @@ class BossSelectorTest {
     private final BossSelector selector = new BossSelector();
     private final List<BossDefinition> definitions = List.of(
             definition(BossType.FIRWEN),
-            definition(BossType.SNOWY),
-            definition(BossType.WITHER));
+            definition(BossType.CELARIEL),
+            definition(BossType.THE_WITHER));
 
     @Test
     void excludesPreviousWhenAlternativesAreEnabled() {
@@ -26,10 +26,10 @@ class BossSelectorTest {
 
     @Test
     void permitsOnlyEnabledCandidateEvenWhenItWasPrevious() {
-        BossDefinition only = definition(BossType.SNOWY);
+        BossDefinition only = definition(BossType.CELARIEL);
 
-        assertEquals(BossType.SNOWY, selector.select(
-                List.of(only), BossType.SNOWY, true, new Random(1L)).orElseThrow());
+        assertEquals(BossType.CELARIEL, selector.select(
+                List.of(only), BossType.CELARIEL, true, new Random(1L)).orElseThrow());
     }
 
     private static BossDefinition definition(BossType type) {

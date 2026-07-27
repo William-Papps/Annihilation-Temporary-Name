@@ -61,11 +61,8 @@ commands:
     description: Name the Transporter portal you are standing on.
     usage: /portal <name>
   bossloot:
-    description: Browse or edit boss-specific Legendary loot.
-    usage: /bossloot [boss] | /bossloot edit <boss>
-  bossbuffloot:
-    description: Browse or edit boss-specific team Boss Buff loot.
-    usage: /bossbuffloot [boss] | /bossbuffloot edit <boss>
+    description: Browse official boss Legendary drops or give one for testing.
+    usage: /bossloot [the_wither|celariel|firwen] | /bossloot give <player> <legendary-item-id>
   stash:
     description: Claim temporary inventory-overflow rewards.
     usage: /stash
@@ -134,8 +131,5 @@ permissions:
     description: Allows configuring and controlling boss encounters.
     default: op
   annihilation.admin.bossloot:
-    description: Allows editing exact boss Legendary loot pools.
-    default: op
-  annihilation.admin.bossbuffloot:
-    description: Allows editing exact team Boss Buff loot pools.
+    description: Allows giving official Legendary items for testing.
     default: op

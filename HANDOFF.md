@@ -26,7 +26,7 @@ or after merging a milestone.
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
 | Map package/import/validation | `codex/playtest-regressions` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, and legacy-map clone recovery implemented; repaired clone entry and WorldEdit flow require live confirmation | Coordinate map schema additions with lobby/match owner |
-| Isolated boss arena, portals, rewards, and stash | `codex/playtest-regressions` | Class portals, map-authored boss portals/world anchors, one-encounter lifecycle, damage rewards, team claim star, and generic expiring stash implemented; supplied boss world and live verification pending | Extend `boss/`, `portal/`, and `stash/`; do not restore the dormant Fairy Warlord loop |
+| Isolated boss arena, portals, rewards, and stash | `codex/boss-loot-items` | Boss-loot milestone complete: fixed boss identities, typed 37-item registry, one-choice Boss Buff shop, fixed Legendary pools/catalogue, and executable item abilities; live multiplayer verification pending | Extend through `BossFactory`, `BossItemRuntime`, and registry definitions; final boss AI/maps remain deliberately deferred |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
 | Class-item cooldown presentation | `codex/class-item-cooldown-ui` | Ability-only READY state and whole-second countdown implemented across held and rejected-activation feedback; live client check pending | Merge without changing kit mechanics or item identities |
 | Transporter/enchanting playtest fixes | `codex/transporter-enchanting-fixes` | Enemy right-click destruction, redundant incomplete-death cleanup, and full displayed-level enchanting charge implemented; live client check pending | Based on the cooldown-UI branch; merge after that dependency or merge this branch as the combined head |
@@ -39,6 +39,18 @@ or after merging a milestone.
 
 ## Recently completed
 
+- Replaced Firwen/Snowy/Wither with exactly The Wither, Celariel, and Firwen;
+  added exact placeholder factories and a current-location admin force-spawn
+  path that retains match and one-active-boss guarantees.
+- Added the typed 16-item Boss Shop and 21-item Legendary registry, unique
+  atomic Boss Buff tokens, fixed active pools, inactive Tarus/Easter Bunny
+  catalogue entries, secure `/bossloot`, factory-backed admin giving, and
+  separated executable item handlers.
+- The warning-free clean 53-task composite build passes 802 plugin tests (800
+  passing, two intentional Builder skips) and every tracked anticheat test.
+  Discord `npm ci`, audit, and all nine bot tests pass. The resulting
+  11,886,056-byte JAR has SHA-256
+  `4118AFE34425A34F419C4F67F4CD067530E7374E0F3367B26DC645B02F71BB25`.
 - Added class portals, exact-restoring boss portals, map-owned boss-world
   anchors, the Firwen/Snowy/Wither single-encounter director, deterministic
   damage rewards, the atomic team claim star, and generic restart-safe
@@ -48,19 +60,19 @@ or after merging a milestone.
   configure at least the enabled `central` frame ring, and configure each team
   class portal. Missing configuration deliberately leaves boss state at
   `CONFIGURATION_BLOCKED`.
-- Empty Legendary pools intentionally award nothing and can be populated with
-  `/bossloot edit <boss>`. Empty Boss Buff pools use the documented placeholder
-  until exact items/effects are supplied through `/bossbuffloot edit <boss>` or
-  the provider-ready YAML schema.
+- Legendary pools are fixed to The Wither (five), Celariel (five), and Firwen
+  (four). The catalogue also registers six inactive Tarus items and
+  Detonator's Mark without making either legacy source spawnable.
 - The warning-enabled clean composite build produced the plugin JAR; 793 of
   795 plugin tests pass with two intentional Builder skips, and all 62
   anticheat tests pass. Live Nether warm-up, End-portal rendering, Wither
   combat, simultaneous team claims, and supplied-world coordinates remain
   manual checks.
-- The next safe implementation point is custom boss AI/second phases and real
-  loot providers behind `BossFactory` and `BossBuffLootRepository`. Official
-  Nexus healing and level-30 XP still conflict with the owner-directed
-  no-vanilla-drop staging rule and must not be guessed.
+- The next safe boss implementation point is custom AI, second phases, final
+  arena maps, and queue behavior behind `BossFactory`; loot no longer depends
+  on a mutable provider repository. Official Nexus healing and level-30 XP
+  still conflict with the owner-directed no-vanilla-drop staging rule and must
+  not be guessed.
 - Added `/shopwand <weapons|brewing>`, persistent waxed PDC sign identities,
   holder-secured fixed-layout GUIs, exact Gold/Diamond storage transactions,
   Phase-4 Blaze Powder, Phase-5 Netherite Sword, and localized placeholder

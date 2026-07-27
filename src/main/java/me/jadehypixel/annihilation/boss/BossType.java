@@ -5,9 +5,9 @@ import java.util.Optional;
 
 /** Stable boss identifiers; display names may be presented independently. */
 public enum BossType {
-    FIRWEN("Firwen"),
-    SNOWY("Snowy"),
-    WITHER("Wither");
+    THE_WITHER("The Wither"),
+    CELARIEL("Celariel"),
+    FIRWEN("Firwen");
 
     private final String displayName;
 

@@ -30,18 +30,38 @@ phase, team, or class authority:
   replaceable seam for later custom AI.
 - `BossRewardService` owns encounter-idempotent Legendary delivery, the single
   physical claim star, claim-ID consumption, and exactly-once online-team
-  distribution. This keeps inventory and reward policy out of the boss state
-  machine while reusing its match and encounter identities.
+  token distribution. This keeps inventory and reward policy out of the boss
+  state machine while reusing its match and encounter identities.
 - `BossDamageTracker` is encounter-local. It accepts the existing
   `PlayerDamageSourceResolver`, clamps final damage to remaining health, and
   applies deterministic total/final-contribution/UUID ordering.
-- `BossLootRepository` stores exact serialized Legendary templates in
-  `rewards/boss-legendary-loot.yml`. `BossBuffLootRepository` stores the
-  separate exact-item/provider team-reward schema in
-  `rewards/boss-buff-loot.yml`; an empty pool delegates to
-  `BossBuffRewardFactory` for the explicit placeholder. The reusable secured
-  editor controller exposes these independently through `/bossloot` and
-  `/bossbuffloot`.
+- `SpecialItemRegistry` is the single definition table for all fixed Boss Shop
+  and Legendary IDs, slots, sources, active status, catalogue metadata, and
+  three equal-weight drop pools. `SpecialItemFactory` creates fresh,
+  unique-instance PDC-tagged stacks with unsafe enchantments, exact custom
+  potion durations, components, attributes, and explanatory lore.
+- `LegendaryDropService` rolls only the defeated active boss's registry pool.
+  Tarus and Easter Bunny are catalogue-only `SpecialItemSource` values, never
+  `BossType` values. `BossLootCatalogueService` displays immutable factory
+  clones and gates only its factory-backed `give` subcommand.
+- `BossBuffTokenService` records a unique token UUID plus match, encounter,
+  boss, team, and creation provenance. `BossShopService` puts that token UUID in
+  the inventory holder, revalidates player/team/match and physical ownership
+  at click time, simulates the inventory after removing exactly one matching
+  token, inserts a fresh complete reward, then records the UUID as redeemed on
+  the server thread. Any failure restores or preserves the token.
+- `BossItemRuntime` owns separated armor, equipment-session, melee, active
+  weapon, bow, controlled projectile, potion-safety, resource-drop,
+  temporary-block, and portable-anvil listeners. Its
+  `SpecialItemCooldownService` adapts the existing `CooldownService` with
+  player + stable item + ability keys. `SpecialItemContext` reuses existing
+  team, participant, region, damage-attribution, and match identities instead
+  of creating parallel authorities.
+- `TemporaryBlockService` snapshots exact `BlockData` for safe physical
+  frost-over-water segments and uses non-mutating logical frost segments on
+  land. `CustomProjectileService` advances tagged, AI-disabled Wither
+  Skeletons through bounded per-tick block/player ray checks. Both services
+  restore/remove all owned state at logout, death, match end, and disable.
 - `ItemStashService` is boss-independent. Entries contain exact `ItemStack`
   bytes, absolute timestamps, source and match provenance, and optional
   boss/encounter IDs. `runtime/item-stash.yml` is atomically replaced after

@@ -5,6 +5,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
 
 import java.util.List;
 import java.util.Locale;
@@ -61,7 +62,9 @@ public final class BossAdminCommand implements TabExecutor {
         try {
             success = switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "forcespawn" -> args.length == 2
-                        && BossType.parse(args[1]).map(lifecycle::forceSpawn).orElse(false);
+                        && sender instanceof Player player
+                        && BossType.parse(args[1]).map(type ->
+                        lifecycle.forceSpawnAt(type, player.getLocation())).orElse(false);
                 case "kill" -> lifecycle.kill();
                 case "cooldown" -> {
                     lifecycle.skipCooldown();
@@ -103,7 +106,7 @@ public final class BossAdminCommand implements TabExecutor {
             return List.of("status", "forcespawn", "kill", "cooldown", "reset", "reload");
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("forcespawn")) {
-            return List.of("firwen", "snowy", "wither");
+            return List.of("the_wither", "celariel", "firwen");
         }
         return List.of();
     }

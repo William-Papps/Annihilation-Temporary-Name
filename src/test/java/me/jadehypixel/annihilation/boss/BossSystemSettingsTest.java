@@ -47,7 +47,7 @@ class BossSystemSettingsTest {
         assertEquals(EntityType.IRON_GOLEM,
                 settings.definitions().get(BossType.FIRWEN).entityType());
         assertEquals(EntityType.WITHER,
-                settings.definitions().get(BossType.WITHER).entityType());
+                settings.definitions().get(BossType.THE_WITHER).entityType());
         assertFalse(settings.autoCreateTestWorld());
     }
 }

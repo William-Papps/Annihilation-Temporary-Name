@@ -70,18 +70,43 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   services. Team portals wait for the native Nether-portal warm-up and replace
   only positively tagged starter items when a class is changed; earned gear,
   player state, and superior equipped armor remain untouched. Boss encounters
-  support the stable Firwen, Snowy, and Wither IDs, one active encounter,
+  support exactly The Wither, Celariel, and Firwen, one active encounter,
   Phase-4 activation, deterministic damage attribution, exact portal
   restoration, configurable cooldown/return timings, and safe
   `CONFIGURATION_BLOCKED` behavior until the supplied boss world is installed
-  and authored.
+  and authored. The Wither is the only Wither placeholder and only its tagged
+  block changes, spawn/projectile explosions, and projectiles lose terrain
+  effects; ordinary server Withers remain untouched. Administrators can use
+  `/bossadmin forcespawn <the_wither|celariel|firwen>` at their current
+  location while an ordinary automatic encounter remains configuration-blocked.
 - Operators configure these features with `/portalwand class <team>`,
   `/bosswand portal <id>`, the five boss-world anchor forms of `/bosswand`, and
-  `/bossadmin`. `/bossloot` and `/bossbuffloot` are read-only for players and
-  each has a virtual-copy, save/cancel editor for administrators. Overflow
-  rewards use the restart-safe `/stash` ledger with absolute three-minute
-  expiry instead of ground drops or partial insertion.
-- The clean build succeeds without compiler warnings on Java 21 against Paper `1.21.11-R0.1-SNAPSHOT`. The current plugin suite has 795 tests across 246 suites: 793 pass and two obsolete Builder Replication Cache scenarios are explicitly skipped because that controller was removed. The current 11,792,133-byte JAR has SHA-256 `5BB90AB820CE0879B52A17A90D90ACBC1607B3479A1F376A37AAB62A12BD341C`. The tracked anticheat composite contributes another 62 passing tests across 24 suites.
+  `/bossadmin`. The physical claim star now gives every eligible online
+  teammate one unique, match-bound Boss Buff token; overflow uses `/stash` for
+  three minutes. A token opens the fixed 54-slot Boss Shop and is consumed only
+  after one complete factory-created reward has been inserted and its UUID
+  atomically marked redeemed. `/bossloot` is a fixed read-only 45-slot
+  catalogue, supports the three active-boss filters, and
+  `/bossloot give <player> <legendary-id>` is the factory-backed admin test
+  path. The former arbitrary YAML loot editors and placeholder Boss Buff item
+  have been removed.
+- The boss-item registry contains all 16 normal Boss Shop rewards and all 21
+  requested Legendary items. Equal-weight active pools contain five The Wither
+  items, five Celariel items, and four Firwen items. Six Tarus items and
+  Detonator's Mark from Easter Bunny remain catalogue/admin-test entries only;
+  neither legacy source is a spawnable boss. Item identity, token provenance,
+  and controlled projectiles use persistent data rather than names or
+  materials. Player/item/ability cooldown keys survive hand, slot, copy, and
+  relog changes for the match. Owned potion effects, Wither Shot entities,
+  Reaper fangs, frost snapshots, bow marks, charge/hold sessions, and GUI state
+  all have explicit death, logout, match-end, or disable cleanup.
+- The clean 53-task composite build succeeds without compiler warnings on Java
+  21 against Paper `1.21.11-R0.1-SNAPSHOT`. The current plugin suite has 802
+  tests: 800 pass and two obsolete Builder Replication Cache scenarios are
+  explicitly skipped because that controller was removed. The current
+  11,886,056-byte JAR has SHA-256
+  `4118AFE34425A34F419C4F67F4CD067530E7374E0F3367B26DC645B02F71BB25`.
+  Every tracked anticheat test and all nine Discord-bot tests also pass.
 - The July 2026 correction adds ability-item-only action-bar presentation with progressive whole-second cooldowns, unique non-merging class-item identities, Tank-only shields, desired-tool block breaking, locked brewing fuel, pre-Phase-3 diamond suppression, phase timing boss bars, concurrent adult bosses, and recent-player damage attribution for effect deaths. Passive equipment, ordinary tools, the Nexus Compass, and starter potions no longer produce class READY/cooldown messages.
 - The follow-up correction makes class selection immediately clean Tinkerer pads and Bard boxes, keeps Spy/Assassin inventories physically intact during viewer-only concealment, repairs repeatable Acrobat recharge, separates Scout casting from its 0.2-second boost cooldown, requires Scout's hook to connect to solid terrain before applying velocity, delays Scorpio pulls by 0.3 seconds, and applies the requested Wizard and Robin Hood timing/mount rules. Existing version-3 configurations migrate only unchanged prior defaults.
 - The latest playtest correction makes any enemy main-hand right-click destroy the full Transporter connection even through a previously cancelled protected-block interaction, allows ordinary `/kill` while only one endpoint exists, guarantees the resulting death removes that endpoint, and charges Enchanting Table uses from the complete displayed pre-enchant level requirement.
