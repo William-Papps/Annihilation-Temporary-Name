@@ -33,11 +33,16 @@ or after merging a milestone.
 | Scout grapple calibration | `codex/scout-grapple-physics` | Owner-calibrated configurable physics and reliable terrain-contact recognition implemented; live movement tuning pending | Based on the Transporter/enchanting branch; use this branch as the combined integration head |
 | Rank progression | `codex/rank-progression` | Separate lifetime Rank XP, match reward sessions, commands, events and schema-3 persistence implemented; clean build and isolated two-boot Paper smoke pass, multiplayer reward verification pending | Based on Scout combined head; high-conflict plugin bootstrap/lifecycle hooks are narrow and documented |
 | Playtest regressions and active-map setup | `codex/playtest-regressions` | Scout collision-coordinate repair plus persistent team spawn/Defender/Rift/Nexus editor passes clean build and isolated Paper validation; live grapple/map-edit playtest pending | Based on Rank Progression; use as the latest combined integration head |
+| Physical Weapons/Brewing shops | `codex/playtest-regressions` | Persistent PDC signs, admin wands, exact GUI catalogs, phase gates, and atomic physical-currency transactions implemented; live sign/template and multiplayer click verification pending | Reward-provider seams isolate future Team Door, Delaying Block, and private Brewing Stand mechanics |
 | Grim anticheat bridge | `codex/anticheat-mvp` | Reporting and targeted Reach/FastBreak prevention implemented; live calibration pending | Source travels with the shared repository; do not deploy its legacy Paper jar |
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
 ## Recently completed
 
+- Added `/shopwand <weapons|brewing>`, persistent waxed PDC sign identities,
+  holder-secured fixed-layout GUIs, exact Gold/Diamond storage transactions,
+  Phase-4 Blaze Powder, Phase-5 Netherite Sword, and localized placeholder
+  reward providers for Team Door and Delaying Block.
 - Added an independent lifetime Rank XP ledger, 22-rank registry, match-scoped
   anti-farm/contribution/cap accounting, `/rank`, `/rankadmin`, promotion
   events/presentation, and backward-compatible zero-default persistence without
@@ -199,6 +204,16 @@ On 24 July 2026:
   The existing live `siege-source` draft metadata was repaired in place;
   successful player teleport and the full WorldEdit copy/paste flow still need
   live confirmation.
+- On 28 July 2026, the physical sign-shop milestone passed its focused catalog,
+  transaction, GUI, PDC, sign, phase, and interaction tests plus the complete
+  53-task warning-enabled composite build. The root plugin suite has 780 tests
+  across 238 suites (778 passing and the two intentional Builder skips), and
+  every tracked anticheat module passes. The resulting 11,650,806-byte JAR has
+  SHA-256
+  `A8E2456514A824D412DA2402E2352358B8A2287214BCA7D3BF417CA85138F61E`.
+  A live Paper pass still needs to confirm sign waxing, restart/chunk
+  persistence, template publication, GUI presentation, and rapid
+  multi-player purchases.
 
 ## Next agreed objective
 

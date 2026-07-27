@@ -11,6 +11,14 @@
 
 The phase lock currently suppresses every loaded arena Diamond Ore node before Phase 3 because Siege 1v1 does not yet enumerate middle-mine nodes in the typed POI contract. Potion/effect kill credit falls back to the latest hostile player damage within 15 seconds; harmless effect applications with no preceding attributed damage still need a dedicated ownership API.
 
+The physical Weapon and Brewing shop catalog follows the audited official
+prices and phase gates. By explicit milestone scope, Team Door purchases
+currently give a named vanilla Iron Door, Delaying Block purchases give a named
+vanilla Sea Lantern, and purchased Brewing Stands do not yet have private-owner
+placement behavior. Those are localized reward/object gaps, not claims about
+official behavior. Shop signs persist in TileState PDC inside the world but are
+not yet declared as typed map-package anchors.
+
 This file is the exception register. A difference remains here until the implementation matches the selected official behavior or the project explicitly accepts an unavoidable compatibility limitation. “Unknown” never means permission to invent a canonical value.
 
 ## Current game-wide differences
@@ -18,8 +26,8 @@ This file is the exception register. A difference remains here until the impleme
 | Area | Official Shotbow behavior | Current plugin behavior | Disposition |
 |---|---|---|---|
 | Teams | Red, Blue, Yellow, and Green | Red and Blue only | Add four-team `TeamService`, map data, scoreboards, spawns, nexuses, and victory logic |
-| Game phases | Phases 1–5, each of Phases 1–4 lasting ten minutes, with Nexus protection, resources/witches, boss/shop content, and double Phase-5 Nexus damage | Phase clock, Phase-1 protection, Phase-5 damage, and Phase-4 Boss activation are connected; resource, witch, and shop gates are incomplete | Connect the remaining systems to the existing phase flags and run live timing tests |
-| Maps | Rotating configured maps with team regions and resources | One owner-supplied Siege 1v1 template is installed into a dedicated validated world; identity, bounds, spawns, nexuses, protection, center, build cap, and boss pad are configured, while resource/shop/furnace features are not yet typed | Add disposable instances, complete feature manifests, and a separate verified four-team map |
+| Game phases | Phases 1–5, each of Phases 1–4 lasting ten minutes, with Nexus protection, resources/witches, boss/shop content, and double Phase-5 Nexus damage | Phase clock, Phase-1 protection, Phase-5 damage, Phase-4 Boss activation, Phase-4 Brewing stock, and Phase-5 Weapon stock are connected; resource and Witch activation remain incomplete | Connect the remaining systems to the existing phase flags and run live timing tests |
+| Maps | Rotating configured maps with team regions and resources | One owner-supplied Siege 1v1 template is installed into a dedicated validated world; identity, bounds, spawns, nexuses, protection, center, build cap, and boss pad are configured. Shop signs persist as block-entity PDC but shop/furnace anchors are not yet typed map features. | Add disposable instances, complete feature manifests, and a separate verified four-team map |
 | Class count | 40 current official classes | All 40 have concrete selectable framework implementations; no runtime registry entry uses a legacy adapter, but every class still has documented source/live-verification gates | Complete cross-class and four-team live reconciliation before changing any class from framework partial |
 | Common loadout | Team armor, compass, shield, common tools, and class-specific overrides | Framework loadout composition provides tagged common tools, armor, Compass, and off-hand Shield to all selectable classes, with sourced overrides; several current class images omit some common items | Reconcile the category-wide current loadout against live Shotbow before treating image omissions as class-specific overrides |
 | Sword blocking | Since 5.0.0, swords and Lumberjack's Axe block 50% incoming enemy damage with off-hand action priority; players may disable sword blocking in preferences | Native Paper held blocking is applied to all swords and the tagged Lumberjack starter axe with 50% reduction, no delay, and a provisional 90-degree arc; the preference is absent | Live-verify angle, weapon wear, damage-source scope, tagged-only axe interpretation, and off-hand behavior; add the player preference |

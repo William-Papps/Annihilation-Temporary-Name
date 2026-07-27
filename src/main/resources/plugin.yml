@@ -86,6 +86,10 @@ commands:
       - setyellowrift
       - setgreenrift
     permission: annihilation.admin.mapsetup
+  shopwand:
+    description: Gives an Annihilation shop sign wand.
+    usage: /shopwand <weapons|brewing>
+    permission: annihilation.admin.shopwand
 permissions:
   annihilation.command.rank:
     description: Allows viewing persistent Rank XP profiles.
@@ -101,4 +105,7 @@ permissions:
     default: op
   annihilation.admin.mapsetup:
     description: Allows persistent in-world map anchor configuration.
+    default: op
+  annihilation.admin.shopwand:
+    description: Allows configuring persistent Weapons and Brewing shop signs.
     default: op

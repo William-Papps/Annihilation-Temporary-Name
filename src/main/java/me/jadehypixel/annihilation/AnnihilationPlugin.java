@@ -92,6 +92,13 @@ import me.jadehypixel.annihilation.rank.RankService;
 import me.jadehypixel.annihilation.rank.RankUpPresentationListener;
 import me.jadehypixel.annihilation.rank.RankXpService;
 import me.jadehypixel.annihilation.rank.RankXpDataField;
+import me.jadehypixel.annihilation.shop.PhysicalShopService;
+import me.jadehypixel.annihilation.shop.ShopCatalog;
+import me.jadehypixel.annihilation.shop.ShopInventoryListener;
+import me.jadehypixel.annihilation.shop.ShopPersistence;
+import me.jadehypixel.annihilation.shop.ShopRewardFactory;
+import me.jadehypixel.annihilation.shop.ShopSignListener;
+import me.jadehypixel.annihilation.shop.ShopWandCommand;
 import me.jadehypixel.annihilation.presentation.MessageService;
 import me.jadehypixel.annihilation.presentation.MenuDefinition;
 import me.jadehypixel.annihilation.presentation.MenuDefinitionService;
@@ -481,6 +488,17 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         getCommand("kill").setExecutor(this);
         getCommand("portal").setExecutor(this);
         getCommand("bossloot").setExecutor(this);
+        ShopPersistence shopPersistence = new ShopPersistence(this);
+        PhysicalShopService physicalShops = new PhysicalShopService(
+                ShopCatalog.official(),
+                new ShopRewardFactory(),
+                () -> classFramework.phases().current(),
+                player -> roundState == RoundState.RUNNING
+                        && isOnArenaTeam(player)
+                        && isArenaWorld(player.getLocation()));
+        ShopWandCommand shopWandCommand = new ShopWandCommand(shopPersistence);
+        getCommand("shopwand").setExecutor(shopWandCommand);
+        getCommand("shopwand").setTabCompleter(shopWandCommand);
         AnniAdminCommand anniAdminCommand = new AnniAdminCommand(
                 configurationManager, () -> messageService, this::activateConfiguration);
         getCommand("anni").setExecutor(anniAdminCommand);
@@ -501,6 +519,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(mapSetupCommand, this);
         getServer().getPluginManager().registerEvents(mapWorkshops, this);
+        getServer().getPluginManager().registerEvents(
+                new ShopSignListener(shopPersistence, physicalShops), this);
+        getServer().getPluginManager().registerEvents(
+                new ShopInventoryListener(physicalShops), this);
         getServer().getPluginManager().registerEvents(
                 new RankUpPresentationListener(
                         () -> rankSettings,

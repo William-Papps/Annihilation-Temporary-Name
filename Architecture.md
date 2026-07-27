@@ -344,7 +344,36 @@ Acrobat owns a narrow movement-permission session outside ordinary item state. E
 
 Classes receive narrow facades rather than the plugin instance.
 
-`GamePhaseState` models official phases 1 through 5 separately from the coarse round state. It exposes monotonic phase transitions and feature flags such as Nexus vulnerability, diamond availability, boss/shop availability, and Phase-5 Nexus damage. The plugin starts it with each round, advances Phases 1 through 4 after ten minutes apiece, leaves Phase 5 active until the game ends, rejects Phase-1 Nexus damage, applies two Nexus damage in Phase 5, and starts its existing Boss system in Phase 4. Resource, witch, and shop flags exist but are not all connected to their legacy systems yet.
+`GamePhaseState` models official phases 1 through 5 separately from the coarse round state. It exposes monotonic phase transitions and feature flags such as Nexus vulnerability, diamond availability, boss/shop availability, and Phase-5 Nexus damage. The plugin starts it with each round, advances Phases 1 through 4 after ten minutes apiece, leaves Phase 5 active until the game ends, rejects Phase-1 Nexus damage, applies two Nexus damage in Phase 5, starts its existing Boss system in Phase 4, and directly gates the Brewing Shop Blaze Powder and Weapon Shop Netherite Sword. Resource and Witch flags are not yet connected to complete map systems.
+
+### Physical sign shops
+
+The physical match shops are isolated under `shop/`; the existing `/shop`
+command remains the account-level kit XP menu. `ShopCatalog` owns the immutable
+audited Weapons and Brewing layouts, and `ShopEntry` carries slot, display,
+reward-provider ID, quantity, physical currency, price, optional phase, and
+message names. `ShopRewardFactory` resolves provider IDs through a replaceable
+registry. Its `team-door` and `delaying-block` providers deliberately produce
+the requested vanilla placeholder items today; their later game-wide item
+factories can replace those providers without changing GUI or payment code.
+
+`PhysicalShopService` builds holder-identified Adventure inventories and
+rechecks the existing running-round, arena-team, arena-world, and
+`GamePhaseState` predicates at purchase time. `ShopInventoryTransactions`
+clones only the player's 36 storage slots, verifies exact Gold Ingot or Diamond
+currency, simulates removal and reward insertion across stacks, then applies
+one complete snapshot. Armor and offhand slots do not count, a payment stack
+may free the slot used by its reward, and failure cannot partially charge or
+drop an item. `ShopInventoryListener` cancels every unsupported GUI transfer
+path and only routes ordinary left/right clicks on catalogued top slots.
+
+`ShopPersistence` owns two plugin `NamespacedKey` values. `/shopwand` gives an
+administrator a PDC-tagged Blaze Rod; a main-hand sign interaction writes the
+shop type into the Sign TileState PDC, updates both Adventure sign faces, and
+waxes it. Normal opening reads only that persistent type, never title or sign
+text, so chunk unload and ordinary world persistence retain identity. Map
+packages still need a typed shop-anchor manifest; current templates preserve
+configured shop signs as block-entity data.
 
 `TeamService` provides ally/enemy relationships for all four official teams. Scoreboard representation is an adapter detail. Code must not infer an enemy merely because a player is not Red or Blue. Transporter snapshots the owner's team when the first endpoint is placed, so allies can travel and are protected from breaking it even while the owner is offline. Bard similarly snapshots the Buffbox team for song targeting, teammate inspection, and break protection.
 
