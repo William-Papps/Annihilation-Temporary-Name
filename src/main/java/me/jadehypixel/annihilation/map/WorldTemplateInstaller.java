@@ -14,8 +14,8 @@ import java.util.zip.ZipInputStream;
 
 /** Installs an immutable bundled world template without exposing arbitrary filesystem paths. */
 public final class WorldTemplateInstaller {
-    private static final long MAXIMUM_UNCOMPRESSED_BYTES = 128L * 1024L * 1024L;
-    private static final int MAXIMUM_ENTRIES = 10_000;
+    private static final long MAXIMUM_UNCOMPRESSED_BYTES = 1024L * 1024L * 1024L;
+    private static final int MAXIMUM_ENTRIES = 100_000;
 
     private WorldTemplateInstaller() {
     }
@@ -66,6 +66,19 @@ public final class WorldTemplateInstaller {
             throw new IllegalArgumentException("Invalid arena world name: " + worldName);
         }
         return checked;
+    }
+
+    public static void deleteInstalledWorld(
+            Path worldContainer,
+            String worldName
+    ) throws IOException {
+        Path container = Objects.requireNonNull(worldContainer, "worldContainer")
+                .toAbsolutePath()
+                .normalize();
+        String checkedName = validateWorldName(worldName);
+        Path target = container.resolve(checkedName).normalize();
+        requireInside(container, target);
+        deleteTree(target);
     }
 
     private static void extract(InputStream archive, Path staging) throws IOException {

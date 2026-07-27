@@ -106,6 +106,33 @@ The active Siege 1v1 arena is loaded as the dedicated `annihilation_siege_1v1` w
 
 `TeamMapDefinition` now separates the ordinary respawn point, Defender's safe Warp destination, Rift Walker's enemy-territory landing, and the Nexus block. `MapSetupCommand` is an operator-facing adapter over that same schema. It accepts either `/annimap` subcommands or short team aliases, validates player-position anchors against solid floor and two-block clearance, and gives a persistent-data-tagged Nexus selector stick. `MapDefinitionEditor` confines writes to the plugin data directory, keeps bounded timestamped backups, writes through a sibling temporary file, and rolls back if the complete configuration bundle no longer validates. A successful edit republishes `MapConfigurationSettings` immediately; world/template changes remain restart-only and are outside this command.
 
+`MapWorkshopService` owns disposable administrator editing worlds separately
+from both the running arena and immutable published templates. A draft lives in
+`map-workshops/<draft>/map.yml` plus a bounded, validated world name. A draft
+can start from `VoidMapChunkGenerator` or from a registered map template.
+Normal game block/interact rules explicitly yield in workshop worlds so
+creative and WorldEdit changes remain editing operations rather than match
+events. A bounded per-player return session restores the administrator's
+original location, game mode, and flight state on explicit leave, disconnect,
+or shutdown.
+
+Publication is a two-stage operation. The server thread validates spawn
+clearance, bounds, End Stone Nexuses, and support blocks, saves the world,
+evacuates players, and unloads it. `WorldTemplatePackager` then performs only
+bounded filesystem work asynchronously, excludes player data/statistics,
+and atomically replaces an external `map-templates/<id>.zip`.
+`MapPublicationFiles` separately owns the matching definition/registry writes,
+bounded rollback copies, and activation edits. A complete
+configuration candidate, including dynamically discovered `maps/*.yml`
+documents, must validate before publication is accepted. `MapTemplateRepository`
+prefers those operator-owned archives over packaged resources; external active
+arenas are reinstalled from their immutable archive on clean startup.
+
+WorldEdit is deliberately not linked through its API. The launcher
+checksum-pins the official Bukkit JAR, while workshops expose ordinary worlds
+that WorldEdit can edit. This keeps map lifecycle and safety owned by this
+plugin and selection/brush tooling owned by WorldEdit.
+
 Paper's `Block#getCollisionShape()` returns block-local bounding boxes even for a block at non-zero world coordinates. `ScoutCollisionShapeProvider` is the platform adapter that translates those boxes before the pure grapple-surface rules evaluate distance and contact face. Mock geometry and production geometry must therefore enter the rules in the same world-coordinate system.
 
 ### Legacy combat deployment

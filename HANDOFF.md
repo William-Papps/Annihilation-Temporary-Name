@@ -25,7 +25,7 @@ or after merging a milestone.
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
-| Map package/import/validation | `codex/siege-combat` | Siege 1v1 replacement implemented and isolated boot validated; two-client playtest pending | Coordinate future four-team packages with lobby/match owner |
+| Map package/import/validation | `codex/playtest-regressions` | Isolated void/clone workshops, external publication, dynamic registry validation, and WorldEdit deployment implemented; live command/WorldEdit playtest pending | Coordinate map schema additions with lobby/match owner |
 | Isolated boss arena and portals | Unassigned | Planned | Begin after match/world lifecycle boundaries exist |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
 | Class-item cooldown presentation | `codex/class-item-cooldown-ui` | Ability-only READY state and whole-second countdown implemented across held and rejected-activation feedback; live client check pending | Merge without changing kit mechanics or item identities |
@@ -164,6 +164,19 @@ On 24 July 2026:
   error, severe, or exception log entries. The smoke instance's Stats API bind
   warning was expected because the live developer server already owned its
   configured port.
+- On 27 July 2026, the map-workshop milestone passed the complete 53-task
+  warning-enabled build: 755 plugin tests across 231 suites (753 passing and
+  the two intentional Builder skips), every tracked anticheat module, and all
+  nine Discord tests. The final exact 11,611,507-byte game JAR with SHA-256
+  `6FA59B18875CD121BECA48AC6DCD37D3B2801C69D85C3A99207480F582F8D436`
+  adds focused administrator-state restoration coverage and a separate atomic
+  publication/rollback owner. Its direct
+  pre-restoration build loaded beside official WorldEdit 7.3.19 on isolated
+  Paper 1.21.11, initialized all 40 classes, reached ready, and shut down
+  through authenticated RCON without error or severe log entries. An initial
+  smoke correctly rejected
+  WorldEdit 7.4.4 because it targets Java 25; the deployed/launcher pin is the
+  final Java-21-compatible 7.3.x release explicitly listing Minecraft 1.21.11.
 
 ## Next agreed objective
 

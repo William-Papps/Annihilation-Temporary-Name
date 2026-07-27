@@ -33,6 +33,11 @@ $KnockbackSyncSha256 = '022ab1edc79be5834035fb84cb83c7020e027d2338bea14d8cfaec12
 $KnockbackSyncTarget = Join-Path $PluginsDirectory $KnockbackSyncFileName
 $KnockbackSyncConfigSource = Join-Path $PluginProject 'server-config\KnockbackSync\config.yml'
 $KnockbackSyncConfigTarget = Join-Path $PluginsDirectory 'KnockbackSync\config.yml'
+$WorldEditVersion = '7.3.19'
+$WorldEditFileName = 'worldedit-bukkit-7.3.19.jar'
+$WorldEditDownloadUrl = 'https://cdn.modrinth.com/data/1u6JkXh5/versions/2YDdVDmG/worldedit-bukkit-7.3.19.jar'
+$WorldEditSha256 = '639f7df29a4ec739885f19a101f497318ddc8e3da20473939908dff834e540df'
+$WorldEditTarget = Join-Path $PluginsDirectory $WorldEditFileName
 
 function Write-Step {
     param([string] $Message)
@@ -243,6 +248,17 @@ function Install-KnockbackSync {
     Write-Host 'Deployed the tracked ping-aware knockback synchronization configuration.'
 }
 
+function Install-WorldEdit {
+    Install-VerifiedPlugin `
+        -DisplayName 'WorldEdit' `
+        -Version $WorldEditVersion `
+        -FileName $WorldEditFileName `
+        -DownloadUrl $WorldEditDownloadUrl `
+        -Sha256 $WorldEditSha256 `
+        -Target $WorldEditTarget `
+        -ExpectedPluginName 'WorldEdit'
+}
+
 function Confirm-Eula {
     $accepted = $false
     if (Test-Path -LiteralPath $EulaFile -PathType Leaf) {
@@ -347,6 +363,10 @@ try {
     Remove-OldPluginCopies `
         -Patterns @('KnockbackSync.jar', 'KnockbackSync-*.jar', 'knockbacksync-*.jar') `
         -Keep @($KnockbackSyncTarget)
+    Install-WorldEdit
+    Remove-OldPluginCopies `
+        -Patterns @('WorldEdit.jar', 'WorldEdit-*.jar', 'worldedit-bukkit-*.jar') `
+        -Keep @($WorldEditTarget)
 
     if ($DeployOnly) {
         Write-Step 'Deployment validation complete; server start was skipped'

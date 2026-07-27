@@ -68,8 +68,8 @@ commands:
     usage: /anni <reload|validate|status>
     permission: annihilation.admin.reload
   annimap:
-    description: Persistently configure the active map's team anchors.
-    usage: /annimap <setspawn|setdefender|setrift|nexuswand|status> [team]
+    description: Configure map anchors and manage isolated map workshops.
+    usage: /annimap <setspawn|setdefender|setrift|nexuswand|status|workshop> [arguments]
     aliases:
       - mapsetup
       - nexuswand

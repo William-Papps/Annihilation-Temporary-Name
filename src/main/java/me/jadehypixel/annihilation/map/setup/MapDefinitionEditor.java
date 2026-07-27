@@ -70,11 +70,16 @@ public final class MapDefinitionEditor {
                 + team.name().toLowerCase(Locale.ROOT)
                 + "."
                 + type.yamlKey();
-        if (!yaml.isConfigurationSection(
-                "teams." + team.name().toLowerCase(Locale.ROOT))) {
+        String teamPath = "teams."
+                + team.name().toLowerCase(Locale.ROOT);
+        if (!yaml.isConfigurationSection(teamPath)) {
             throw new IllegalArgumentException(
                     "The active map does not configure team "
                             + team.name().toLowerCase(Locale.ROOT));
+        }
+        if (type == MapAnchorType.NEXUS) {
+            translateProtectionWithNexus(
+                    yaml, teamPath, checked.getBlockX(), checked.getBlockZ());
         }
         yaml.set(path + ".x", type == MapAnchorType.NEXUS
                 ? checked.getBlockX() : checked.getX());
@@ -87,6 +92,50 @@ public final class MapDefinitionEditor {
         writeAtomically(target, yaml.saveToString().getBytes(StandardCharsets.UTF_8));
         pruneBackups(mapId);
         return new EditResult(target, backup, previous);
+    }
+
+    /**
+     * Keeps an authored protection zone in the same position relative to its
+     * Nexus when an administrator moves that Nexus.
+     */
+    private static void translateProtectionWithNexus(
+            YamlConfiguration yaml,
+            String teamPath,
+            int newX,
+            int newZ
+    ) {
+        Integer previousX = integer(yaml.get(teamPath + ".nexus.x"));
+        Integer previousZ = integer(yaml.get(teamPath + ".nexus.z"));
+        Integer minimumX = integer(yaml.get(teamPath + ".protection.minimum.x"));
+        Integer maximumX = integer(yaml.get(teamPath + ".protection.maximum.x"));
+        Integer minimumZ = integer(yaml.get(teamPath + ".protection.minimum.z"));
+        Integer maximumZ = integer(yaml.get(teamPath + ".protection.maximum.z"));
+        if (previousX == null
+                || previousZ == null
+                || minimumX == null
+                || maximumX == null
+                || minimumZ == null
+                || maximumZ == null) {
+            return;
+        }
+        int deltaX = newX - previousX;
+        int deltaZ = newZ - previousZ;
+        yaml.set(teamPath + ".protection.minimum.x", minimumX + deltaX);
+        yaml.set(teamPath + ".protection.maximum.x", maximumX + deltaX);
+        yaml.set(teamPath + ".protection.minimum.z", minimumZ + deltaZ);
+        yaml.set(teamPath + ".protection.maximum.z", maximumZ + deltaZ);
+    }
+
+    private static Integer integer(Object value) {
+        if (!(value instanceof Number number)) {
+            return null;
+        }
+        double decimal = number.doubleValue();
+        int integer = number.intValue();
+        return Double.isFinite(decimal)
+                && Double.compare(decimal, integer) == 0
+                ? integer
+                : null;
     }
 
     public void restore(EditResult edit) throws IOException {

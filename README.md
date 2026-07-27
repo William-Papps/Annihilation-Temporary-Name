@@ -68,9 +68,11 @@ anticheat/anticheat-bridge/build/libs/
 
 For a local server whose `paper.jar`, `plugins/`, and `eula.txt` are in the
 repository's parent directory, run `start.bat`. It builds the complete source
-tree, downloads the checksum-pinned Grim, OldCombatMechanics, and KnockbackSync
-artifacts, and deploys the tracked pre-1.9 combat and ping-compensation
-configuration.
+tree, downloads the checksum-pinned Grim, OldCombatMechanics, KnockbackSync,
+and WorldEdit artifacts, and deploys the tracked pre-1.9 combat and
+ping-compensation configuration. WorldEdit is included as an operator tool for
+the isolated map-workshop workflow documented in
+[MapWorkshop.md](MapWorkshop.md).
 
 For the Discord bot:
 
@@ -107,6 +109,7 @@ the private Discord development-log channel.
 | [Architecture.md](Architecture.md) | Current technical architecture and extension boundaries |
 | [GameplayAudit.md](GameplayAudit.md) | Official non-class gameplay research and implementation status |
 | [RankProgression.md](RankProgression.md) | Rank XP currency boundary, thresholds, rewards, commands, persistence, and verification |
+| [MapWorkshop.md](MapWorkshop.md) | In-game void-world, editable-copy, publication, and activation workflow |
 | [ConfigurationAudit.md](ConfigurationAudit.md) | Configuration ownership, gaps, and migration decisions |
 | [ClassResearch.md](ClassResearch.md) | Sourced class behavior and implementation evidence |
 | [ImplementedClasses.md](ImplementedClasses.md) | Class completion criteria and current status |

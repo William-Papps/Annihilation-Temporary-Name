@@ -1,0 +1,93 @@
+package me.jadehypixel.annihilation.map.workshop;
+
+import me.jadehypixel.annihilation.config.ConfigurationManager;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.plugin.PluginMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.world.WorldMock;
+
+import java.util.logging.Logger;
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class MapWorkshopServiceTest {
+    @TempDir
+    Path worldContainer;
+
+    private ServerMock server;
+    private PluginMock plugin;
+    private WorldMock lobby;
+
+    @BeforeEach
+    void setUp() {
+        server = MockBukkit.mock();
+        plugin = MockBukkit.createMockPlugin("AnnihilationPlugin");
+        lobby = server.addSimpleWorld("lobby");
+    }
+
+    @AfterEach
+    void tearDown() {
+        MockBukkit.unmock();
+    }
+
+    @Test
+    void createsAndDiscoversAnEntirelyVoidTwoTeamDraft() throws Exception {
+        ConfigurationManager configurations = new ConfigurationManager(
+                plugin.getDataFolder().toPath(),
+                getClass().getClassLoader(),
+                Logger.getAnonymousLogger());
+        assertTrue(configurations.initialize().successful());
+        MapWorkshopService workshops = new MapWorkshopService(
+                plugin,
+                configurations,
+                () -> new Location(lobby, 0.5D, 64.0D, 0.5D),
+                worldContainer);
+        assertTrue(workshops.registeredMapIds().contains("siege-1v1"));
+
+        MapWorkshopDraft draft = workshops.createVoid("empty-map", 2);
+
+        assertEquals("empty-map", draft.id());
+        assertEquals(
+                "annihilation_workshop_empty-map",
+                draft.worldName());
+        assertTrue(workshops.isWorkshopWorld(
+                server.getWorld(draft.worldName())));
+        assertEquals(
+                Material.AIR,
+                server.getWorld(draft.worldName()).getBlockAt(0, 64, 0)
+                        .getType());
+        assertEquals(2, workshops.definition(
+                server.getWorld(draft.worldName()))
+                .orElseThrow()
+                .teams()
+                .size());
+        assertTrue(draft.definitionFile().toFile().isFile());
+
+        PlayerMock player = server.addPlayer();
+        Location returnLocation = new Location(
+                lobby, 12.5D, 70.0D, -4.5D);
+        player.teleport(returnLocation);
+        player.setGameMode(GameMode.SURVIVAL);
+        player.setAllowFlight(false);
+        workshops.enter(player, draft.id());
+        assertEquals(GameMode.CREATIVE, player.getGameMode());
+        assertTrue(player.getAllowFlight());
+
+        workshops.leave(player);
+
+        assertEquals(returnLocation, player.getLocation());
+        assertEquals(GameMode.SURVIVAL, player.getGameMode());
+        assertFalse(player.getAllowFlight());
+    }
+}

@@ -39,6 +39,23 @@ This file is the exception register. A difference remains here until the impleme
 - Combat compatibility: OldCombatMechanics 2.5.1 and KnockbackSync 1.3.6-dev-b141 are external pinned dependencies. OCM matches the supplied schema-73 legacy-combat configuration; KnockbackSync's current schema-7 configuration enables its official ping-aware ground and airborne vertical synchronization while retaining Paper's normal entity tracking interval. The selected KnockbackSync artifact was published on 11 July 2026 as an upstream alpha explicitly listing Paper 1.21.11; the latest stable release remains 1.3.2 and lists support only through 1.21.1. The Paper-compatible alpha was selected over the stable build because runtime compatibility is required. The pair has not yet had a two-client parity pass across varied latency or every Annihilation class. OCM's broad combat modules and KnockbackSync's response to a velocity change shortly after melee may expose interactions that need targeted live reconciliation.
 - Verification boundary: an isolated Paper 1.21.11 build 132 server using the same void-generator configuration installed the map on first boot, reported `already_present` on the second, passed live block commands at all four anchors, registered 40 framework classes, and stopped cleanly. Actual multiplayer ability scenarios remain required per class; this incident does not close them.
 
+## Map-workshop boundaries (27 July 2026)
+
+- A new void draft uses a provisional 512-by-512 playable rectangle, Y=255
+  build cap, and 33-by-33 protection boxes around placeholder Nexus anchors.
+  These are safe authoring defaults, not official Shotbow map dimensions.
+- The in-game setup tools currently author spawn, Defender, Rift, and Nexus
+  anchors. Moving a Nexus translates its existing protection box, but there is
+  not yet a WorldEdit-selection import for bounds, resource nodes, shops,
+  furnaces, Witch huts, launch pads, or boss-portal geometry.
+- Publication requires every configured spawn/landing to have solid floor and
+  two clear body blocks, and every Nexus to be supported End Stone. This is a
+  project safety rule; it is not claimed as an official Shotbow map-import
+  algorithm.
+- Published external templates replace the corresponding disposable arena on
+  a clean startup. The live arena is intentionally never overwritten while
+  loaded. `/reload` is not supported for world/template activation.
+
 ## Class-specific differences
 
 ### Acrobat

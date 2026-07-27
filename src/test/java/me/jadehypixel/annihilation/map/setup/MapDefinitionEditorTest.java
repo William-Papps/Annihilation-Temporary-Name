@@ -92,4 +92,41 @@ class MapDefinitionEditorTest {
         assertThrows(IllegalArgumentException.class, () -> editor.write(
                 "maps/test.yml", "test", TeamId.RED, MapAnchorType.SPAWN, location));
     }
+
+    @Test
+    void movingNexusTranslatesItsProtectionRegion() throws Exception {
+        Path map = directory.resolve("maps/test.yml");
+        Files.createDirectories(map.getParent());
+        Files.writeString(map, """
+                id: test
+                world:
+                  name: arena
+                teams:
+                  red:
+                    nexus: {x: 10, y: 64, z: -20}
+                    protection:
+                      minimum: {x: -2, y: -64, z: -32}
+                      maximum: {x: 22, y: 320, z: -8}
+                """);
+        MapDefinitionEditor editor = new MapDefinitionEditor(directory);
+
+        editor.write(
+                "maps/test.yml",
+                "test",
+                TeamId.RED,
+                MapAnchorType.NEXUS,
+                new Location(world, 40.0D, 72.0D, 5.0D));
+
+        YamlConfiguration saved =
+                YamlConfiguration.loadConfiguration(map.toFile());
+        assertEquals(40, saved.getInt("teams.red.nexus.x"));
+        assertEquals(72, saved.getInt("teams.red.nexus.y"));
+        assertEquals(5, saved.getInt("teams.red.nexus.z"));
+        assertEquals(28, saved.getInt("teams.red.protection.minimum.x"));
+        assertEquals(52, saved.getInt("teams.red.protection.maximum.x"));
+        assertEquals(-7, saved.getInt("teams.red.protection.minimum.z"));
+        assertEquals(17, saved.getInt("teams.red.protection.maximum.z"));
+        assertEquals(-64, saved.getInt("teams.red.protection.minimum.y"));
+        assertEquals(320, saved.getInt("teams.red.protection.maximum.y"));
+    }
 }

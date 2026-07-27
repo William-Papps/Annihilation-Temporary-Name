@@ -131,12 +131,15 @@ Then:
    `plugins/KnockbackSync/config.yml`. Do not add a standalone PacketEvents
    JAR; the selected full KnockbackSync artifact contains its relocated
    dependency.
-8. Remove the legacy project-anticheat and standalone PacketEvents JARs; the
+8. Install official WorldEdit 7.3.19 when administrators need the in-game map
+   workshop. The local launcher installs the checksum-pinned Bukkit artifact;
+   hosted servers require the same WorldEdit JAR to be uploaded separately.
+9. Remove the legacy project-anticheat and standalone PacketEvents JARs; the
    pinned Grim Bukkit artifact contains its own packet library.
-9. Start Paper normally; do not use `/reload`.
-10. Review startup logs, configuration migration messages, map validation, class
+10. Start Paper normally; do not use `/reload`.
+11. Review startup logs, configuration migration messages, map validation, class
    registration, and Discord/anticheat connectivity.
-11. Retain the previous known-good JAR for rollback.
+12. Retain the previous known-good JAR for rollback.
 
 Uploading the Paper plugin JAR does not update the Node Discord bot. Deploy bot
 source separately and restart its Node process when `discord-bot/` changes.

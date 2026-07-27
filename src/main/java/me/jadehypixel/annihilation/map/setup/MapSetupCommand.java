@@ -3,6 +3,7 @@ package me.jadehypixel.annihilation.map.setup;
 import me.jadehypixel.annihilation.config.ConfigurationDocument;
 import me.jadehypixel.annihilation.config.ConfigurationManager;
 import me.jadehypixel.annihilation.config.ConfigurationReloadResult;
+import me.jadehypixel.annihilation.map.GameMapDefinition;
 import me.jadehypixel.annihilation.map.MapConfigurationSettings;
 import me.jadehypixel.annihilation.map.TeamMapDefinition;
 import me.jadehypixel.annihilation.team.TeamId;
@@ -43,9 +44,10 @@ import java.util.function.Supplier;
 public final class MapSetupCommand implements TabExecutor, Listener {
     public static final String PERMISSION = "annihilation.admin.mapsetup";
     private static final String ROOT_USAGE =
-            "/annimap <setspawn|setdefender|setrift|nexuswand|status> [team]";
+            "/annimap <setspawn|setdefender|setrift|nexuswand|status|workshop> [arguments]";
     private static final List<String> SUBCOMMANDS = List.of(
-            "setspawn", "setdefender", "setrift", "nexuswand", "status");
+            "setspawn", "setdefender", "setrift", "nexuswand", "status",
+            "workshop");
     private static final List<String> TEAM_NAMES = Arrays.stream(TeamId.values())
             .map(team -> team.name().toLowerCase(Locale.ROOT))
             .toList();
@@ -55,6 +57,27 @@ public final class MapSetupCommand implements TabExecutor, Listener {
     private final Consumer<MapConfigurationSettings> onMapActivated;
     private final MapDefinitionEditor editor;
     private final NamespacedKey nexusWandTeamKey;
+    private final MapSetupTargetProvider additionalTargets;
+    private final TabExecutor workshopCommands;
+
+    public MapSetupCommand(
+            JavaPlugin plugin,
+            ConfigurationManager configurations,
+            Supplier<MapConfigurationSettings> currentSettings,
+            Consumer<MapConfigurationSettings> onMapActivated,
+            MapSetupTargetProvider additionalTargets,
+            TabExecutor workshopCommands
+    ) {
+        JavaPlugin checkedPlugin = Objects.requireNonNull(plugin, "plugin");
+        this.configurations = Objects.requireNonNull(configurations, "configurations");
+        this.currentSettings = Objects.requireNonNull(currentSettings, "currentSettings");
+        this.onMapActivated = Objects.requireNonNull(onMapActivated, "onMapActivated");
+        this.additionalTargets = Objects.requireNonNull(
+                additionalTargets, "additionalTargets");
+        this.workshopCommands = workshopCommands;
+        editor = new MapDefinitionEditor(checkedPlugin.getDataFolder().toPath());
+        nexusWandTeamKey = new NamespacedKey(checkedPlugin, "map_setup_nexus_team");
+    }
 
     public MapSetupCommand(
             JavaPlugin plugin,
@@ -62,12 +85,13 @@ public final class MapSetupCommand implements TabExecutor, Listener {
             Supplier<MapConfigurationSettings> currentSettings,
             Consumer<MapConfigurationSettings> onMapActivated
     ) {
-        JavaPlugin checkedPlugin = Objects.requireNonNull(plugin, "plugin");
-        this.configurations = Objects.requireNonNull(configurations, "configurations");
-        this.currentSettings = Objects.requireNonNull(currentSettings, "currentSettings");
-        this.onMapActivated = Objects.requireNonNull(onMapActivated, "onMapActivated");
-        editor = new MapDefinitionEditor(checkedPlugin.getDataFolder().toPath());
-        nexusWandTeamKey = new NamespacedKey(checkedPlugin, "map_setup_nexus_team");
+        this(
+                plugin,
+                configurations,
+                currentSettings,
+                onMapActivated,
+                MapSetupTargetProvider.none(),
+                null);
     }
 
     @Override
@@ -95,6 +119,10 @@ public final class MapSetupCommand implements TabExecutor, Listener {
         }
 
         String subcommand = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        if ("workshop".equals(subcommand) && workshopCommands != null) {
+            return workshopCommands.onCommand(
+                    sender, command, label, tail(args));
+        }
         if ("status".equals(subcommand) && args.length == 1) {
             sendStatus(player);
             return true;
@@ -130,7 +158,7 @@ public final class MapSetupCommand implements TabExecutor, Listener {
             TeamId team,
             MapAnchorType type
     ) {
-        if (!isInActiveMap(player)) {
+        if (!isInEditableMap(player)) {
             sendWrongWorld(player);
             return true;
         }
@@ -157,7 +185,8 @@ public final class MapSetupCommand implements TabExecutor, Listener {
             sendTeamUsage(player);
             return true;
         }
-        if (currentSettings.get().activeMap().team(team.orElseThrow()).isEmpty()) {
+        if (definitionFor(player).flatMap(definition ->
+                definition.team(team.orElseThrow())).isEmpty()) {
             player.sendMessage(Component.text(
                     "The active map does not configure that team.", NamedTextColor.RED));
             return true;
@@ -207,7 +236,7 @@ public final class MapSetupCommand implements TabExecutor, Listener {
             return;
         }
         Optional<TeamId> team = parseTeam(storedTeam);
-        if (team.isEmpty() || !isInActiveMap(player)) {
+        if (team.isEmpty() || !isInEditableMap(player)) {
             sendWrongWorld(player);
             return;
         }
@@ -227,6 +256,12 @@ public final class MapSetupCommand implements TabExecutor, Listener {
             Location location
     ) {
         MapConfigurationSettings beforeSettings = currentSettings.get();
+        Optional<MapSetupTargetProvider.Target> additional =
+                additionalTargets.target(player.getWorld());
+        if (additional.isPresent()) {
+            persistAdditional(player, team, type, location, additional.orElseThrow());
+            return;
+        }
         if (beforeSettings.activeMap().team(team).isEmpty()) {
             player.sendMessage(Component.text(
                     "The active map does not configure that team.", NamedTextColor.RED));
@@ -273,6 +308,43 @@ public final class MapSetupCommand implements TabExecutor, Listener {
                 NamedTextColor.DARK_GRAY));
     }
 
+    private void persistAdditional(
+            Player player,
+            TeamId team,
+            MapAnchorType type,
+            Location location,
+            MapSetupTargetProvider.Target target
+    ) {
+        GameMapDefinition definition = additionalTargets.definition(player.getWorld())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Workshop map definition is unavailable"));
+        if (definition.team(team).isEmpty()) {
+            player.sendMessage(Component.text(
+                    "This map does not configure that team.", NamedTextColor.RED));
+            return;
+        }
+        try {
+            MapDefinitionEditor.EditResult edit = editor.write(
+                    target.relativeMapFile(),
+                    target.id(),
+                    team,
+                    type,
+                    location);
+            additionalTargets.afterAnchorSaved(target);
+            player.sendMessage(Component.text(
+                    displayName(team) + " " + anchorName(type)
+                            + " saved for " + target.displayName() + ".",
+                    NamedTextColor.GREEN));
+            player.sendMessage(Component.text(
+                    "Backup: " + edit.backup().getFileName(),
+                    NamedTextColor.DARK_GRAY));
+        } catch (IOException | InvalidConfigurationException | RuntimeException exception) {
+            player.sendMessage(Component.text(
+                    "Could not save the map anchor: " + exception.getMessage(),
+                    NamedTextColor.RED));
+        }
+    }
+
     private void rollback(Player player, MapDefinitionEditor.EditResult edit) {
         try {
             editor.restore(edit);
@@ -289,11 +361,15 @@ public final class MapSetupCommand implements TabExecutor, Listener {
     }
 
     private void sendStatus(Player player) {
-        MapConfigurationSettings settings = currentSettings.get();
+        GameMapDefinition definition = definitionFor(player).orElse(null);
+        if (definition == null) {
+            sendWrongWorld(player);
+            return;
+        }
         player.sendMessage(Component.text(
-                settings.activeMap().displayName() + " map anchors",
+                definition.displayName() + " map anchors",
                 NamedTextColor.GOLD));
-        settings.activeMap().teams().values().stream()
+        definition.teams().values().stream()
                 .sorted((first, second) -> first.team().compareTo(second.team()))
                 .forEach(team -> sendTeamStatus(player, team));
     }
@@ -309,15 +385,23 @@ public final class MapSetupCommand implements TabExecutor, Listener {
                 teamColor(team.team())));
     }
 
-    private boolean isInActiveMap(Player player) {
-        return player.getWorld().getName().equals(
-                currentSettings.get().activeMap().worldName());
+    private boolean isInEditableMap(Player player) {
+        return definitionFor(player).isPresent();
+    }
+
+    private Optional<GameMapDefinition> definitionFor(Player player) {
+        GameMapDefinition active = currentSettings.get().activeMap();
+        if (player.getWorld().getName().equals(active.worldName())) {
+            return Optional.of(active);
+        }
+        return additionalTargets.definition(player.getWorld());
     }
 
     private void sendWrongWorld(Player player) {
         player.sendMessage(Component.text(
                 "Stand in active map world '"
-                        + currentSettings.get().activeMap().worldName() + "'.",
+                        + currentSettings.get().activeMap().worldName()
+                        + "' or in a map workshop.",
                 NamedTextColor.RED));
     }
 
@@ -378,6 +462,15 @@ public final class MapSetupCommand implements TabExecutor, Listener {
         }
         if ("nexuswand".equalsIgnoreCase(alias)) {
             return args.length == 1 ? matching(TEAM_NAMES, args[0]) : List.of();
+        }
+        if (args.length >= 2
+                && "workshop".equalsIgnoreCase(args[0])
+                && workshopCommands != null) {
+            return workshopCommands.onTabComplete(
+                    sender,
+                    command,
+                    alias,
+                    Arrays.copyOfRange(args, 1, args.length));
         }
         if (args.length == 1) {
             return matching(SUBCOMMANDS, args[0]);

@@ -6,7 +6,6 @@ import org.bukkit.WorldCreator;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.Objects;
 
@@ -30,14 +29,23 @@ public final class GameMapBootstrap {
         if (loaded == null) {
             Path container = checkedPlugin.getServer().getWorldContainer().toPath();
             Path worldFolder = container.resolve(checkedName);
+            MapTemplateRepository templates = new MapTemplateRepository(checkedPlugin);
+            boolean external = templates.isExternal(checkedTemplate);
+            if (external && java.nio.file.Files.exists(worldFolder)) {
+                try {
+                    WorldTemplateInstaller.deleteInstalledWorld(container, checkedName);
+                } catch (IOException error) {
+                    throw new IllegalStateException(
+                            "Could not reset published arena '"
+                                    + checkedDefinition.displayName() + "'",
+                            error);
+                }
+            }
             if (!java.nio.file.Files.exists(worldFolder)) {
-                try (InputStream template = checkedPlugin.getResource(checkedTemplate)) {
-                    if (template == null) {
-                        throw new IllegalStateException(
-                                "Bundled map template is missing: " + checkedTemplate);
-                    }
+                try (MapTemplateRepository.TemplateSource template =
+                        templates.open(checkedTemplate)) {
                     installResult = WorldTemplateInstaller.install(
-                            template, container, checkedName);
+                            template.input(), container, checkedName);
                 } catch (IOException error) {
                     throw new IllegalStateException(
                             "Could not install arena '" + checkedDefinition.displayName() + "'", error);

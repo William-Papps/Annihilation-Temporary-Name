@@ -134,12 +134,19 @@ public final class ConfigurationManager {
     }
 
     public List<ConfigurationFileSpec> files() {
-        return files;
+        ConfigurationSnapshot snapshot = active.get();
+        if (snapshot == null) {
+            return files;
+        }
+        return snapshot.documents().values().stream()
+                .map(ConfigurationDocument::spec)
+                .toList();
     }
 
     private Candidate loadCandidate(long revision, List<ConfigurationProblem> problems) {
         Map<String, ConfigurationDocument> documents = new LinkedHashMap<>();
-        for (ConfigurationFileSpec spec : files) {
+        List<ConfigurationFileSpec> candidateFiles = candidateFiles(problems);
+        for (ConfigurationFileSpec spec : candidateFiles) {
             Map<String, Object> defaults = loadResource(spec, problems);
             Map<String, Object> operator = loadDisk(spec, problems);
             if (defaults == null || operator == null) {
@@ -149,7 +156,7 @@ public final class ConfigurationManager {
             validateKnownKeysAndTypes(spec, defaults, operator, problems);
             documents.put(spec.path(), new ConfigurationDocument(spec, merge(defaults, operator)));
         }
-        if (documents.size() != files.size()) {
+        if (documents.size() != candidateFiles.size()) {
             return new Candidate(null);
         }
 
@@ -165,6 +172,56 @@ public final class ConfigurationManager {
             }
         }
         return new Candidate(snapshot);
+    }
+
+    private List<ConfigurationFileSpec> candidateFiles(
+            List<ConfigurationProblem> problems
+    ) {
+        ConfigurationFileSpec registrySpec = files.stream()
+                .filter(spec -> spec.path().equals("maps.yml"))
+                .findFirst()
+                .orElse(null);
+        if (registrySpec == null) {
+            return files;
+        }
+        Map<String, Object> defaults = loadResource(registrySpec, problems);
+        Map<String, Object> operator = loadDisk(registrySpec, problems);
+        if (defaults == null || operator == null) {
+            return files;
+        }
+        Map<String, Object> merged = merge(defaults, operator);
+        Object mapsValue = merged.get("maps");
+        if (!(mapsValue instanceof Map<?, ?> maps)) {
+            return files;
+        }
+
+        LinkedHashMap<String, ConfigurationFileSpec> discovered =
+                new LinkedHashMap<>();
+        files.forEach(spec -> discovered.put(spec.path(), spec));
+        for (Map.Entry<?, ?> entry : maps.entrySet()) {
+            if (!(entry.getValue() instanceof Map<?, ?> mapEntry)) {
+                continue;
+            }
+            Object fileValue = mapEntry.get("file");
+            if (!(fileValue instanceof String path)) {
+                continue;
+            }
+            try {
+                ConfigurationFileSpec spec = new ConfigurationFileSpec(
+                        path, 1, ReloadCategory.RESTART);
+                if (!path.startsWith("maps/")) {
+                    throw new IllegalArgumentException(
+                            "Registered map files must be inside maps/");
+                }
+                discovered.putIfAbsent(path, spec);
+            } catch (IllegalArgumentException exception) {
+                problems.add(ConfigurationProblem.error(
+                        "maps.yml",
+                        "maps." + entry.getKey() + ".file",
+                        exception.getMessage()));
+            }
+        }
+        return List.copyOf(discovered.values());
     }
 
     private void extractMissingDefaults(List<ConfigurationProblem> problems) {
@@ -212,6 +269,9 @@ public final class ConfigurationManager {
             ConfigurationFileSpec spec, List<ConfigurationProblem> problems) {
         try (InputStream input = resourceLoader.getResourceAsStream(spec.path())) {
             if (input == null) {
+                if (isDynamicMapFile(spec) && Files.isRegularFile(resolve(spec.path()))) {
+                    return loadDisk(spec, problems);
+                }
                 problems.add(ConfigurationProblem.error(spec.path(), "<root>",
                         "Packaged default resource is missing"));
                 return null;
@@ -224,6 +284,11 @@ public final class ConfigurationManager {
                     "Packaged default is invalid: " + exception.getMessage()));
             return null;
         }
+    }
+
+    private boolean isDynamicMapFile(ConfigurationFileSpec spec) {
+        return spec.path().startsWith("maps/")
+                && files.stream().noneMatch(base -> base.path().equals(spec.path()));
     }
 
     private Map<String, Object> loadDisk(

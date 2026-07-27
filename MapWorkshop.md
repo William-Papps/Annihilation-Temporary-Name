@@ -1,0 +1,130 @@
+# In-game map workshop
+
+The map workshop lets an administrator build or edit maps on the Paper server
+without modifying the running match world or opening a single-player save.
+Every command requires `annihilation.admin.mapsetup` (operators receive it by
+default).
+
+WorldEdit 7.3.19 is installed and checksum-verified by `start.bat`. On a hosted
+server, upload the same official Bukkit WorldEdit JAR separately; the
+Annihilation JAR does not bundle third-party plugins.
+
+## Create and enter a workshop
+
+Create an entirely empty world and enter it in Creative mode:
+
+```text
+/annimap workshop void <draft-id> [2|4]
+```
+
+Examples:
+
+```text
+/annimap workshop void coastal-edit 4
+/annimap workshop void duel-map 2
+```
+
+The world contains no generated terrain. Use WorldEdit to create a floor,
+paste a schematic, or build the arena. A default draft has bounded provisional
+coordinates; see `KnownDifferences.md`.
+
+Create an isolated editable copy of an existing registered map:
+
+```text
+/annimap workshop clone <map-id> <draft-id>
+```
+
+Example:
+
+```text
+/annimap workshop clone siege-1v1 siege-edit
+```
+
+Other navigation commands:
+
+```text
+/annimap workshop list
+/annimap workshop enter <draft-id>
+/annimap workshop leave
+```
+
+Leaving restores the administrator's pre-workshop location, game mode, and
+flight state. The same restoration runs on disconnect and plugin shutdown.
+
+To replace every block in the workshop you are currently standing in with a
+fresh copy of another registered map:
+
+```text
+/annimap workshop copy <map-id> confirm
+```
+
+The explicit `confirm` is required because this discards the workshop's current
+terrain and map anchors.
+
+## Set playable anchors
+
+Run these while standing at a safe location in the workshop:
+
+```text
+/annimap setspawn <red|blue|yellow|green>
+/annimap setdefender <red|blue|yellow|green>
+/annimap setrift <red|blue|yellow|green>
+```
+
+For a Nexus, get a selector and right-click the team's End Stone:
+
+```text
+/annimap nexuswand <red|blue|yellow|green>
+```
+
+Moving a Nexus also moves the existing X/Z protection box by the same amount.
+Use this to keep the default safe zone centered on the authored Nexus. Check
+the current values with:
+
+```text
+/annimap status
+```
+
+A publish is rejected unless all configured spawns and Rift/Defender
+destinations are inside the map bounds with solid floor and two clear body
+blocks. Every configured Nexus must be supported End Stone.
+
+## Publish and activate
+
+Save a validated draft as an official operator-owned playable map:
+
+```text
+/annimap workshop publish <draft-id> <map-id> [display name]
+```
+
+For example, this replaces the operator copy of Siege while keeping the
+running match untouched:
+
+```text
+/annimap workshop publish siege-edit siege-1v1 Siege 1v1
+```
+
+Publication unloads the workshop briefly, strips player-specific world state,
+creates `plugins/AnnihilationPlugin/map-templates/<map-id>.zip`, writes the
+matching `maps/<map-id>.yml`, registers the map, and validates the complete
+configuration. Previous files are kept in bounded timestamped backup
+directories. The administrator is returned to the reopened workshop when the
+background packaging finishes.
+
+Select the published map for the next boot:
+
+```text
+/annimap workshop activate <map-id>
+```
+
+Then stop and start Paper cleanly. Do not use `/reload`. At startup, an
+operator-published external template takes precedence over a same-named
+template bundled in the plugin JAR.
+
+## WorldEdit basics
+
+WorldEdit provides its normal selection, copy/paste, schematic, brush, and
+replacement commands inside workshop worlds. Refer to the official
+[WorldEdit 7.3.19 release](https://modrinth.com/plugin/worldedit/version/2YDdVDmG)
+and linked documentation for its current command set. Only grant WorldEdit
+permissions to trusted map administrators.

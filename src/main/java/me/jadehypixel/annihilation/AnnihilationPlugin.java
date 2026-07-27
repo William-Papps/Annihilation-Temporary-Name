@@ -75,6 +75,8 @@ import me.jadehypixel.annihilation.map.MapConfigurationSettings;
 import me.jadehypixel.annihilation.map.MapBlockPosition;
 import me.jadehypixel.annihilation.map.MapPoint;
 import me.jadehypixel.annihilation.map.setup.MapSetupCommand;
+import me.jadehypixel.annihilation.map.workshop.MapWorkshopCommand;
+import me.jadehypixel.annihilation.map.workshop.MapWorkshopService;
 import me.jadehypixel.annihilation.progression.AdminXpCommand;
 import me.jadehypixel.annihilation.progression.KitXpCommand;
 import me.jadehypixel.annihilation.rank.DefaultRankXpService;
@@ -293,6 +295,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private boolean runtimeInitialized;
     private GlobalGameplaySettings gameplaySettings;
     private MapConfigurationSettings mapSettings;
+    private MapWorkshopService mapWorkshops;
     private String anticheatMatchId = "waiting";
     private RankProgressionSettings rankSettings;
     private RankService rankService;
@@ -482,15 +485,22 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 configurationManager, () -> messageService, this::activateConfiguration);
         getCommand("anni").setExecutor(anniAdminCommand);
         getCommand("anni").setTabCompleter(anniAdminCommand);
+        mapWorkshops = new MapWorkshopService(
+                this, configurationManager, this::lobbySpawn);
+        MapWorkshopCommand mapWorkshopCommand = new MapWorkshopCommand(
+                this, configurationManager, mapWorkshops);
         MapSetupCommand mapSetupCommand = new MapSetupCommand(
                 this,
                 configurationManager,
                 () -> mapSettings,
-                activated -> mapSettings = activated);
+                activated -> mapSettings = activated,
+                mapWorkshops,
+                mapWorkshopCommand);
         getCommand("annimap").setExecutor(mapSetupCommand);
         getCommand("annimap").setTabCompleter(mapSetupCommand);
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(mapSetupCommand, this);
+        getServer().getPluginManager().registerEvents(mapWorkshops, this);
         getServer().getPluginManager().registerEvents(
                 new RankUpPresentationListener(
                         () -> rankSettings,
@@ -565,6 +575,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
         if (rankMatches != null) {
             rankMatches.abortMatch();
+        }
+        if (mapWorkshops != null) {
+            mapWorkshops.close();
+            mapWorkshops = null;
         }
         cancelPhaseProgression();
         if (classFramework != null) {
@@ -786,6 +800,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
     @EventHandler(ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
+        if (mapWorkshops != null
+                && mapWorkshops.isWorkshopWorld(event.getBlock().getWorld())) {
+            return;
+        }
         Location blockLocation = event.getBlock().getLocation();
         if (isTemporaryBlock(blockLocation)) {
             event.setCancelled(true);
@@ -868,6 +886,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
     @EventHandler(ignoreCancelled = true)
     public void onBlockPlace(BlockPlaceEvent event) {
+        if (mapWorkshops != null
+                && mapWorkshops.isWorkshopWorld(
+                event.getBlockPlaced().getWorld())) {
+            return;
+        }
         Material placed = event.getItemInHand().getType();
         if (Tag.LOGS.isTagged(placed)
                 && classFramework.itemTagger().identify(event.getItemInHand()).isEmpty()) {
@@ -1693,6 +1716,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
     @EventHandler
     public void onPlayerInteract(PlayerInteractEvent event) {
+        if (mapWorkshops != null
+                && mapWorkshops.isWorkshopWorld(
+                event.getPlayer().getWorld())) {
+            return;
+        }
         Action action = event.getAction();
         if (event.getHand() != EquipmentSlot.HAND) {
             return;

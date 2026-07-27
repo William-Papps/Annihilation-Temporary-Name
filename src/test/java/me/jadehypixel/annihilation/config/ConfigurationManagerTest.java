@@ -87,6 +87,43 @@ class ConfigurationManagerTest {
     }
 
     @Test
+    void discoversAndValidatesOperatorPublishedMapDefinitions()
+            throws Exception {
+        ConfigurationManager manager = new ConfigurationManager(
+                directory, getClass().getClassLoader(), Logger.getAnonymousLogger());
+        assertTrue(manager.initialize().successful());
+        Path customMap = directory.resolve("maps/custom.yml");
+        String custom = Files.readString(
+                        directory.resolve("maps/siege-1v1.yml"),
+                        StandardCharsets.UTF_8)
+                .replace("id: siege-1v1", "id: custom")
+                .replace("display-name: Siege 1v1", "display-name: Custom")
+                .replace("name: annihilation_siege_1v1",
+                        "name: annihilation_custom")
+                .replace("template: maps/siege-1v1.zip",
+                        "template: map-templates/custom.zip");
+        Files.writeString(customMap, custom, StandardCharsets.UTF_8);
+        Path registry = directory.resolve("maps.yml");
+        Files.writeString(
+                registry,
+                Files.readString(registry, StandardCharsets.UTF_8)
+                        + "\n  custom:\n"
+                        + "    enabled: true\n"
+                        + "    file: maps/custom.yml\n"
+                        + "    vote-icon: minecraft:filled_map\n",
+                StandardCharsets.UTF_8);
+
+        ConfigurationReloadResult result = manager.reload();
+
+        assertTrue(result.successful(), () -> result.problems().toString());
+        assertEquals(
+                "Custom",
+                manager.active().require("maps/custom.yml")
+                        .text("display-name"));
+        assertTrue(result.changedCategories().contains(ReloadCategory.RESTART));
+    }
+
+    @Test
     void validatorFailureRejectsWholeCandidate() throws Exception {
         ConfigurationFileSpec file = new ConfigurationFileSpec("messages.yml", 1, ReloadCategory.LIVE);
         ConfigurationValidator validator = (snapshot, problems) -> {
