@@ -49,6 +49,10 @@ or after merging a milestone.
   single-spawn maps remain compatible, administrators author slots in game,
   and match start/respawn choose independently and uniformly from the
   configured points.
+- Corrected a live startup failure after an operator-published replacement
+  reused the `siege-1v1` ID. Missing alternative spawns now merge with an empty
+  schema list instead of the original map's coordinates, so startup validation
+  cannot generate distant chunks and disable the lobby/game plugin.
 - Replaced Scout's prototype curve with a configurable owner-calibrated
   displacement/lift/momentum/clamp profile, trusted server-confirmed terrain
   contact, and a stationary-solid fallback for valid `REEL_IN` variants.
@@ -184,13 +188,14 @@ On 24 July 2026:
   smoke correctly rejected
   WorldEdit 7.4.4 because it targets Java 25; the deployed/launcher pin is the
   final Java-21-compatible 7.3.x release explicitly listing Minecraft 1.21.11.
-- The legacy-map clone and four-spawn correction passes its focused map,
+- The legacy-map clone, four-spawn, and same-ID publication corrections pass
+  their focused map,
   editor, configuration, and workshop regressions plus the complete 53-task
-  warning-enabled build. The root plugin suite has 758 tests across 231 suites
-  (756 passing and two intentional Builder skips); every tracked anticheat
-  test also passes. The resulting 11,618,073-byte JAR
+  warning-enabled build. The root plugin suite has 759 tests across 231 suites
+  (757 passing and two intentional Builder skips); every tracked anticheat
+  test also passes. The resulting 11,618,002-byte JAR
   has SHA-256
-  `0BDA51DDE99DBF298D1EB5EE5AD325030597AF86271C6B70E0CEFA340A1BBCDA`.
+  `32A92E2DD7DBA74AF506865DF9B1B8DE2B94B78F528B25BE8C09194F7B2D6B5B`.
   The existing live `siege-source` draft metadata was repaired in place;
   successful player teleport and the full WorldEdit copy/paste flow still need
   live confirmation.

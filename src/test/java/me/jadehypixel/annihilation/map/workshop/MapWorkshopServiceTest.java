@@ -130,7 +130,7 @@ class MapWorkshopServiceTest {
                         .defenderSpawn()
                         .x());
         assertEquals(
-                4,
+                1,
                 definition.requireTeam(TeamId.RED).spawns().size());
         assertEquals(
                 2879.5D,
