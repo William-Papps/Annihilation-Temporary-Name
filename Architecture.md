@@ -104,12 +104,17 @@ The active Siege 1v1 arena is loaded as the dedicated `annihilation_siege_1v1` w
 
 `GameMapBootstrap` validates every configured team rather than embedding Red/Blue constants. A missing spawn floor, non-End-Stone Nexus, missing Nexus support, mismatched world, or incompatible template fails plugin enablement clearly instead of allowing a match over void. The monolithic compatibility layer resolves spawn, Nexus, bounds, protection, arena-center, and build-cap queries through the definition. `MapPortalDefinition` also owns the active boss-pad region and material, removing the final Coastal-specific portal coordinates from runtime code. Resource nodes, shops, Ender Furnaces, Witch spawns, and locator POIs will be attached to the same contract one audited system at a time.
 
-`TeamMapDefinition` now separates the ordinary respawn point, Defender's safe Warp destination, Rift Walker's enemy-territory landing, and the Nexus block. `MapSetupCommand` is an operator-facing adapter over that same schema. It accepts either `/annimap` subcommands or short team aliases, validates player-position anchors against solid floor and two-block clearance, and gives a persistent-data-tagged Nexus selector stick. `MapDefinitionEditor` confines writes to the plugin data directory, keeps bounded timestamped backups, writes through a sibling temporary file, and rolls back if the complete configuration bundle no longer validates. A successful edit republishes `MapConfigurationSettings` immediately; world/template changes remain restart-only and are outside this command.
+`TeamMapDefinition` now separates one to four ordinary respawn points, Defender's safe Warp destination, Rift Walker's enemy-territory landing, and the Nexus block. Existing map YAML keeps its primary `spawn`; an optional three-entry `additional-spawns` list extends it without changing the legacy field type. Match start and respawn request a new uniform random point independently for each player. `MapSetupCommand` is an operator-facing adapter over that same schema. It accepts either `/annimap setspawn <team> [1|2|3|4]` or short team aliases with an optional slot, validates player-position anchors against solid floor and two-block clearance, and gives a persistent-data-tagged Nexus selector stick. `MapDefinitionEditor` confines writes to the plugin data directory, backfills unset alternative slots from the primary spawn, keeps bounded timestamped backups, writes through a sibling temporary file, and rolls back if the complete configuration bundle no longer validates. A successful edit republishes `MapConfigurationSettings` immediately; world/template changes remain restart-only and are outside this command.
 
 `MapWorkshopService` owns disposable administrator editing worlds separately
 from both the running arena and immutable published templates. A draft lives in
 `map-workshops/<draft>/map.yml` plus a bounded, validated world name. A draft
 can start from `VoidMapChunkGenerator` or from a registered map template.
+Registered-map clones materialize missing values from the configuration
+manager's validated merged snapshot before changing the draft identity. Draft
+creation decodes the complete game-map contract before registration and
+transactionally removes its metadata and installed world if any subsequent
+creation step fails.
 Normal game block/interact rules explicitly yield in workshop worlds so
 creative and WorldEdit changes remain editing operations rather than match
 events. A bounded per-player return session restores the administrator's

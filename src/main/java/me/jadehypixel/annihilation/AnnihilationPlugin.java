@@ -5016,11 +5016,15 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private Location redSpawn() {
-        return mapLocation(mapSettings.activeMap().requireTeam(TeamId.RED).spawn());
+        return mapLocation(mapSettings.activeMap()
+                .requireTeam(TeamId.RED)
+                .randomSpawn(ThreadLocalRandom.current()));
     }
 
     private Location blueSpawn() {
-        return mapLocation(mapSettings.activeMap().requireTeam(TeamId.BLUE).spawn());
+        return mapLocation(mapSettings.activeMap()
+                .requireTeam(TeamId.BLUE)
+                .randomSpawn(ThreadLocalRandom.current()));
     }
 
     private Location lobbySpawn() {

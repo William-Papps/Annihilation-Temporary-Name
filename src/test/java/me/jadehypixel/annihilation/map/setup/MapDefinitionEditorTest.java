@@ -16,6 +16,8 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -128,5 +130,44 @@ class MapDefinitionEditorTest {
         assertEquals(17, saved.getInt("teams.red.protection.maximum.z"));
         assertEquals(-64, saved.getInt("teams.red.protection.minimum.y"));
         assertEquals(320, saved.getInt("teams.red.protection.maximum.y"));
+    }
+
+    @Test
+    void writesNumberedSpawnAndBackfillsUnsetSlotsFromPrimary()
+            throws Exception {
+        Path map = directory.resolve("maps/test.yml");
+        Files.createDirectories(map.getParent());
+        Files.writeString(map, """
+                id: test
+                world:
+                  name: arena
+                teams:
+                  red:
+                    spawn: {x: 1.5, y: 64.0, z: 2.5}
+                """);
+        MapDefinitionEditor editor = new MapDefinitionEditor(directory);
+
+        editor.write(
+                "maps/test.yml",
+                "test",
+                TeamId.RED,
+                MapAnchorType.SPAWN,
+                4,
+                new Location(world, 10.25D, 70.0D, -8.75D));
+
+        YamlConfiguration saved =
+                YamlConfiguration.loadConfiguration(map.toFile());
+        List<Map<?, ?>> additional =
+                saved.getMapList("teams.red.additional-spawns");
+        assertEquals(3, additional.size());
+        assertEquals(
+                Map.of("x", 1.5D, "y", 64.0D, "z", 2.5D),
+                additional.get(0));
+        assertEquals(
+                Map.of("x", 1.5D, "y", 64.0D, "z", 2.5D),
+                additional.get(1));
+        assertEquals(
+                Map.of("x", 10.25D, "y", 70.0D, "z", -8.75D),
+                additional.get(2));
     }
 }

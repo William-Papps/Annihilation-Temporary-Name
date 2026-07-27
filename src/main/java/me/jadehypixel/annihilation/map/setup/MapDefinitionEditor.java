@@ -14,7 +14,10 @@ import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Stream;
 
@@ -44,8 +47,26 @@ public final class MapDefinitionEditor {
             MapAnchorType type,
             Location location
     ) throws IOException, InvalidConfigurationException {
+        return write(relativeMapFile, mapId, team, type, 1, location);
+    }
+
+    public EditResult write(
+            String relativeMapFile,
+            String mapId,
+            TeamId team,
+            MapAnchorType type,
+            int spawnSlot,
+            Location location
+    ) throws IOException, InvalidConfigurationException {
         Objects.requireNonNull(team, "team");
         Objects.requireNonNull(type, "type");
+        if (spawnSlot < 1 || spawnSlot > 4) {
+            throw new IllegalArgumentException("Spawn slot must be from 1 to 4");
+        }
+        if (type != MapAnchorType.SPAWN && spawnSlot != 1) {
+            throw new IllegalArgumentException(
+                    "Only ordinary team spawns have numbered slots");
+        }
         Location checked = Objects.requireNonNull(location, "location");
         if (checked.getWorld() == null) {
             throw new IllegalArgumentException("Map anchor has no world");
@@ -81,17 +102,84 @@ public final class MapDefinitionEditor {
             translateProtectionWithNexus(
                     yaml, teamPath, checked.getBlockX(), checked.getBlockZ());
         }
-        yaml.set(path + ".x", type == MapAnchorType.NEXUS
-                ? checked.getBlockX() : checked.getX());
-        yaml.set(path + ".y", type == MapAnchorType.NEXUS
-                ? checked.getBlockY() : checked.getY());
-        yaml.set(path + ".z", type == MapAnchorType.NEXUS
-                ? checked.getBlockZ() : checked.getZ());
+        if (type == MapAnchorType.SPAWN && spawnSlot > 1) {
+            writeAdditionalSpawn(yaml, teamPath, spawnSlot, checked);
+        } else {
+            yaml.set(path, locationValues(checked, type == MapAnchorType.NEXUS));
+        }
 
         Path backup = createBackup(target, mapId, previous);
         writeAtomically(target, yaml.saveToString().getBytes(StandardCharsets.UTF_8));
         pruneBackups(mapId);
         return new EditResult(target, backup, previous);
+    }
+
+    private static void writeAdditionalSpawn(
+            YamlConfiguration yaml,
+            String teamPath,
+            int spawnSlot,
+            Location location
+    ) {
+        Map<String, Object> primary = pointValues(
+                yaml, teamPath + ".spawn");
+        List<Map<String, Object>> additional = new java.util.ArrayList<>();
+        Object configured = yaml.get(teamPath + ".additional-spawns");
+        if (configured != null) {
+            if (!(configured instanceof List<?> values)) {
+                throw new IllegalArgumentException(
+                        teamPath + ".additional-spawns must be a list");
+            }
+            for (Object value : values) {
+                if (!(value instanceof Map<?, ?> point)) {
+                    throw new IllegalArgumentException(
+                            teamPath + ".additional-spawns entries must be points");
+                }
+                Map<String, Object> copy = new LinkedHashMap<>();
+                point.forEach((key, coordinate) ->
+                        copy.put(String.valueOf(key), coordinate));
+                additional.add(copy);
+            }
+        }
+        if (additional.size() > 3) {
+            throw new IllegalArgumentException(
+                    teamPath + ".additional-spawns may contain at most three points");
+        }
+        while (additional.size() < 3) {
+            additional.add(new LinkedHashMap<>(primary));
+        }
+        additional.set(spawnSlot - 2, locationValues(location, false));
+        yaml.set(teamPath + ".additional-spawns", additional);
+    }
+
+    private static Map<String, Object> pointValues(
+            YamlConfiguration yaml,
+            String path
+    ) {
+        Map<String, Object> point = new LinkedHashMap<>();
+        for (String coordinate : List.of("x", "y", "z")) {
+            Object value = yaml.get(path + "." + coordinate);
+            if (!(value instanceof Number number)
+                    || !Double.isFinite(number.doubleValue())) {
+                throw new IllegalArgumentException(
+                        path + "." + coordinate + " must be a finite number");
+            }
+            point.put(coordinate, number.doubleValue());
+        }
+        return point;
+    }
+
+    private static Map<String, Object> locationValues(
+            Location location,
+            boolean blockCoordinates
+    ) {
+        Map<String, Object> point = new LinkedHashMap<>();
+        point.put("x", blockCoordinates
+                ? location.getBlockX() : location.getX());
+        point.put("y", blockCoordinates
+                ? location.getBlockY() : location.getY());
+        point.put("z", blockCoordinates
+                ? location.getBlockZ() : location.getZ());
+        return point;
     }
 
     /**

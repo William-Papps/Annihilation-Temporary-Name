@@ -51,6 +51,8 @@ public final class MapSetupCommand implements TabExecutor, Listener {
     private static final List<String> TEAM_NAMES = Arrays.stream(TeamId.values())
             .map(team -> team.name().toLowerCase(Locale.ROOT))
             .toList();
+    private static final List<String> SPAWN_SLOTS =
+            List.of("1", "2", "3", "4");
 
     private final ConfigurationManager configurations;
     private final Supplier<MapConfigurationSettings> currentSettings;
@@ -115,7 +117,24 @@ public final class MapSetupCommand implements TabExecutor, Listener {
         Optional<Shortcut> shortcut = Shortcut.fromLabel(label);
         if (shortcut.isPresent()) {
             Shortcut selected = shortcut.orElseThrow();
-            return setPlayerAnchor(player, selected.team(), selected.type());
+            if (selected.type() == MapAnchorType.SPAWN) {
+                Optional<Integer> slot = parseSpawnSlot(args);
+                if (slot.isEmpty()) {
+                    sendSpawnUsage(player, label);
+                    return true;
+                }
+                return setPlayerAnchor(
+                        player,
+                        selected.team(),
+                        selected.type(),
+                        slot.orElseThrow());
+            }
+            if (args.length != 0) {
+                player.sendMessage(Component.text(
+                        "/" + label, NamedTextColor.YELLOW));
+                return true;
+            }
+            return setPlayerAnchor(player, selected.team(), selected.type(), 1);
         }
 
         String subcommand = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
@@ -133,7 +152,7 @@ public final class MapSetupCommand implements TabExecutor, Listener {
         if ("nexuswand".equals(subcommand)) {
             return giveNexusWand(player, tail(args));
         }
-        if (args.length == 2) {
+        if (args.length >= 2 && args.length <= 3) {
             Optional<TeamId> team = parseTeam(args[1]);
             if (team.isEmpty()) {
                 sendTeamUsage(player);
@@ -146,7 +165,24 @@ public final class MapSetupCommand implements TabExecutor, Listener {
                 default -> null;
             };
             if (type != null) {
-                return setPlayerAnchor(player, team.orElseThrow(), type);
+                if (type == MapAnchorType.SPAWN) {
+                    Optional<Integer> slot = parseSpawnSlot(
+                            Arrays.copyOfRange(args, 2, args.length));
+                    if (slot.isEmpty()) {
+                        sendSpawnUsage(player, "annimap setspawn "
+                                + args[1]);
+                        return true;
+                    }
+                    return setPlayerAnchor(
+                            player,
+                            team.orElseThrow(),
+                            type,
+                            slot.orElseThrow());
+                }
+                if (args.length == 2) {
+                    return setPlayerAnchor(
+                            player, team.orElseThrow(), type, 1);
+                }
             }
         }
         player.sendMessage(Component.text(ROOT_USAGE, NamedTextColor.YELLOW));
@@ -156,7 +192,8 @@ public final class MapSetupCommand implements TabExecutor, Listener {
     private boolean setPlayerAnchor(
             Player player,
             TeamId team,
-            MapAnchorType type
+            MapAnchorType type,
+            int spawnSlot
     ) {
         if (!isInEditableMap(player)) {
             sendWrongWorld(player);
@@ -169,7 +206,7 @@ public final class MapSetupCommand implements TabExecutor, Listener {
                     NamedTextColor.RED));
             return true;
         }
-        persist(player, team, type, location);
+        persist(player, team, type, spawnSlot, location);
         return true;
     }
 
@@ -246,20 +283,32 @@ public final class MapSetupCommand implements TabExecutor, Listener {
                     "A Nexus must be a solid block.", NamedTextColor.RED));
             return;
         }
-        persist(player, team.orElseThrow(), MapAnchorType.NEXUS, block.getLocation());
+        persist(
+                player,
+                team.orElseThrow(),
+                MapAnchorType.NEXUS,
+                1,
+                block.getLocation());
     }
 
     private void persist(
             Player player,
             TeamId team,
             MapAnchorType type,
+            int spawnSlot,
             Location location
     ) {
         MapConfigurationSettings beforeSettings = currentSettings.get();
         Optional<MapSetupTargetProvider.Target> additional =
                 additionalTargets.target(player.getWorld());
         if (additional.isPresent()) {
-            persistAdditional(player, team, type, location, additional.orElseThrow());
+            persistAdditional(
+                    player,
+                    team,
+                    type,
+                    spawnSlot,
+                    location,
+                    additional.orElseThrow());
             return;
         }
         if (beforeSettings.activeMap().team(team).isEmpty()) {
@@ -272,7 +321,8 @@ public final class MapSetupCommand implements TabExecutor, Listener {
         String mapFile = registry.text("maps." + mapId + ".file");
         MapDefinitionEditor.EditResult edit;
         try {
-            edit = editor.write(mapFile, mapId, team, type, location);
+            edit = editor.write(
+                    mapFile, mapId, team, type, spawnSlot, location);
         } catch (IOException | InvalidConfigurationException | RuntimeException exception) {
             player.sendMessage(Component.text(
                     "Could not save the map anchor: " + exception.getMessage(),
@@ -300,7 +350,7 @@ public final class MapSetupCommand implements TabExecutor, Listener {
         }
 
         player.sendMessage(Component.text(
-                displayName(team) + " " + anchorName(type)
+                displayName(team) + " " + anchorName(type, spawnSlot)
                         + " saved for " + beforeSettings.activeMap().displayName() + ".",
                 NamedTextColor.GREEN));
         player.sendMessage(Component.text(
@@ -312,6 +362,7 @@ public final class MapSetupCommand implements TabExecutor, Listener {
             Player player,
             TeamId team,
             MapAnchorType type,
+            int spawnSlot,
             Location location,
             MapSetupTargetProvider.Target target
     ) {
@@ -329,10 +380,11 @@ public final class MapSetupCommand implements TabExecutor, Listener {
                     target.id(),
                     team,
                     type,
+                    spawnSlot,
                     location);
             additionalTargets.afterAnchorSaved(target);
             player.sendMessage(Component.text(
-                    displayName(team) + " " + anchorName(type)
+                    displayName(team) + " " + anchorName(type, spawnSlot)
                             + " saved for " + target.displayName() + ".",
                     NamedTextColor.GREEN));
             player.sendMessage(Component.text(
@@ -377,7 +429,7 @@ public final class MapSetupCommand implements TabExecutor, Listener {
     private static void sendTeamStatus(Player player, TeamMapDefinition team) {
         player.sendMessage(Component.text(
                 displayName(team.team())
-                        + ": spawn " + format(team.spawn())
+                        + ": spawns " + formatSpawns(team.spawns())
                         + ", defender " + format(team.defenderSpawn())
                         + ", rift " + format(team.riftEnemyLanding())
                         + ", nexus " + team.nexus().x() + ","
@@ -410,6 +462,12 @@ public final class MapSetupCommand implements TabExecutor, Listener {
                 "Team must be red, blue, yellow, or green.", NamedTextColor.YELLOW));
     }
 
+    private static void sendSpawnUsage(Player player, String command) {
+        player.sendMessage(Component.text(
+                "/" + command + " [1|2|3|4]",
+                NamedTextColor.YELLOW));
+    }
+
     private static String[] tail(String[] args) {
         return Arrays.copyOfRange(args, 1, args.length);
     }
@@ -422,9 +480,26 @@ public final class MapSetupCommand implements TabExecutor, Listener {
         }
     }
 
-    private static String anchorName(MapAnchorType type) {
+    private static Optional<Integer> parseSpawnSlot(String[] args) {
+        if (args.length == 0) {
+            return Optional.of(1);
+        }
+        if (args.length != 1) {
+            return Optional.empty();
+        }
+        try {
+            int slot = Integer.parseInt(args[0]);
+            return slot >= 1 && slot <= 4
+                    ? Optional.of(slot)
+                    : Optional.empty();
+        } catch (NumberFormatException exception) {
+            return Optional.empty();
+        }
+    }
+
+    private static String anchorName(MapAnchorType type, int spawnSlot) {
         return switch (type) {
-            case SPAWN -> "spawn";
+            case SPAWN -> "spawn " + spawnSlot;
             case DEFENDER_SPAWN -> "Defender spawn";
             case RIFT_ENEMY_LANDING -> "Rift Walker enemy landing";
             case NEXUS -> "Nexus";
@@ -450,6 +525,21 @@ public final class MapSetupCommand implements TabExecutor, Listener {
                 Locale.ROOT, "%.2f,%.2f,%.2f", point.x(), point.y(), point.z());
     }
 
+    private static String formatSpawns(
+            List<me.jadehypixel.annihilation.map.MapPoint> spawns
+    ) {
+        StringBuilder output = new StringBuilder();
+        for (int index = 0; index < spawns.size(); index++) {
+            if (index > 0) {
+                output.append("; ");
+            }
+            output.append(index + 1)
+                    .append("=")
+                    .append(format(spawns.get(index)));
+        }
+        return output.toString();
+    }
+
     @Override
     public List<String> onTabComplete(
             CommandSender sender,
@@ -462,6 +552,13 @@ public final class MapSetupCommand implements TabExecutor, Listener {
         }
         if ("nexuswand".equalsIgnoreCase(alias)) {
             return args.length == 1 ? matching(TEAM_NAMES, args[0]) : List.of();
+        }
+        Optional<Shortcut> shortcut = Shortcut.fromLabel(alias);
+        if (shortcut.isPresent()) {
+            return shortcut.orElseThrow().type() == MapAnchorType.SPAWN
+                    && args.length == 1
+                    ? matching(SPAWN_SLOTS, args[0])
+                    : List.of();
         }
         if (args.length >= 2
                 && "workshop".equalsIgnoreCase(args[0])
@@ -477,6 +574,10 @@ public final class MapSetupCommand implements TabExecutor, Listener {
         }
         if (args.length == 2 && !"status".equalsIgnoreCase(args[0])) {
             return matching(TEAM_NAMES, args[1]);
+        }
+        if (args.length == 3
+                && "setspawn".equalsIgnoreCase(args[0])) {
+            return matching(SPAWN_SLOTS, args[2]);
         }
         return List.of();
     }

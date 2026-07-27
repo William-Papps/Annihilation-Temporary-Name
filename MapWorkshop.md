@@ -40,6 +40,13 @@ Example:
 /annimap workshop clone siege-1v1 siege-edit
 ```
 
+Cloning reads the same merged, validated map definition used by gameplay. This
+matters when an older operator YAML predates a newly required anchor: packaged
+defaults supply the missing value without rewriting the source file. The draft
+definition is fully decoded before the workshop is registered or loaded. If
+creation fails, its partial metadata and world are removed so the draft ID can
+be tried again safely.
+
 Other navigation commands:
 
 ```text
@@ -66,9 +73,21 @@ terrain and map anchors.
 Run these while standing at a safe location in the workshop:
 
 ```text
-/annimap setspawn <red|blue|yellow|green>
+/annimap setspawn <red|blue|yellow|green> [1|2|3|4]
 /annimap setdefender <red|blue|yellow|green>
 /annimap setrift <red|blue|yellow|green>
+```
+
+Each team can have up to four ordinary spawn points. Slot 1 remains the
+backward-compatible primary spawn. Slots 2-4 initially copy slot 1 when first
+authored, and match start/respawn chooses uniformly from all four configured
+slots. The short aliases also accept a slot, for example:
+
+```text
+/setredspawn 1
+/setredspawn 2
+/setredspawn 3
+/setredspawn 4
 ```
 
 For a Nexus, get a selector and right-click the team's End Stone:

@@ -1,6 +1,7 @@
 package me.jadehypixel.annihilation.map.workshop;
 
 import me.jadehypixel.annihilation.config.ConfigurationManager;
+import me.jadehypixel.annihilation.config.ConfigurationDocument;
 import me.jadehypixel.annihilation.map.MapTemplateRepository;
 import me.jadehypixel.annihilation.map.WorldTemplatePackager;
 import org.bukkit.configuration.ConfigurationSection;
@@ -17,6 +18,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -79,11 +81,42 @@ final class MapPublicationFiles {
             return new SourceMap(
                     requireText(yaml, "display-name"),
                     definition,
+                    relative,
                     requireText(yaml, "world.template"));
         } catch (IOException exception) {
             throw new IllegalArgumentException(
                     "Could not read registered map " + checked, exception);
         }
+    }
+
+    YamlConfiguration sourceDefinition(SourceMap source) throws IOException {
+        SourceMap checked = Objects.requireNonNull(source, "source");
+        YamlConfiguration yaml = loadYaml(checked.definitionFile());
+        ConfigurationDocument merged = configurations.active()
+                .documents()
+                .get(checked.relativeDefinitionFile());
+        if (merged != null) {
+            applyMissingValues(yaml, "", merged.values());
+        }
+        return yaml;
+    }
+
+    private static void applyMissingValues(
+            YamlConfiguration yaml,
+            String prefix,
+            Map<String, Object> values
+    ) {
+        values.forEach((key, value) -> {
+            String path = prefix.isEmpty() ? key : prefix + "." + key;
+            if (value instanceof Map<?, ?> nested) {
+                Map<String, Object> children = new LinkedHashMap<>();
+                nested.forEach((childKey, childValue) ->
+                        children.put(String.valueOf(childKey), childValue));
+                applyMissingValues(yaml, path, children);
+            } else if (!yaml.contains(path)) {
+                yaml.set(path, value);
+            }
+        });
     }
 
     PublicationWrite write(MapWorkshopService.PublicationPlan plan)
@@ -326,6 +359,7 @@ final class MapPublicationFiles {
     record SourceMap(
             String displayName,
             Path definitionFile,
+            String relativeDefinitionFile,
             String templatePath
     ) {
     }

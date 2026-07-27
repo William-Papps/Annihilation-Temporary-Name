@@ -5,7 +5,10 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -77,6 +80,30 @@ class GameMapDefinitionTest {
 
         assertThrows(IllegalArgumentException.class, () -> definition(
                 List.of(team(TeamId.RED)), List.of(yellowShop)));
+    }
+
+    @Test
+    void teamRandomlySelectsFromAllConfiguredSpawnPoints() {
+        List<MapPoint> spawns = List.of(
+                new MapPoint(1, 64, 1),
+                new MapPoint(2, 64, 2),
+                new MapPoint(3, 64, 3),
+                new MapPoint(4, 64, 4));
+        TeamMapDefinition team = new TeamMapDefinition(
+                TeamId.RED,
+                spawns,
+                spawns.getFirst(),
+                spawns.getFirst(),
+                new MapBlockPosition(0, 5, 0),
+                List.of(MapRegion.verticalColumn(-5, 5, -5, 5)));
+
+        Random random = new Random(42L);
+        Set<MapPoint> selected = IntStream.range(0, 100)
+                .mapToObj(ignored -> team.randomSpawn(random))
+                .collect(Collectors.toSet());
+
+        assertEquals(Set.copyOf(spawns), selected);
+        assertEquals(spawns.getFirst(), team.spawn());
     }
 
     private static GameMapDefinition definition(

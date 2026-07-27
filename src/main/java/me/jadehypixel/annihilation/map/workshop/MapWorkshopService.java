@@ -124,16 +124,17 @@ public final class MapWorkshopService
         }
 
         YamlConfiguration yaml = voidDefinition(checkedId, teamCount);
-        writeYamlAtomically(yaml, definition);
-        MapWorkshopDraft draft = readDraft(definition);
-        drafts.put(checkedId, draft);
         try {
+            writeYamlAtomically(yaml, definition);
+            MapWorkshopDraft draft = readDraft(definition);
+            GameMapYamlCodec.load(definition);
+            drafts.put(checkedId, draft);
             loadWorld(draft);
-        } catch (RuntimeException exception) {
-            drafts.remove(checkedId);
+            return draft;
+        } catch (IOException | RuntimeException exception) {
+            cleanupFailedDraft(checkedId, definition, exception);
             throw exception;
         }
-        return draft;
     }
 
     public MapWorkshopDraft cloneRegisteredMap(
@@ -150,18 +151,18 @@ public final class MapWorkshopService
         }
         MapPublicationFiles.SourceMap source =
                 publicationFiles.sourceMap(sourceMapId);
-        installSourceWorld(source, checkedDraft);
         try {
-            YamlConfiguration yaml = loadYaml(source.definitionFile());
+            installSourceWorld(source, checkedDraft);
+            YamlConfiguration yaml = publicationFiles.sourceDefinition(source);
             convertToDraft(yaml, checkedDraft, source.displayName());
             writeYamlAtomically(yaml, definition);
             MapWorkshopDraft draft = readDraft(definition);
+            GameMapYamlCodec.load(definition);
             drafts.put(checkedDraft, draft);
             loadWorld(draft);
             return draft;
         } catch (IOException | RuntimeException exception) {
-            WorldTemplateInstaller.deleteInstalledWorld(
-                    worldContainer, workshopWorldName(checkedDraft));
+            cleanupFailedDraft(checkedDraft, definition, exception);
             throw exception;
         }
     }
@@ -177,7 +178,7 @@ public final class MapWorkshopService
         WorldTemplateInstaller.deleteInstalledWorld(
                 worldContainer, draft.worldName());
         installSourceWorld(source, draft.id());
-        YamlConfiguration yaml = loadYaml(source.definitionFile());
+        YamlConfiguration yaml = publicationFiles.sourceDefinition(source);
         convertToDraft(yaml, draft.id(), source.displayName());
         writeYamlAtomically(yaml, draft.definitionFile());
         MapWorkshopDraft refreshed = readDraft(draft.definitionFile());
@@ -189,9 +190,9 @@ public final class MapWorkshopService
     public void enter(Player player, String draftId) {
         Player checked = Objects.requireNonNull(player, "player");
         MapWorkshopDraft draft = requireDraft(draftId);
-        World world = loadWorld(draft);
         GameMapDefinition definition = definition(draft).orElseThrow(() ->
                 new IllegalStateException("Workshop definition is invalid"));
+        World world = loadWorld(draft);
         if (!isWorkshopWorld(checked.getWorld())) {
             returnStates.putIfAbsent(
                     checked.getUniqueId(),
@@ -345,7 +346,17 @@ public final class MapWorkshopService
     ) {
         GameMapBootstrap.validate(world, definition);
         for (TeamMapDefinition team : definition.teams().values()) {
-            requireInside(definition, team.spawn(), team.team() + " spawn");
+            for (int index = 0; index < team.spawns().size(); index++) {
+                MapPoint spawn = team.spawns().get(index);
+                requireInside(
+                        definition,
+                        spawn,
+                        team.team() + " spawn " + (index + 1));
+                requireSafe(
+                        world,
+                        spawn,
+                        team.team() + " spawn " + (index + 1));
+            }
             requireInside(
                     definition,
                     team.defenderSpawn(),
@@ -359,7 +370,6 @@ public final class MapWorkshopService
                 throw new IllegalStateException(
                         team.team() + " Nexus is outside the playable bounds");
             }
-            requireSafe(world, team.spawn(), team.team() + " spawn");
             requireSafe(
                     world,
                     team.defenderSpawn(),
@@ -404,6 +414,7 @@ public final class MapWorkshopService
                     .forEach(path -> {
                         try {
                             MapWorkshopDraft draft = readDraft(path);
+                            GameMapYamlCodec.load(path);
                             drafts.put(draft.id(), draft);
                         } catch (IOException | RuntimeException exception) {
                             plugin.getLogger().log(
@@ -415,6 +426,35 @@ public final class MapWorkshopService
         } catch (IOException exception) {
             plugin.getLogger().log(
                     Level.WARNING, "Could not scan map workshops", exception);
+        }
+    }
+
+    private void cleanupFailedDraft(
+            String draftId,
+            Path definition,
+            Exception original
+    ) {
+        drafts.remove(draftId);
+        World loaded = plugin.getServer().getWorld(workshopWorldName(draftId));
+        if (loaded != null && !plugin.getServer().unloadWorld(loaded, false)) {
+            original.addSuppressed(new IOException(
+                    "Could not unload failed workshop world " + loaded.getName()));
+            return;
+        }
+        try {
+            WorldTemplateInstaller.deleteInstalledWorld(
+                    worldContainer, workshopWorldName(draftId));
+            Files.deleteIfExists(definition);
+            Path draftDirectory = definition.getParent();
+            if (draftDirectory != null && Files.isDirectory(draftDirectory)) {
+                try (Stream<Path> contents = Files.list(draftDirectory)) {
+                    if (contents.findAny().isEmpty()) {
+                        Files.deleteIfExists(draftDirectory);
+                    }
+                }
+            }
+        } catch (IOException cleanupFailure) {
+            original.addSuppressed(cleanupFailure);
         }
     }
 

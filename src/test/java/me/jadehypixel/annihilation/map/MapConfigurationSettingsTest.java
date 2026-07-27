@@ -38,6 +38,10 @@ class MapConfigurationSettingsTest {
                 MapConfigurationSettings.from(manager.active());
 
         TeamMapDefinition red = settings.activeMap().requireTeam(TeamId.RED);
+        assertEquals(4, red.spawns().size());
+        assertEquals(
+                new MapPoint(2873.5D, 185.0625D, 3887.5D),
+                red.spawns().get(3));
         assertEquals(
                 new MapPoint(2873.5D, 185.0625D, 3887.5D),
                 red.defenderSpawn());

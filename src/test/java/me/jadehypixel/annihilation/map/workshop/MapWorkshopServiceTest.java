@@ -1,6 +1,7 @@
 package me.jadehypixel.annihilation.map.workshop;
 
 import me.jadehypixel.annihilation.config.ConfigurationManager;
+import me.jadehypixel.annihilation.team.TeamId;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -14,8 +15,9 @@ import org.mockbukkit.mockbukkit.plugin.PluginMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
-import java.util.logging.Logger;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -89,5 +91,52 @@ class MapWorkshopServiceTest {
         assertEquals(returnLocation, player.getLocation());
         assertEquals(GameMode.SURVIVAL, player.getGameMode());
         assertFalse(player.getAllowFlight());
+    }
+
+    @Test
+    void cloneUsesMergedAnchorsMissingFromTheLegacyDiskDefinition()
+            throws Exception {
+        ConfigurationManager configurations = new ConfigurationManager(
+                plugin.getDataFolder().toPath(),
+                getClass().getClassLoader(),
+                Logger.getAnonymousLogger());
+        assertTrue(configurations.initialize().successful());
+        Path source = plugin.getDataFolder().toPath()
+                .resolve("maps/siege-1v1.yml");
+        String legacy = Files.readString(source)
+                .replaceAll(
+                        "(?m)^\\s+defender-spawn:.*\\R",
+                        "")
+                .replaceAll(
+                        "(?m)^\\s+rift-enemy-landing:.*\\R",
+                        "");
+        Files.writeString(source, legacy);
+
+        MapWorkshopService workshops = new MapWorkshopService(
+                plugin,
+                configurations,
+                () -> new Location(lobby, 0.5D, 64.0D, 0.5D),
+                worldContainer);
+
+        MapWorkshopDraft draft =
+                workshops.cloneRegisteredMap("siege-1v1", "legacy-copy");
+        var definition = workshops.definition(
+                server.getWorld(draft.worldName())).orElseThrow();
+
+        assertEquals(
+                2873.5D,
+                definition.requireTeam(
+                        TeamId.RED)
+                        .defenderSpawn()
+                        .x());
+        assertEquals(
+                4,
+                definition.requireTeam(TeamId.RED).spawns().size());
+        assertEquals(
+                2879.5D,
+                definition.requireTeam(
+                        TeamId.RED)
+                        .riftEnemyLanding()
+                        .x());
     }
 }

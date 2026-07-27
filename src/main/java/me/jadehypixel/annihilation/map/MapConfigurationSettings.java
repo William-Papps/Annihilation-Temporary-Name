@@ -91,6 +91,18 @@ public record MapConfigurationSettings(
             }
             String prefix = "teams." + id + ".";
             MapPoint spawn = point(map, prefix + "spawn");
+            List<MapPoint> spawns = new ArrayList<>();
+            spawns.add(spawn);
+            map.value(prefix + "additional-spawns").ifPresent(configuredSpawns ->
+                    spawns.addAll(pointList(
+                            configuredSpawns,
+                            map.spec().path() + ":" + prefix
+                                    + "additional-spawns")));
+            if (spawns.size() > 4) {
+                throw new IllegalArgumentException(
+                        map.spec().path() + ":" + prefix
+                                + "additional-spawns may contain at most three points");
+            }
             MapPoint defenderSpawn = point(map, prefix + "defender-spawn");
             MapPoint riftEnemyLanding = point(map, prefix + "rift-enemy-landing");
             MapBlockPosition nexus = blockPoint(map, prefix + "nexus");
@@ -104,7 +116,7 @@ public record MapConfigurationSettings(
                     integer(map, protection + "maximum.z"));
             teams.add(new TeamMapDefinition(
                     team,
-                    spawn,
+                    spawns,
                     defenderSpawn,
                     riftEnemyLanding,
                     nexus,
@@ -150,6 +162,17 @@ public record MapConfigurationSettings(
             throw new IllegalArgumentException(context + " entries must be coordinate sections");
         }
         return new MapPoint(number(point, "x", context), number(point, "y", context), number(point, "z", context));
+    }
+
+    private static List<MapPoint> pointList(Object value, String context) {
+        if (!(value instanceof List<?> points)) {
+            throw new IllegalArgumentException(context + " must be a list");
+        }
+        List<MapPoint> parsed = new ArrayList<>();
+        for (int index = 0; index < points.size(); index++) {
+            parsed.add(pointMap(points.get(index), context + "[" + index + "]"));
+        }
+        return parsed;
     }
 
     private static double number(Map<?, ?> values, String key, String context) {

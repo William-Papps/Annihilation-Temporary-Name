@@ -25,7 +25,7 @@ or after merging a milestone.
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
-| Map package/import/validation | `codex/playtest-regressions` | Isolated void/clone workshops, external publication, dynamic registry validation, and WorldEdit deployment implemented; live command/WorldEdit playtest pending | Coordinate map schema additions with lobby/match owner |
+| Map package/import/validation | `codex/playtest-regressions` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, and legacy-map clone recovery implemented; repaired clone entry and WorldEdit flow require live confirmation | Coordinate map schema additions with lobby/match owner |
 | Isolated boss arena and portals | Unassigned | Planned | Begin after match/world lifecycle boundaries exist |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
 | Class-item cooldown presentation | `codex/class-item-cooldown-ui` | Ability-only READY state and whole-second countdown implemented across held and rejected-activation feedback; live client check pending | Merge without changing kit mechanics or item identities |
@@ -42,6 +42,13 @@ or after merging a milestone.
   anti-farm/contribution/cap accounting, `/rank`, `/rankadmin`, promotion
   events/presentation, and backward-compatible zero-default persistence without
   changing kit XP or Minecraft experience.
+- Repaired registered-map workshop cloning when an older on-disk map lacks
+  newer merged Defender/Rift anchors. Drafts now decode completely before
+  registration and failed creation removes partial metadata/world state.
+- Extended each team map definition to four numbered spawn points. Existing
+  single-spawn maps remain compatible, administrators author slots in game,
+  and match start/respawn choose independently and uniformly from the
+  configured points.
 - Replaced Scout's prototype curve with a configurable owner-calibrated
   displacement/lift/momentum/clamp profile, trusted server-confirmed terrain
   contact, and a stationary-solid fallback for valid `REEL_IN` variants.
@@ -177,6 +184,16 @@ On 24 July 2026:
   smoke correctly rejected
   WorldEdit 7.4.4 because it targets Java 25; the deployed/launcher pin is the
   final Java-21-compatible 7.3.x release explicitly listing Minecraft 1.21.11.
+- The legacy-map clone and four-spawn correction passes its focused map,
+  editor, configuration, and workshop regressions plus the complete 53-task
+  warning-enabled build. The root plugin suite has 758 tests across 231 suites
+  (756 passing and two intentional Builder skips); every tracked anticheat
+  test also passes. The resulting 11,618,073-byte JAR
+  has SHA-256
+  `0BDA51DDE99DBF298D1EB5EE5AD325030597AF86271C6B70E0CEFA340A1BBCDA`.
+  The existing live `siege-source` draft metadata was repaired in place;
+  successful player teleport and the full WorldEdit copy/paste flow still need
+  live confirmation.
 
 ## Next agreed objective
 

@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
 /** Disk codec used by isolated map workshops and published operator maps. */
@@ -56,9 +57,16 @@ public final class GameMapYamlCodec {
             }
             String prefix = "teams." + id + ".";
             String protection = prefix + "protection.";
+            List<MapPoint> spawns = new ArrayList<>();
+            spawns.add(point(yaml, prefix + "spawn"));
+            spawns.addAll(points(yaml, prefix + "additional-spawns"));
+            if (spawns.size() > 4) {
+                throw new IllegalArgumentException(
+                        prefix + "additional-spawns may contain at most three points");
+            }
             teams.add(new TeamMapDefinition(
                     team,
-                    point(yaml, prefix + "spawn"),
+                    spawns,
                     point(yaml, prefix + "defender-spawn"),
                     point(yaml, prefix + "rift-enemy-landing"),
                     blockPoint(yaml, prefix + "nexus"),
@@ -71,6 +79,49 @@ public final class GameMapYamlCodec {
                             integer(yaml, protection + "maximum.z")))));
         }
         return teams;
+    }
+
+    private static List<MapPoint> points(
+            YamlConfiguration yaml,
+            String path
+    ) {
+        Object value = yaml.get(path);
+        if (value == null) {
+            return List.of();
+        }
+        if (!(value instanceof List<?> configured)) {
+            throw new IllegalArgumentException(
+                    "Expected map point list " + path);
+        }
+        List<MapPoint> points = new ArrayList<>();
+        for (int index = 0; index < configured.size(); index++) {
+            Object entry = configured.get(index);
+            if (!(entry instanceof Map<?, ?> values)) {
+                throw new IllegalArgumentException(
+                        "Expected map point " + path + "[" + index + "]");
+            }
+            points.add(new MapPoint(
+                    decimal(values, "x", path, index),
+                    decimal(values, "y", path, index),
+                    decimal(values, "z", path, index)));
+        }
+        return points;
+    }
+
+    private static double decimal(
+            Map<?, ?> values,
+            String key,
+            String path,
+            int index
+    ) {
+        Object value = values.get(key);
+        if (!(value instanceof Number number)
+                || !Double.isFinite(number.doubleValue())) {
+            throw new IllegalArgumentException(
+                    "Expected finite map value "
+                            + path + "[" + index + "]." + key);
+        }
+        return number.doubleValue();
     }
 
     private static MapPoint point(YamlConfiguration yaml, String path) {

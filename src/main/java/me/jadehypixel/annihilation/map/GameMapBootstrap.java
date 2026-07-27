@@ -70,13 +70,15 @@ public final class GameMapBootstrap {
                     + checked.getName() + "'");
         }
         for (TeamMapDefinition team : checkedDefinition.teams().values()) {
-            MapPoint spawn = team.spawn();
-            requireSolid(
-                    checked,
-                    (int) Math.floor(spawn.x()),
-                    (int) Math.floor(spawn.y()) - 1,
-                    (int) Math.floor(spawn.z()),
-                    team.team() + " spawn floor");
+            for (int index = 0; index < team.spawns().size(); index++) {
+                MapPoint spawn = team.spawns().get(index);
+                requireSolid(
+                        checked,
+                        (int) Math.floor(spawn.x()),
+                        (int) Math.floor(spawn.y()) - 1,
+                        (int) Math.floor(spawn.z()),
+                        team.team() + " spawn " + (index + 1) + " floor");
+            }
             MapBlockPosition nexus = team.nexus();
             requireMaterial(
                     checked,

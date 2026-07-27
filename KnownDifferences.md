@@ -41,6 +41,10 @@ This file is the exception register. A difference remains here until the impleme
 
 ## Map-workshop boundaries (27 July 2026)
 
+- Up to four operator-authored spawn points per team are supported, with a
+  uniform independent random choice at match start and respawn. This is an
+  explicit owner-requested private-server behavior; exact modern Shotbow spawn
+  distribution and anti-clumping rules have not been verified.
 - A new void draft uses a provisional 512-by-512 playable rectangle, Y=255
   build cap, and 33-by-33 protection boxes around placeholder Nexus anchors.
   These are safe authoring defaults, not official Shotbow map dimensions.
