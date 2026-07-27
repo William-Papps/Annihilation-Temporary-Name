@@ -1,5 +1,59 @@
 # Architecture
 
+## Portal, boss, reward, and stash boundary
+
+The boss milestone adds connected services without introducing a second match,
+phase, team, or class authority:
+
+- `MapFeatureStore` atomically augments the active `maps/<id>.yml` with
+  per-team class-portal bounds, multiple boss-portal centers, and boss-world
+  anchors. Runtime arena templates remain immutable; only operator metadata is
+  persisted.
+- `ClassPortalService` listens to `PlayerPortalEvent`, so the native Nether
+  portal warm-up remains authoritative. It resolves ownership through the
+  existing team adapter and opens the existing class GUI. Its short-lived
+  selection context is consumed once.
+- `PortalClassLoadoutService` delegates lifecycle cleanup and activation to
+  `PlayerClassService`. It removes only `ClassItemTagger`-identified items
+  belonging to the previous class, fills empty equipment slots, and sends
+  overflow to `ItemStashService`; it never invokes the destructive spawn
+  loadout path.
+- `BossPortalService` owns enabled 3-by-3 interiors. Opening snapshots exact
+  original `BlockData`, verifies all 12 frame blocks, and protects only the
+  configured portal blocks. Closing restores the snapshot on death, reset,
+  match end, or disable. Only travel from an active recorded interior is
+  intercepted.
+- `BossLifecycleService` is one state machine for the current match identity.
+  It consumes the existing phase number and team resolver, enforces one entity
+  and encounter ID, and owns portal timing, boss bars, forced chunks, arena
+  bounds, recovery, return teleportation, and cleanup. `BossFactory` is the
+  replaceable seam for later custom AI.
+- `BossRewardService` owns encounter-idempotent Legendary delivery, the single
+  physical claim star, claim-ID consumption, and exactly-once online-team
+  distribution. This keeps inventory and reward policy out of the boss state
+  machine while reusing its match and encounter identities.
+- `BossDamageTracker` is encounter-local. It accepts the existing
+  `PlayerDamageSourceResolver`, clamps final damage to remaining health, and
+  applies deterministic total/final-contribution/UUID ordering.
+- `BossLootRepository` stores exact serialized Legendary templates in
+  `rewards/boss-legendary-loot.yml`. `BossBuffLootRepository` stores the
+  separate exact-item/provider team-reward schema in
+  `rewards/boss-buff-loot.yml`; an empty pool delegates to
+  `BossBuffRewardFactory` for the explicit placeholder. The reusable secured
+  editor controller exposes these independently through `/bossloot` and
+  `/bossbuffloot`.
+- `ItemStashService` is boss-independent. Entries contain exact `ItemStack`
+  bytes, absolute timestamps, source and match provenance, and optional
+  boss/encounter IDs. `runtime/item-stash.yml` is atomically replaced after
+  every mutation. `StashGuiController` treats its inventory as an owner-only
+  view and performs a full-fit check plus one persisted check-and-remove claim.
+
+Boss settings are typed by `BossSystemSettings` from `gameplay.yml`. A missing
+world or anchor leaves the state machine in `CONFIGURATION_BLOCKED`; the
+service checks for an existing `level.dat` before loading a supplied world and
+does not create a normal world unless `auto-create-test-world` is explicitly
+enabled.
+
 ## Discord development log
 
 Discord integration remains outside the Paper runtime under `discord-bot`. The local Node process owns `/stats`, the anticheat feed subscriber, and administrator-only `/devlog status`, `/devlog test`, and `/devlog announce` commands. Command registration limits `/devlog` to guild administrators and the runtime handler repeats that authorization check before accessing the configured channel.

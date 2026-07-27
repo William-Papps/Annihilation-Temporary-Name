@@ -5,6 +5,7 @@ import me.jadehypixel.annihilation.classes.OfficialClassIds;
 import me.jadehypixel.annihilation.game.GlobalGameplaySettings;
 import me.jadehypixel.annihilation.map.MapConfigurationSettings;
 import me.jadehypixel.annihilation.rank.RankProgressionSettings;
+import me.jadehypixel.annihilation.boss.BossSystemSettings;
 
 import java.util.HashSet;
 import java.util.List;
@@ -53,6 +54,12 @@ final class StandardConfigurationValidator implements ConfigurationValidator {
         } catch (IllegalArgumentException exception) {
             problems.add(ConfigurationProblem.error("<bundle>", "rank-xp",
                     "Rank progression settings are inconsistent: " + exception.getMessage()));
+        }
+        try {
+            BossSystemSettings.from(candidate);
+        } catch (IllegalArgumentException exception) {
+            problems.add(ConfigurationProblem.error("<bundle>", "boss-system",
+                    "Boss settings are inconsistent: " + exception.getMessage()));
         }
     }
 

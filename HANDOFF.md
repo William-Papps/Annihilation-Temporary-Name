@@ -26,7 +26,7 @@ or after merging a milestone.
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
 | Map package/import/validation | `codex/playtest-regressions` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, and legacy-map clone recovery implemented; repaired clone entry and WorldEdit flow require live confirmation | Coordinate map schema additions with lobby/match owner |
-| Isolated boss arena and portals | Unassigned | Planned | Begin after match/world lifecycle boundaries exist |
+| Isolated boss arena, portals, rewards, and stash | `codex/playtest-regressions` | Class portals, map-authored boss portals/world anchors, one-encounter lifecycle, damage rewards, team claim star, and generic expiring stash implemented; supplied boss world and live verification pending | Extend `boss/`, `portal/`, and `stash/`; do not restore the dormant Fairy Warlord loop |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
 | Class-item cooldown presentation | `codex/class-item-cooldown-ui` | Ability-only READY state and whole-second countdown implemented across held and rejected-activation feedback; live client check pending | Merge without changing kit mechanics or item identities |
 | Transporter/enchanting playtest fixes | `codex/transporter-enchanting-fixes` | Enemy right-click destruction, redundant incomplete-death cleanup, and full displayed-level enchanting charge implemented; live client check pending | Based on the cooldown-UI branch; merge after that dependency or merge this branch as the combined head |
@@ -39,6 +39,28 @@ or after merging a milestone.
 
 ## Recently completed
 
+- Added class portals, exact-restoring boss portals, map-owned boss-world
+  anchors, the Firwen/Snowy/Wither single-encounter director, deterministic
+  damage rewards, the atomic team claim star, and generic restart-safe
+  `/stash`.
+- Operators must install the supplied boss world as `annihilation_boss` (or
+  change `gameplay.yml`), configure the five required boss-world anchors,
+  configure at least the enabled `central` frame ring, and configure each team
+  class portal. Missing configuration deliberately leaves boss state at
+  `CONFIGURATION_BLOCKED`.
+- Empty Legendary pools intentionally award nothing and can be populated with
+  `/bossloot edit <boss>`. Empty Boss Buff pools use the documented placeholder
+  until exact items/effects are supplied through `/bossbuffloot edit <boss>` or
+  the provider-ready YAML schema.
+- The warning-enabled clean composite build produced the plugin JAR; 793 of
+  795 plugin tests pass with two intentional Builder skips, and all 62
+  anticheat tests pass. Live Nether warm-up, End-portal rendering, Wither
+  combat, simultaneous team claims, and supplied-world coordinates remain
+  manual checks.
+- The next safe implementation point is custom boss AI/second phases and real
+  loot providers behind `BossFactory` and `BossBuffLootRepository`. Official
+  Nexus healing and level-30 XP still conflict with the owner-directed
+  no-vanilla-drop staging rule and must not be guessed.
 - Added `/shopwand <weapons|brewing>`, persistent waxed PDC sign identities,
   holder-secured fixed-layout GUIs, exact Gold/Diamond storage transactions,
   Phase-4 Blaze Powder, Phase-5 Netherite Sword, and localized placeholder

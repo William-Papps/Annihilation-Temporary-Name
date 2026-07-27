@@ -49,3 +49,34 @@ items:
   class-items-stack: false
   soulbound-drop: false
   shield-class: tank
+
+boss-system:
+  enabled: true
+  activation-phase: 4
+  cooldown-seconds: 300
+  return-delay-seconds: 10
+  star-despawn-seconds: 180
+  stash-expiry-seconds: 180
+  portal-teleport-cooldown-seconds: 2
+  removal-recovery-seconds: 30
+  prevent-consecutive-duplicate: true
+  boss-world: annihilation_boss
+  auto-create-test-world: false
+  enabled-portal-ids:
+    - central
+  enabled-bosses:
+    firwen:
+      enabled: true
+      weight: 1
+      placeholder-entity: IRON_GOLEM
+      max-health: 500.0
+    snowy:
+      enabled: true
+      weight: 1
+      placeholder-entity: IRON_GOLEM
+      max-health: 500.0
+    wither:
+      enabled: true
+      weight: 1
+      placeholder-entity: WITHER
+      max-health: 600.0

@@ -512,6 +512,36 @@ Operators, the server console, or another sender granted `annihilation.admin.giv
 
 Paper 1.21.11 can represent almost all listed mechanics, but some official effects may depend on Shotbow's custom client-facing packets, resource pack, server network, account database, or private map metadata. A platform limitation is recorded here only after an implementation attempt demonstrates it; it is not assumed in advance.
 
+## Boss milestone staging differences
+
+- The official sources audited in `GameplayAudit.md` describe a modern boss
+  roster including Celariel, Firwen, Wither, and Tarus. This milestone
+  explicitly requires the stable internal IDs Firwen, Snowy, and Wither.
+  Snowy is therefore an owner-directed placeholder, not a claim about the
+  current official roster.
+- Firwen and Snowy currently use configurable Iron Golems and Wither uses a
+  configurable vanilla Wither. Their custom AI, second phases, attacks, and
+  final real loot are intentionally deferred until the boss map and behavior
+  specifications are supplied.
+- The milestone explicitly disables vanilla boss drops and experience. That
+  differs from the official level-30 experience reward documented in the boss
+  audit.
+- Boss Buff pools currently fall back through `BossBuffRewardFactory` to the
+  clearly labelled placeholder Nether Star. The exact team-buff items and
+  effects are not invented.
+- No boss world, boss-world anchors, class portals, or valid frame-ring portal
+  centers are bundled for Siege 1v1. Until operators install the world and use
+  the setup commands, boss status deliberately reports
+  `CONFIGURATION_BLOCKED`; the rest of the match continues.
+- `/bossloot edit` uses a virtual-copy editor: clicking a player-inventory item
+  adds a clone to the configuration draft, Save atomically replaces the pool,
+  and Cancel or ordinary close discards it. This prevents configuration work
+  from consuming or duplicating the administrator's physical inventory.
+- `/bossbuffloot edit` uses the same secured virtual-copy workflow but writes
+  the separate team-reward pool. Saving a GUI-authored pool creates exact item
+  entries with default weight one; provider/ability/duration fields remain
+  available through the YAML schema for future real Boss Buff handlers.
+
 ## July 2026 owner-directed gameplay overrides
 
 - Wizard now gives the used spell a 45-second cooldown and applies a separate 25-second kit cooldown before another ready spell can be cast. This intentionally supersedes the researched official per-spell table and 15-second cross-spell cooldown for this deployment.
