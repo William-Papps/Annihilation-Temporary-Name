@@ -53,6 +53,26 @@ class RiftLandingResolverTest {
         assertTrue(landing.getBlock().getType().isAir());
     }
 
+    @Test
+    void prefersTheMapAuthoredEnemyLanding() {
+        world.getBlockAt(20, 69, 30).setType(Material.STONE, false);
+        NexusSnapshot snapshot = new NexusSnapshot(
+                TeamId.BLUE,
+                new Location(world, 0.0D, 6.0D, 0.0D),
+                new Location(world, 2.0D, 64.0D, 0.0D),
+                new Location(world, 20.5D, 70.0D, 30.5D),
+                75,
+                75);
+
+        Location landing = RiftLandingResolver.paper()
+                .enemyLand(snapshot, 10.0D, 0, 0)
+                .orElseThrow();
+
+        assertEquals(20.5D, landing.getX(), 0.000_001D);
+        assertEquals(70.0D, landing.getY(), 0.000_001D);
+        assertEquals(30.5D, landing.getZ(), 0.000_001D);
+    }
+
     private NexusSnapshot snapshot() {
         return new NexusSnapshot(
                 TeamId.BLUE,

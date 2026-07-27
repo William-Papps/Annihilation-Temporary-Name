@@ -1,0 +1,180 @@
+package me.jadehypixel.annihilation.map.setup;
+
+import me.jadehypixel.annihilation.team.TeamId;
+import org.bukkit.Location;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.Clock;
+import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.stream.Stream;
+
+/**
+ * Bounded, atomic persistence for operator-authored map anchors.
+ */
+public final class MapDefinitionEditor {
+    private static final int MAX_BACKUPS_PER_MAP = 10;
+    private final Path dataDirectory;
+    private final Clock clock;
+
+    public MapDefinitionEditor(Path dataDirectory) {
+        this(dataDirectory, Clock.systemUTC());
+    }
+
+    MapDefinitionEditor(Path dataDirectory, Clock clock) {
+        this.dataDirectory = Objects.requireNonNull(dataDirectory, "dataDirectory")
+                .toAbsolutePath()
+                .normalize();
+        this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    public EditResult write(
+            String relativeMapFile,
+            String mapId,
+            TeamId team,
+            MapAnchorType type,
+            Location location
+    ) throws IOException, InvalidConfigurationException {
+        Objects.requireNonNull(team, "team");
+        Objects.requireNonNull(type, "type");
+        Location checked = Objects.requireNonNull(location, "location");
+        if (checked.getWorld() == null) {
+            throw new IllegalArgumentException("Map anchor has no world");
+        }
+
+        Path target = resolve(relativeMapFile);
+        byte[] previous = Files.readAllBytes(target);
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.loadFromString(new String(previous, StandardCharsets.UTF_8));
+        String expectedId = yaml.getString("id");
+        if (!Objects.equals(mapId, expectedId)) {
+            throw new IllegalArgumentException(
+                    "Map file ID '" + expectedId + "' does not match active map '" + mapId + "'");
+        }
+        String expectedWorld = yaml.getString("world.name");
+        if (!checked.getWorld().getName().equals(expectedWorld)) {
+            throw new IllegalArgumentException(
+                    "Stand in active map world '" + expectedWorld + "' to edit its anchors");
+        }
+
+        String path = "teams."
+                + team.name().toLowerCase(Locale.ROOT)
+                + "."
+                + type.yamlKey();
+        if (!yaml.isConfigurationSection(
+                "teams." + team.name().toLowerCase(Locale.ROOT))) {
+            throw new IllegalArgumentException(
+                    "The active map does not configure team "
+                            + team.name().toLowerCase(Locale.ROOT));
+        }
+        yaml.set(path + ".x", type == MapAnchorType.NEXUS
+                ? checked.getBlockX() : checked.getX());
+        yaml.set(path + ".y", type == MapAnchorType.NEXUS
+                ? checked.getBlockY() : checked.getY());
+        yaml.set(path + ".z", type == MapAnchorType.NEXUS
+                ? checked.getBlockZ() : checked.getZ());
+
+        Path backup = createBackup(target, mapId, previous);
+        writeAtomically(target, yaml.saveToString().getBytes(StandardCharsets.UTF_8));
+        pruneBackups(mapId);
+        return new EditResult(target, backup, previous);
+    }
+
+    public void restore(EditResult edit) throws IOException {
+        Objects.requireNonNull(edit, "edit");
+        Path target = edit.target().toAbsolutePath().normalize();
+        if (!target.startsWith(dataDirectory)) {
+            throw new IllegalArgumentException("Map edit target escapes the plugin data directory");
+        }
+        writeAtomically(target, edit.previousContents());
+    }
+
+    private Path resolve(String relativeMapFile) {
+        if (relativeMapFile == null
+                || relativeMapFile.isBlank()
+                || relativeMapFile.startsWith("/")
+                || relativeMapFile.contains("..")
+                || relativeMapFile.contains("\\")) {
+            throw new IllegalArgumentException("Map file must be a safe relative path");
+        }
+        Path target = dataDirectory.resolve(relativeMapFile).normalize();
+        if (!target.startsWith(dataDirectory)) {
+            throw new IllegalArgumentException("Map file escapes the plugin data directory");
+        }
+        return target;
+    }
+
+    private Path createBackup(Path target, String mapId, byte[] contents) throws IOException {
+        Path directory = dataDirectory.resolve("maps").resolve("backups").normalize();
+        if (!directory.startsWith(dataDirectory)) {
+            throw new IllegalArgumentException("Backup path escapes the plugin data directory");
+        }
+        Files.createDirectories(directory);
+        String timestamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS")
+                .withZone(java.time.ZoneOffset.UTC)
+                .format(clock.instant());
+        Path backup = directory.resolve(mapId + "-" + timestamp + ".yml");
+        Files.write(backup, contents);
+        return backup;
+    }
+
+    private void pruneBackups(String mapId) throws IOException {
+        Path directory = dataDirectory.resolve("maps").resolve("backups");
+        if (!Files.isDirectory(directory)) {
+            return;
+        }
+        try (Stream<Path> files = Files.list(directory)) {
+            var backups = files
+                    .filter(path -> path.getFileName().toString()
+                            .startsWith(mapId + "-"))
+                    .sorted(Comparator.comparing((Path path) ->
+                            path.getFileName().toString()).reversed())
+                    .toList();
+            for (int index = MAX_BACKUPS_PER_MAP; index < backups.size(); index++) {
+                Files.deleteIfExists(backups.get(index));
+            }
+        }
+    }
+
+    private static void writeAtomically(Path target, byte[] contents) throws IOException {
+        Files.createDirectories(target.getParent());
+        Path temporary = Files.createTempFile(
+                target.getParent(), target.getFileName().toString(), ".tmp");
+        try {
+            Files.write(temporary, contents);
+            try {
+                Files.move(
+                        temporary,
+                        target,
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    public record EditResult(Path target, Path backup, byte[] previousContents) {
+        public EditResult {
+            target = Objects.requireNonNull(target, "target").toAbsolutePath().normalize();
+            backup = Objects.requireNonNull(backup, "backup").toAbsolutePath().normalize();
+            previousContents = Objects.requireNonNull(previousContents, "previousContents").clone();
+        }
+
+        @Override
+        public byte[] previousContents() {
+            return previousContents.clone();
+        }
+    }
+}

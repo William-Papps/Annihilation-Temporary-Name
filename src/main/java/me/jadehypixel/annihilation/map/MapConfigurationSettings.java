@@ -91,6 +91,8 @@ public record MapConfigurationSettings(
             }
             String prefix = "teams." + id + ".";
             MapPoint spawn = point(map, prefix + "spawn");
+            MapPoint defenderSpawn = point(map, prefix + "defender-spawn");
+            MapPoint riftEnemyLanding = point(map, prefix + "rift-enemy-landing");
             MapBlockPosition nexus = blockPoint(map, prefix + "nexus");
             String protection = prefix + "protection.";
             MapRegion region = new MapRegion(
@@ -100,7 +102,13 @@ public record MapConfigurationSettings(
                     integer(map, protection + "maximum.y"),
                     integer(map, protection + "minimum.z"),
                     integer(map, protection + "maximum.z"));
-            teams.add(new TeamMapDefinition(team, spawn, nexus, List.of(region)));
+            teams.add(new TeamMapDefinition(
+                    team,
+                    spawn,
+                    defenderSpawn,
+                    riftEnemyLanding,
+                    nexus,
+                    List.of(region)));
         }
         return teams;
     }

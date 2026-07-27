@@ -104,6 +104,10 @@ The active Siege 1v1 arena is loaded as the dedicated `annihilation_siege_1v1` w
 
 `GameMapBootstrap` validates every configured team rather than embedding Red/Blue constants. A missing spawn floor, non-End-Stone Nexus, missing Nexus support, mismatched world, or incompatible template fails plugin enablement clearly instead of allowing a match over void. The monolithic compatibility layer resolves spawn, Nexus, bounds, protection, arena-center, and build-cap queries through the definition. `MapPortalDefinition` also owns the active boss-pad region and material, removing the final Coastal-specific portal coordinates from runtime code. Resource nodes, shops, Ender Furnaces, Witch spawns, and locator POIs will be attached to the same contract one audited system at a time.
 
+`TeamMapDefinition` now separates the ordinary respawn point, Defender's safe Warp destination, Rift Walker's enemy-territory landing, and the Nexus block. `MapSetupCommand` is an operator-facing adapter over that same schema. It accepts either `/annimap` subcommands or short team aliases, validates player-position anchors against solid floor and two-block clearance, and gives a persistent-data-tagged Nexus selector stick. `MapDefinitionEditor` confines writes to the plugin data directory, keeps bounded timestamped backups, writes through a sibling temporary file, and rolls back if the complete configuration bundle no longer validates. A successful edit republishes `MapConfigurationSettings` immediately; world/template changes remain restart-only and are outside this command.
+
+Paper's `Block#getCollisionShape()` returns block-local bounding boxes even for a block at non-zero world coordinates. `ScoutCollisionShapeProvider` is the platform adapter that translates those boxes before the pure grapple-surface rules evaluate distance and contact face. Mock geometry and production geometry must therefore enter the rules in the same world-coordinate system.
+
 ### Legacy combat deployment
 
 `server-config/OldCombatMechanics/config.yml` is the shared source of truth for

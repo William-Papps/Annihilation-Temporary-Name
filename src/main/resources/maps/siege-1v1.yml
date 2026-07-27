@@ -14,12 +14,16 @@ maximum-build-y: 255
 teams:
   red:
     spawn: {x: 2873.5, y: 185.0625, z: 3887.5}
+    defender-spawn: {x: 2873.5, y: 185.0625, z: 3887.5}
+    rift-enemy-landing: {x: 2879.5, y: 185.0625, z: 3866.5}
     nexus: {x: 2871, y: 158, z: 3897}
     protection:
       minimum: {x: 2859, y: 130, z: 3885}
       maximum: {x: 2883, y: 220, z: 3909}
   blue:
     spawn: {x: 3031.5, y: 185.0625, z: 4261.5}
+    defender-spawn: {x: 3031.5, y: 185.0625, z: 4261.5}
+    rift-enemy-landing: {x: 3028.5, y: 185.0625, z: 4282.5}
     nexus: {x: 3033, y: 158, z: 4251}
     protection:
       minimum: {x: 3021, y: 130, z: 4239}

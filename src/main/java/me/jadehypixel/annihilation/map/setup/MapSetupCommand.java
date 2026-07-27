@@ -1,0 +1,414 @@
+package me.jadehypixel.annihilation.map.setup;
+
+import me.jadehypixel.annihilation.config.ConfigurationDocument;
+import me.jadehypixel.annihilation.config.ConfigurationManager;
+import me.jadehypixel.annihilation.config.ConfigurationReloadResult;
+import me.jadehypixel.annihilation.map.MapConfigurationSettings;
+import me.jadehypixel.annihilation.map.TeamMapDefinition;
+import me.jadehypixel.annihilation.team.TeamId;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.block.Block;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+/**
+ * Persistent in-world editor for the active map's team anchors.
+ */
+public final class MapSetupCommand implements TabExecutor, Listener {
+    public static final String PERMISSION = "annihilation.admin.mapsetup";
+    private static final String ROOT_USAGE =
+            "/annimap <setspawn|setdefender|setrift|nexuswand|status> [team]";
+    private static final List<String> SUBCOMMANDS = List.of(
+            "setspawn", "setdefender", "setrift", "nexuswand", "status");
+    private static final List<String> TEAM_NAMES = Arrays.stream(TeamId.values())
+            .map(team -> team.name().toLowerCase(Locale.ROOT))
+            .toList();
+
+    private final ConfigurationManager configurations;
+    private final Supplier<MapConfigurationSettings> currentSettings;
+    private final Consumer<MapConfigurationSettings> onMapActivated;
+    private final MapDefinitionEditor editor;
+    private final NamespacedKey nexusWandTeamKey;
+
+    public MapSetupCommand(
+            JavaPlugin plugin,
+            ConfigurationManager configurations,
+            Supplier<MapConfigurationSettings> currentSettings,
+            Consumer<MapConfigurationSettings> onMapActivated
+    ) {
+        JavaPlugin checkedPlugin = Objects.requireNonNull(plugin, "plugin");
+        this.configurations = Objects.requireNonNull(configurations, "configurations");
+        this.currentSettings = Objects.requireNonNull(currentSettings, "currentSettings");
+        this.onMapActivated = Objects.requireNonNull(onMapActivated, "onMapActivated");
+        editor = new MapDefinitionEditor(checkedPlugin.getDataFolder().toPath());
+        nexusWandTeamKey = new NamespacedKey(checkedPlugin, "map_setup_nexus_team");
+    }
+
+    @Override
+    public boolean onCommand(
+            CommandSender sender,
+            Command command,
+            String label,
+            String[] args
+    ) {
+        if (!sender.hasPermission(PERMISSION)) {
+            sender.sendMessage(Component.text(
+                    "You do not have permission to edit maps.", NamedTextColor.RED));
+            return true;
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Component.text(
+                    "Map locations must be set by an in-game player.", NamedTextColor.RED));
+            return true;
+        }
+
+        Optional<Shortcut> shortcut = Shortcut.fromLabel(label);
+        if (shortcut.isPresent()) {
+            Shortcut selected = shortcut.orElseThrow();
+            return setPlayerAnchor(player, selected.team(), selected.type());
+        }
+
+        String subcommand = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        if ("status".equals(subcommand) && args.length == 1) {
+            sendStatus(player);
+            return true;
+        }
+        if ("nexuswand".equalsIgnoreCase(label)) {
+            return giveNexusWand(player, args);
+        }
+        if ("nexuswand".equals(subcommand)) {
+            return giveNexusWand(player, tail(args));
+        }
+        if (args.length == 2) {
+            Optional<TeamId> team = parseTeam(args[1]);
+            if (team.isEmpty()) {
+                sendTeamUsage(player);
+                return true;
+            }
+            MapAnchorType type = switch (subcommand) {
+                case "setspawn" -> MapAnchorType.SPAWN;
+                case "setdefender" -> MapAnchorType.DEFENDER_SPAWN;
+                case "setrift" -> MapAnchorType.RIFT_ENEMY_LANDING;
+                default -> null;
+            };
+            if (type != null) {
+                return setPlayerAnchor(player, team.orElseThrow(), type);
+            }
+        }
+        player.sendMessage(Component.text(ROOT_USAGE, NamedTextColor.YELLOW));
+        return true;
+    }
+
+    private boolean setPlayerAnchor(
+            Player player,
+            TeamId team,
+            MapAnchorType type
+    ) {
+        if (!isInActiveMap(player)) {
+            sendWrongWorld(player);
+            return true;
+        }
+        Location location = player.getLocation();
+        if (!MapSetupRules.isSafeStandingLocation(location)) {
+            player.sendMessage(Component.text(
+                    "That position is unsafe: stand in two clear blocks on a solid floor.",
+                    NamedTextColor.RED));
+            return true;
+        }
+        persist(player, team, type, location);
+        return true;
+    }
+
+    private boolean giveNexusWand(Player player, String[] args) {
+        if (args.length != 1) {
+            player.sendMessage(Component.text(
+                    "/annimap nexuswand <red|blue|yellow|green>",
+                    NamedTextColor.YELLOW));
+            return true;
+        }
+        Optional<TeamId> team = parseTeam(args[0]);
+        if (team.isEmpty()) {
+            sendTeamUsage(player);
+            return true;
+        }
+        if (currentSettings.get().activeMap().team(team.orElseThrow()).isEmpty()) {
+            player.sendMessage(Component.text(
+                    "The active map does not configure that team.", NamedTextColor.RED));
+            return true;
+        }
+
+        ItemStack wand = new ItemStack(Material.STICK);
+        ItemMeta meta = wand.getItemMeta();
+        String teamName = displayName(team.orElseThrow());
+        meta.itemName(Component.text(teamName + " Nexus Selector", teamColor(team.orElseThrow())));
+        meta.lore(List.of(
+                Component.text("Right-click the team's Nexus block.", NamedTextColor.GRAY),
+                Component.text("Admin map setup item", NamedTextColor.DARK_GRAY)));
+        meta.getPersistentDataContainer().set(
+                nexusWandTeamKey,
+                PersistentDataType.STRING,
+                team.orElseThrow().name());
+        wand.setItemMeta(meta);
+        player.getInventory().addItem(wand).values().forEach(leftover ->
+                player.getWorld().dropItemNaturally(player.getLocation(), leftover));
+        player.sendMessage(Component.text(
+                "Given " + teamName + " Nexus selector. Right-click the Nexus block.",
+                NamedTextColor.GREEN));
+        return true;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void onNexusWandUse(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND
+                || event.getAction() != Action.RIGHT_CLICK_BLOCK
+                || event.getClickedBlock() == null) {
+            return;
+        }
+        ItemStack item = event.getItem();
+        if (item == null || !item.hasItemMeta()) {
+            return;
+        }
+        String storedTeam = item.getItemMeta().getPersistentDataContainer().get(
+                nexusWandTeamKey, PersistentDataType.STRING);
+        if (storedTeam == null) {
+            return;
+        }
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (!player.hasPermission(PERMISSION)) {
+            player.sendMessage(Component.text(
+                    "You do not have permission to edit maps.", NamedTextColor.RED));
+            return;
+        }
+        Optional<TeamId> team = parseTeam(storedTeam);
+        if (team.isEmpty() || !isInActiveMap(player)) {
+            sendWrongWorld(player);
+            return;
+        }
+        Block block = event.getClickedBlock();
+        if (block.getType().isAir() || !block.getType().isSolid()) {
+            player.sendMessage(Component.text(
+                    "A Nexus must be a solid block.", NamedTextColor.RED));
+            return;
+        }
+        persist(player, team.orElseThrow(), MapAnchorType.NEXUS, block.getLocation());
+    }
+
+    private void persist(
+            Player player,
+            TeamId team,
+            MapAnchorType type,
+            Location location
+    ) {
+        MapConfigurationSettings beforeSettings = currentSettings.get();
+        if (beforeSettings.activeMap().team(team).isEmpty()) {
+            player.sendMessage(Component.text(
+                    "The active map does not configure that team.", NamedTextColor.RED));
+            return;
+        }
+        String mapId = beforeSettings.activeMap().id();
+        ConfigurationDocument registry = configurations.active().require("maps.yml");
+        String mapFile = registry.text("maps." + mapId + ".file");
+        MapDefinitionEditor.EditResult edit;
+        try {
+            edit = editor.write(mapFile, mapId, team, type, location);
+        } catch (IOException | InvalidConfigurationException | RuntimeException exception) {
+            player.sendMessage(Component.text(
+                    "Could not save the map anchor: " + exception.getMessage(),
+                    NamedTextColor.RED));
+            return;
+        }
+
+        ConfigurationReloadResult reload = configurations.reload();
+        if (!reload.successful()) {
+            rollback(player, edit);
+            return;
+        }
+        try {
+            MapConfigurationSettings activated =
+                    MapConfigurationSettings.from(configurations.active());
+            if (!activated.activeMap().worldName().equals(
+                    beforeSettings.activeMap().worldName())) {
+                throw new IllegalStateException(
+                        "A live map edit cannot change the active world");
+            }
+            onMapActivated.accept(activated);
+        } catch (RuntimeException exception) {
+            rollback(player, edit);
+            return;
+        }
+
+        player.sendMessage(Component.text(
+                displayName(team) + " " + anchorName(type)
+                        + " saved for " + beforeSettings.activeMap().displayName() + ".",
+                NamedTextColor.GREEN));
+        player.sendMessage(Component.text(
+                "Backup: " + edit.backup().getFileName(),
+                NamedTextColor.DARK_GRAY));
+    }
+
+    private void rollback(Player player, MapDefinitionEditor.EditResult edit) {
+        try {
+            editor.restore(edit);
+            configurations.reload();
+            player.sendMessage(Component.text(
+                    "The map change failed validation and was rolled back. Check the server log.",
+                    NamedTextColor.RED));
+        } catch (IOException | RuntimeException rollbackFailure) {
+            player.sendMessage(Component.text(
+                    "The map change failed and could not be rolled back automatically: "
+                            + rollbackFailure.getMessage(),
+                    NamedTextColor.RED));
+        }
+    }
+
+    private void sendStatus(Player player) {
+        MapConfigurationSettings settings = currentSettings.get();
+        player.sendMessage(Component.text(
+                settings.activeMap().displayName() + " map anchors",
+                NamedTextColor.GOLD));
+        settings.activeMap().teams().values().stream()
+                .sorted((first, second) -> first.team().compareTo(second.team()))
+                .forEach(team -> sendTeamStatus(player, team));
+    }
+
+    private static void sendTeamStatus(Player player, TeamMapDefinition team) {
+        player.sendMessage(Component.text(
+                displayName(team.team())
+                        + ": spawn " + format(team.spawn())
+                        + ", defender " + format(team.defenderSpawn())
+                        + ", rift " + format(team.riftEnemyLanding())
+                        + ", nexus " + team.nexus().x() + ","
+                        + team.nexus().y() + "," + team.nexus().z(),
+                teamColor(team.team())));
+    }
+
+    private boolean isInActiveMap(Player player) {
+        return player.getWorld().getName().equals(
+                currentSettings.get().activeMap().worldName());
+    }
+
+    private void sendWrongWorld(Player player) {
+        player.sendMessage(Component.text(
+                "Stand in active map world '"
+                        + currentSettings.get().activeMap().worldName() + "'.",
+                NamedTextColor.RED));
+    }
+
+    private static void sendTeamUsage(Player player) {
+        player.sendMessage(Component.text(
+                "Team must be red, blue, yellow, or green.", NamedTextColor.YELLOW));
+    }
+
+    private static String[] tail(String[] args) {
+        return Arrays.copyOfRange(args, 1, args.length);
+    }
+
+    private static Optional<TeamId> parseTeam(String input) {
+        try {
+            return Optional.of(TeamId.valueOf(input.toUpperCase(Locale.ROOT)));
+        } catch (IllegalArgumentException exception) {
+            return Optional.empty();
+        }
+    }
+
+    private static String anchorName(MapAnchorType type) {
+        return switch (type) {
+            case SPAWN -> "spawn";
+            case DEFENDER_SPAWN -> "Defender spawn";
+            case RIFT_ENEMY_LANDING -> "Rift Walker enemy landing";
+            case NEXUS -> "Nexus";
+        };
+    }
+
+    private static String displayName(TeamId team) {
+        String lower = team.name().toLowerCase(Locale.ROOT);
+        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+    }
+
+    private static NamedTextColor teamColor(TeamId team) {
+        return switch (team) {
+            case RED -> NamedTextColor.RED;
+            case BLUE -> NamedTextColor.BLUE;
+            case YELLOW -> NamedTextColor.YELLOW;
+            case GREEN -> NamedTextColor.GREEN;
+        };
+    }
+
+    private static String format(me.jadehypixel.annihilation.map.MapPoint point) {
+        return String.format(
+                Locale.ROOT, "%.2f,%.2f,%.2f", point.x(), point.y(), point.z());
+    }
+
+    @Override
+    public List<String> onTabComplete(
+            CommandSender sender,
+            Command command,
+            String alias,
+            String[] args
+    ) {
+        if (!sender.hasPermission(PERMISSION)) {
+            return List.of();
+        }
+        if ("nexuswand".equalsIgnoreCase(alias)) {
+            return args.length == 1 ? matching(TEAM_NAMES, args[0]) : List.of();
+        }
+        if (args.length == 1) {
+            return matching(SUBCOMMANDS, args[0]);
+        }
+        if (args.length == 2 && !"status".equalsIgnoreCase(args[0])) {
+            return matching(TEAM_NAMES, args[1]);
+        }
+        return List.of();
+    }
+
+    private static List<String> matching(List<String> options, String input) {
+        String prefix = input.toLowerCase(Locale.ROOT);
+        return options.stream().filter(option -> option.startsWith(prefix)).toList();
+    }
+
+    private record Shortcut(TeamId team, MapAnchorType type) {
+        private static Optional<Shortcut> fromLabel(String label) {
+            String normalized = label.toLowerCase(Locale.ROOT);
+            for (TeamId team : TeamId.values()) {
+                String teamName = team.name().toLowerCase(Locale.ROOT);
+                if (normalized.equals("set" + teamName + "spawn")) {
+                    return Optional.of(new Shortcut(team, MapAnchorType.SPAWN));
+                }
+                if (normalized.equals("set" + teamName + "defspawn")) {
+                    return Optional.of(new Shortcut(team, MapAnchorType.DEFENDER_SPAWN));
+                }
+                if (normalized.equals("set" + teamName + "rift")) {
+                    return Optional.of(new Shortcut(team, MapAnchorType.RIFT_ENEMY_LANDING));
+                }
+            }
+            return Optional.empty();
+        }
+    }
+}

@@ -67,6 +67,25 @@ commands:
     description: Validate or atomically reload Annihilation configuration.
     usage: /anni <reload|validate|status>
     permission: annihilation.admin.reload
+  annimap:
+    description: Persistently configure the active map's team anchors.
+    usage: /annimap <setspawn|setdefender|setrift|nexuswand|status> [team]
+    aliases:
+      - mapsetup
+      - nexuswand
+      - setredspawn
+      - setbluespawn
+      - setyellowspawn
+      - setgreenspawn
+      - setreddefspawn
+      - setbluedefspawn
+      - setyellowdefspawn
+      - setgreendefspawn
+      - setredrift
+      - setbluerift
+      - setyellowrift
+      - setgreenrift
+    permission: annihilation.admin.mapsetup
 permissions:
   annihilation.command.rank:
     description: Allows viewing persistent Rank XP profiles.
@@ -79,4 +98,7 @@ permissions:
     default: op
   annihilation.admin.reload:
     description: Allows validating and reloading Annihilation configuration.
+    default: op
+  annihilation.admin.mapsetup:
+    description: Allows persistent in-world map anchor configuration.
     default: op

@@ -74,6 +74,7 @@ import me.jadehypixel.annihilation.map.GameMapBootstrap;
 import me.jadehypixel.annihilation.map.MapConfigurationSettings;
 import me.jadehypixel.annihilation.map.MapBlockPosition;
 import me.jadehypixel.annihilation.map.MapPoint;
+import me.jadehypixel.annihilation.map.setup.MapSetupCommand;
 import me.jadehypixel.annihilation.progression.AdminXpCommand;
 import me.jadehypixel.annihilation.progression.KitXpCommand;
 import me.jadehypixel.annihilation.rank.DefaultRankXpService;
@@ -383,13 +384,19 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                             case RED -> Optional.of(new NexusSnapshot(
                                     TeamId.RED,
                                     redNexusBlock(),
-                                    redSpawn(),
+                                    mapLocation(mapSettings.activeMap()
+                                            .requireTeam(TeamId.RED).defenderSpawn()),
+                                    mapLocation(mapSettings.activeMap()
+                                            .requireTeam(TeamId.RED).riftEnemyLanding()),
                                     redNexusHp,
                                     gameplaySettings.maximumNexusHealth()));
                             case BLUE -> Optional.of(new NexusSnapshot(
                                     TeamId.BLUE,
                                     blueNexusBlock(),
-                                    blueSpawn(),
+                                    mapLocation(mapSettings.activeMap()
+                                            .requireTeam(TeamId.BLUE).defenderSpawn()),
+                                    mapLocation(mapSettings.activeMap()
+                                            .requireTeam(TeamId.BLUE).riftEnemyLanding()),
                                     blueNexusHp,
                                     gameplaySettings.maximumNexusHealth()));
                             case YELLOW, GREEN -> Optional.empty();
@@ -475,7 +482,15 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 configurationManager, () -> messageService, this::activateConfiguration);
         getCommand("anni").setExecutor(anniAdminCommand);
         getCommand("anni").setTabCompleter(anniAdminCommand);
+        MapSetupCommand mapSetupCommand = new MapSetupCommand(
+                this,
+                configurationManager,
+                () -> mapSettings,
+                activated -> mapSettings = activated);
+        getCommand("annimap").setExecutor(mapSetupCommand);
+        getCommand("annimap").setTabCompleter(mapSetupCommand);
         getServer().getPluginManager().registerEvents(this, this);
+        getServer().getPluginManager().registerEvents(mapSetupCommand, this);
         getServer().getPluginManager().registerEvents(
                 new RankUpPresentationListener(
                         () -> rankSettings,

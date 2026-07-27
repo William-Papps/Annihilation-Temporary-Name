@@ -32,7 +32,7 @@ or after merging a milestone.
 | Transporter/enchanting playtest fixes | `codex/transporter-enchanting-fixes` | Enemy right-click destruction, redundant incomplete-death cleanup, and full displayed-level enchanting charge implemented; live client check pending | Based on the cooldown-UI branch; merge after that dependency or merge this branch as the combined head |
 | Scout grapple calibration | `codex/scout-grapple-physics` | Owner-calibrated configurable physics and reliable terrain-contact recognition implemented; live movement tuning pending | Based on the Transporter/enchanting branch; use this branch as the combined integration head |
 | Rank progression | `codex/rank-progression` | Separate lifetime Rank XP, match reward sessions, commands, events and schema-3 persistence implemented; clean build and isolated two-boot Paper smoke pass, multiplayer reward verification pending | Based on Scout combined head; high-conflict plugin bootstrap/lifecycle hooks are narrow and documented |
-| Playtest regressions | `codex/playtest-regressions` | Transporter/enchanting and Scout UI/directional/surface/momentum corrections pass clean build and isolated Paper validation; live movement feel pending | Based on Rank Progression; use as the latest combined integration head |
+| Playtest regressions and active-map setup | `codex/playtest-regressions` | Scout collision-coordinate repair plus persistent team spawn/Defender/Rift/Nexus editor passes clean build and isolated Paper validation; live grapple/map-edit playtest pending | Based on Rank Progression; use as the latest combined integration head |
 | Grim anticheat bridge | `codex/anticheat-mvp` | Reporting and targeted Reach/FastBreak prevention implemented; live calibration pending | Source travels with the shared repository; do not deploy its legacy Paper jar |
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
@@ -148,6 +148,22 @@ On 24 July 2026:
   `FAB83EE6EC3F2045A5BC7B094243E0ACE90B7D962A21E51763A941765912981D`
   loaded all 40 classes on isolated Paper 1.21.11 without failure log entries
   and shut down through authenticated RCON with all dimensions saved.
+- The live Scout regression was traced to Paper block-local collision boxes
+  being compared with world hook coordinates. The platform adapter now
+  translates them, with a non-zero-coordinate regression test.
+- `/annimap` and its team shorthand aliases now persist active-map spawn,
+  Defender Warp, Rift enemy-land, and wand-selected Nexus anchors into the
+  canonical map YAML. Writes are atomic, retain ten timestamped backups, roll
+  back on bundle validation failure, and refresh the current typed map settings.
+- The warning-enabled clean composite build passes 751 plugin tests across 229
+  suites (749 passing, two intentional Builder skips), all tracked anticheat
+  modules, and nine Discord tests. The exact 11,553,620-byte JAR with SHA-256
+  `41AFB20E5C89F5F8ADC37023A4956A3FD434ABC97017EA5131B7630B4DC12C56`
+  loaded all 40 classes on isolated Paper 1.21.11, exposed `/annimap` and every
+  alias through Paper help, and shut down through authenticated RCON without
+  error, severe, or exception log entries. The smoke instance's Stats API bind
+  warning was expected because the live developer server already owned its
+  configured port.
 
 ## Next agreed objective
 
