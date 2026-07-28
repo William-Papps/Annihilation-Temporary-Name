@@ -33,12 +33,18 @@ or after merging a milestone.
 | Scout grapple calibration | `codex/scout-grapple-physics` | Owner-calibrated configurable physics and reliable terrain-contact recognition implemented; live movement tuning pending | Based on the Transporter/enchanting branch; use this branch as the combined integration head |
 | Rank progression | `codex/rank-progression` | Separate lifetime Rank XP, match reward sessions, commands, events and schema-3 persistence implemented; clean build and isolated two-boot Paper smoke pass, multiplayer reward verification pending | Based on Scout combined head; high-conflict plugin bootstrap/lifecycle hooks are narrow and documented |
 | Playtest regressions and active-map setup | `codex/playtest-regressions` | Scout collision-coordinate repair plus persistent team spawn/Defender/Rift/Nexus editor passes clean build and isolated Paper validation; live grapple/map-edit playtest pending | Based on Rank Progression; use as the latest combined integration head |
+| Workshop portal authoring | `codex/workshop-portals` | Team class portals and exact 3-by-3 boss-entry rings can be authored in workshops and retarget safely during publication; focused tests pass, live workshop/P4 verification pending | Extends the established map target provider and portal services; coordinate further map schema changes with the map owner |
 | Physical Weapons/Brewing shops | `codex/playtest-regressions` | Persistent PDC signs, admin wands, exact GUI catalogs, phase gates, and atomic physical-currency transactions implemented; live sign/template and multiplayer click verification pending | Reward-provider seams isolate future Team Door, Delaying Block, and private Brewing Stand mechanics |
 | Grim anticheat bridge | `codex/anticheat-mvp` | Reporting and targeted Reach/FastBreak prevention implemented; live calibration pending | Source travels with the shared repository; do not deploy its legacy Paper jar |
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
 ## Recently completed
 
+- Made `/portalwand class <team>` and `/bosswand portal <id>` workshop-aware.
+  Class wands store one bounded connected Nether Portal, boss wands detect the
+  center from any block in a valid 3-by-3 interior, and publication retargets
+  those draft-world references to the installed playable world without
+  changing the isolated boss dimension.
 - Replaced Firwen/Snowy/Wither with exactly The Wither, Celariel, and Firwen;
   added exact placeholder factories and a current-location admin force-spawn
   path that retains match and one-active-boss guarantees.
@@ -46,11 +52,11 @@ or after merging a milestone.
   atomic Boss Buff tokens, fixed active pools, inactive Tarus/Easter Bunny
   catalogue entries, secure `/bossloot`, factory-backed admin giving, and
   separated executable item handlers.
-- The warning-free clean 53-task composite build passes 802 plugin tests (800
+- The warning-free clean composite build passes 809 plugin tests (807
   passing, two intentional Builder skips) and every tracked anticheat test.
-  Discord `npm ci`, audit, and all nine bot tests pass. The resulting
-  11,886,056-byte JAR has SHA-256
-  `4118AFE34425A34F419C4F67F4CD067530E7374E0F3367B26DC645B02F71BB25`.
+  The resulting 11,888,998-byte JAR has SHA-256
+  `297558E69BC4D54F2ECEE1E0C7E8DD50B17D5664FFDED2C9516747AA381C8B8C`.
+  Discord was unchanged in this milestone and its tests were not rerun.
 - Added class portals, exact-restoring boss portals, map-owned boss-world
   anchors, the Firwen/Snowy/Wither single-encounter director, deterministic
   damage rewards, the atomic team claim star, and generic restart-safe

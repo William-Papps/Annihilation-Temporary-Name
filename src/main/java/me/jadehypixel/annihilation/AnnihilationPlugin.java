@@ -607,12 +607,15 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 bossLifecycle, this::reloadBossConfiguration);
         getCommand("bossadmin").setExecutor(bossAdmin);
         getCommand("bossadmin").setTabCompleter(bossAdmin);
+        mapWorkshops = new MapWorkshopService(
+                this, configurationManager, this::lobbySpawn);
         portalWands = new PortalWandCommand(
                 this,
                 mapFeatureStore,
                 mapSettings.activeMap().worldName(),
                 bossSystemSettings,
-                this::applyMapFeatures);
+                this::applyMapFeatures,
+                mapWorkshops);
         getCommand("portalwand").setExecutor(portalWands);
         getCommand("portalwand").setTabCompleter(portalWands);
         getCommand("bosswand").setExecutor(portalWands);
@@ -632,8 +635,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 configurationManager, () -> messageService, this::activateConfiguration);
         getCommand("anni").setExecutor(anniAdminCommand);
         getCommand("anni").setTabCompleter(anniAdminCommand);
-        mapWorkshops = new MapWorkshopService(
-                this, configurationManager, this::lobbySpawn);
         MapWorkshopCommand mapWorkshopCommand = new MapWorkshopCommand(
                 this, configurationManager, mapWorkshops);
         MapSetupCommand mapSetupCommand = new MapSetupCommand(

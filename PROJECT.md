@@ -100,12 +100,12 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   relog changes for the match. Owned potion effects, Wither Shot entities,
   Reaper fangs, frost snapshots, bow marks, charge/hold sessions, and GUI state
   all have explicit death, logout, match-end, or disable cleanup.
-- The clean 53-task composite build succeeds without compiler warnings on Java
-  21 against Paper `1.21.11-R0.1-SNAPSHOT`. The current plugin suite has 802
-  tests: 800 pass and two obsolete Builder Replication Cache scenarios are
+- The clean composite build succeeds without compiler warnings on Java 21
+  against Paper `1.21.11-R0.1-SNAPSHOT`. The current plugin suite has 809
+  tests: 807 pass and two obsolete Builder Replication Cache scenarios are
   explicitly skipped because that controller was removed. The current
-  11,886,056-byte JAR has SHA-256
-  `4118AFE34425A34F419C4F67F4CD067530E7374E0F3367B26DC645B02F71BB25`.
+  11,888,998-byte JAR has SHA-256
+  `297558E69BC4D54F2ECEE1E0C7E8DD50B17D5664FFDED2C9516747AA381C8B8C`.
   Every tracked anticheat test and all nine Discord-bot tests also pass.
 - The July 2026 correction adds ability-item-only action-bar presentation with progressive whole-second cooldowns, unique non-merging class-item identities, Tank-only shields, desired-tool block breaking, locked brewing fuel, pre-Phase-3 diamond suppression, phase timing boss bars, concurrent adult bosses, and recent-player damage attribution for effect deaths. Passive equipment, ordinary tools, the Nexus Compass, and starter potions no longer produce class READY/cooldown messages.
 - The follow-up correction makes class selection immediately clean Tinkerer pads and Bard boxes, keeps Spy/Assassin inventories physically intact during viewer-only concealment, repairs repeatable Acrobat recharge, separates Scout casting from its 0.2-second boost cooldown, requires Scout's hook to connect to solid terrain before applying velocity, delays Scorpio pulls by 0.3 seconds, and applies the requested Wizard and Robin Hood timing/mount rules. Existing version-3 configurations migrate only unchanged prior defaults.
@@ -118,6 +118,12 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
 - Paper exposes block collision boxes in block-local coordinates. The Scout adapter now translates them into world coordinates before contact-distance and face checks, repairing the live-server failure that the earlier MockBukkit geometry did not reproduce.
 - Operators can configure the active arena in game with `/annimap`: four numbered safe spawn points per team, dedicated Defender warp spawns, authored Rift Walker enemy-territory landings, and Nexus blocks selected with a tagged stick. Match start and respawn select uniformly from the team's configured spawn points. Red/Blue shorthand commands such as `/setredspawn 2`, `/setreddefspawn`, and `/setredrift` call the same editor. Changes are validated, saved atomically to the active `maps/<id>.yml`, backed up with a ten-version retention limit, and applied immediately without creating a second map store.
 - Operators can now create an entirely void two- or four-team workshop world, clone any registered map into an isolated admin copy, replace a workshop's terrain from a registered template, edit it with WorldEdit, and publish the unloaded world as an operator-owned playable map. Publication strips player data, writes the template/map registry atomically with bounded backups, validates the complete configuration candidate, and never mutates the currently running arena. Moving a Nexus with the selector translates that team's existing protection box with it. Activation is explicit and takes effect only after a clean restart.
+- Portal wands now recognize workshop drafts as first-class edit targets.
+  `/portalwand class <team>` stores the complete connected Nether Portal for
+  that team, while `/bosswand portal <id>` accepts any block inside one valid
+  End Portal Frame ring and stores its exact 3-by-3 interior. Publishing a
+  workshop carries both features into the playable definition and retargets
+  their nested world references without changing the isolated boss dimension.
 - Registered-map cloning now uses the same merged definition as active gameplay, so a legacy operator YAML missing newer Defender or Rift anchors still produces a complete draft. Creation validates the full definition before exposing the draft and cleans partial files/worlds after failure instead of reserving an unusable draft ID.
 - Alternative spawn compatibility now defaults to an empty list rather than old bundled coordinates. An operator-published map can safely reuse `siege-1v1` without inheriting spawn points from the original bundled terrain and disabling the plugin during startup validation.
 - The one-click launcher also installs the official WorldEdit 7.3.19 Bukkit artifact from Modrinth after verifying its exact SHA-256 and plugin identity. This is the newest stable Bukkit release explicitly listing Minecraft 1.21.11 that still targets Java 21; WorldEdit 7.4.4 requires Java 25 and is deliberately rejected. WorldEdit remains an external server dependency rather than a committed JAR or a compile-time dependency of the game plugin.

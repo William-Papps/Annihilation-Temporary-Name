@@ -4,6 +4,7 @@ import me.jadehypixel.annihilation.config.ConfigurationManager;
 import me.jadehypixel.annihilation.config.ConfigurationDocument;
 import me.jadehypixel.annihilation.map.MapTemplateRepository;
 import me.jadehypixel.annihilation.map.WorldTemplatePackager;
+import me.jadehypixel.annihilation.portal.MapFeatureStore;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -140,13 +141,10 @@ final class MapPublicationFiles {
                             checked.worldDirectory(), template);
             YamlConfiguration map =
                     loadYaml(checked.draft().definitionFile());
-            map.set("id", checked.targetMapId());
-            map.set("display-name", checked.displayName());
-            map.set("world.name", MapWorkshopService.publishedWorldName(
-                    checked.targetMapId()));
-            map.set("world.template",
-                    TEMPLATE_ROOT + "/" + checked.targetMapId() + ".zip");
-            map.set("workshop", null);
+            preparePublishedDefinition(
+                    map,
+                    checked.targetMapId(),
+                    checked.displayName());
             writeYamlAtomically(map, mapFile);
 
             YamlConfiguration maps = loadYaml(registry);
@@ -167,6 +165,26 @@ final class MapPublicationFiles {
             restore(backups);
             throw error;
         }
+    }
+
+    static void preparePublishedDefinition(
+            YamlConfiguration map,
+            String targetMapId,
+            String displayName
+    ) {
+        YamlConfiguration checkedMap = Objects.requireNonNull(map, "map");
+        String checkedId = MapWorkshopService.validateId(targetMapId);
+        String publishedWorld = MapWorkshopService.publishedWorldName(checkedId);
+        checkedMap.set("id", checkedId);
+        checkedMap.set(
+                "display-name",
+                MapWorkshopService.requireDisplayName(displayName));
+        checkedMap.set("world.name", publishedWorld);
+        checkedMap.set(
+                "world.template",
+                TEMPLATE_ROOT + "/" + checkedId + ".zip");
+        checkedMap.set("workshop", null);
+        MapFeatureStore.retargetArenaWorld(checkedMap, publishedWorld);
     }
 
     void rollback(PublicationWrite write) throws IOException {

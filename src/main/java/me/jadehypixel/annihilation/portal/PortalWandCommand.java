@@ -1,6 +1,7 @@
 package me.jadehypixel.annihilation.portal;
 
 import me.jadehypixel.annihilation.boss.BossSystemSettings;
+import me.jadehypixel.annihilation.map.setup.MapSetupTargetProvider;
 import me.jadehypixel.annihilation.team.TeamId;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -28,8 +29,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.function.Consumer;
 
 /** PDC-authenticated map feature wands and boss-world anchor commands. */
@@ -42,7 +43,9 @@ public final class PortalWandCommand implements TabExecutor, Listener {
             BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST);
 
     private final MapFeatureStore store;
+    private final java.nio.file.Path dataRoot;
     private final String activeMapWorld;
+    private final MapSetupTargetProvider additionalTargets;
     private BossSystemSettings settings;
     private final Consumer<MapFeatureStore.Snapshot> reloaded;
     private final NamespacedKey wandKey;
@@ -56,14 +59,37 @@ public final class PortalWandCommand implements TabExecutor, Listener {
             BossSystemSettings settings,
             Consumer<MapFeatureStore.Snapshot> reloaded
     ) {
+        this(
+                plugin,
+                store,
+                activeMapWorld,
+                settings,
+                reloaded,
+                MapSetupTargetProvider.none());
+    }
+
+    public PortalWandCommand(
+            Plugin plugin,
+            MapFeatureStore store,
+            String activeMapWorld,
+            BossSystemSettings settings,
+            Consumer<MapFeatureStore.Snapshot> reloaded,
+            MapSetupTargetProvider additionalTargets
+    ) {
+        Plugin checkedPlugin = Objects.requireNonNull(plugin, "plugin");
         this.store = Objects.requireNonNull(store, "store");
+        this.dataRoot = checkedPlugin.getDataFolder().toPath()
+                .toAbsolutePath()
+                .normalize();
         this.activeMapWorld = Objects.requireNonNull(
                 activeMapWorld, "activeMapWorld");
         this.settings = Objects.requireNonNull(settings, "settings");
         this.reloaded = Objects.requireNonNull(reloaded, "reloaded");
-        this.wandKey = new NamespacedKey(plugin, "portal_wand");
-        this.modeKey = new NamespacedKey(plugin, "portal_wand_mode");
-        this.valueKey = new NamespacedKey(plugin, "portal_wand_value");
+        this.additionalTargets = Objects.requireNonNull(
+                additionalTargets, "additionalTargets");
+        this.wandKey = new NamespacedKey(checkedPlugin, "portal_wand");
+        this.modeKey = new NamespacedKey(checkedPlugin, "portal_wand_mode");
+        this.valueKey = new NamespacedKey(checkedPlugin, "portal_wand_value");
     }
 
     public void replaceSettings(BossSystemSettings settings) {
@@ -181,38 +207,35 @@ public final class PortalWandCommand implements TabExecutor, Listener {
                     return;
                 }
                 Block clicked = event.getClickedBlock();
-                requireActiveMapWorld(clicked);
+                FeatureEditTarget target = editTarget(clicked);
                 if (clicked.getType() != Material.NETHER_PORTAL) {
                     throw new IllegalArgumentException("Click a Nether Portal block.");
                 }
                 BlockBox bounds = connectedPortal(clicked);
-                store.saveClassPortal(TeamId.valueOf(value), bounds);
-                reload();
+                target.store().saveClassPortal(TeamId.valueOf(value), bounds);
+                finishEdit(target);
                 player.sendMessage(Component.text(
                         "Saved " + value.toLowerCase(Locale.ROOT)
-                                + " class portal (" + volume(bounds) + " blocks).",
+                                + " class portal (" + volume(bounds) + " blocks) for "
+                                + target.displayName() + ".",
                         NamedTextColor.GREEN));
             } else if ("boss_portal".equals(mode)) {
                 if (!player.hasPermission(BOSS_PERMISSION)) {
                     deny(player);
                     return;
                 }
-                Block center = event.getClickedBlock();
-                requireActiveMapWorld(center);
-                List<String> missing = missingFrames(center);
-                if (!missing.isEmpty()) {
-                    throw new IllegalArgumentException(
-                            "Boss portal ring is invalid. Missing END_PORTAL_FRAME at "
-                                    + String.join(", ", missing));
-                }
-                store.saveBossPortal(new BossPortalAnchor(
+                Block clicked = event.getClickedBlock();
+                FeatureEditTarget target = editTarget(clicked);
+                Block center = detectBossPortalCenter(clicked);
+                target.store().saveBossPortal(new BossPortalAnchor(
                         value,
                         center.getWorld().getName(),
-                        center.getWorld().getUID(),
                         center.getX(), center.getY(), center.getZ()));
-                reload();
+                finishEdit(target);
                 player.sendMessage(Component.text(
-                        "Saved boss portal '" + value + "'.", NamedTextColor.GREEN));
+                        "Saved 3x3 boss portal '" + value + "' for "
+                                + target.displayName() + ".",
+                        NamedTextColor.GREEN));
             }
         } catch (RuntimeException exception) {
             String message = exception.getMessage();
@@ -220,6 +243,30 @@ public final class PortalWandCommand implements TabExecutor, Listener {
                     message == null ? "Invalid portal wand data." : message,
                     NamedTextColor.RED));
         }
+    }
+
+    static Block detectBossPortalCenter(Block clicked) {
+        List<Block> candidates = new ArrayList<>();
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                Block candidate = clicked.getRelative(x, 0, z);
+                if (missingFrames(candidate).isEmpty()) {
+                    candidates.add(candidate);
+                }
+            }
+        }
+        if (candidates.size() == 1) {
+            return candidates.getFirst();
+        }
+        if (candidates.size() > 1) {
+            throw new IllegalArgumentException(
+                    "Multiple boss portal rings touch that block. Click inside only one ring.");
+        }
+        List<String> missing = missingFrames(clicked);
+        throw new IllegalArgumentException(
+                "Boss portal ring is invalid. Build a 5x5 End Portal Frame ring "
+                        + "around a 3x3 interior. Missing frame at "
+                        + String.join(", ", missing));
     }
 
     public static List<String> missingFrames(Block center) {
@@ -299,12 +346,33 @@ public final class PortalWandCommand implements TabExecutor, Listener {
         reloaded.accept(store.load(settings.worldName()));
     }
 
-    private void requireActiveMapWorld(Block block) {
-        if (!block.getWorld().getName().equals(activeMapWorld)) {
-            throw new IllegalArgumentException(
-                    "Configure map portals in active arena world '"
-                            + activeMapWorld + "'.");
+    private FeatureEditTarget editTarget(Block block) {
+        if (block.getWorld().getName().equals(activeMapWorld)) {
+            return new FeatureEditTarget(store, null, "the active map");
         }
+        Optional<MapSetupTargetProvider.Target> target =
+                additionalTargets.target(block.getWorld());
+        if (target.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Configure portals in active arena world '" + activeMapWorld
+                            + "' or inside a map workshop.");
+        }
+        MapSetupTargetProvider.Target workshop = target.orElseThrow();
+        return new FeatureEditTarget(
+                new MapFeatureStore(
+                        dataRoot,
+                        workshop.relativeMapFile(),
+                        workshop.id()),
+                workshop,
+                workshop.displayName());
+    }
+
+    private void finishEdit(FeatureEditTarget target) {
+        if (target.workshop() == null) {
+            reload();
+            return;
+        }
+        additionalTargets.afterAnchorSaved(target.workshop());
     }
 
     private static int volume(BlockBox box) {
@@ -315,6 +383,17 @@ public final class PortalWandCommand implements TabExecutor, Listener {
 
     private static void deny(Player player) {
         player.sendMessage(Component.text("You do not have permission.", NamedTextColor.RED));
+    }
+
+    private record FeatureEditTarget(
+            MapFeatureStore store,
+            MapSetupTargetProvider.Target workshop,
+            String displayName
+    ) {
+        private FeatureEditTarget {
+            Objects.requireNonNull(store, "store");
+            Objects.requireNonNull(displayName, "displayName");
+        }
     }
 
     @Override

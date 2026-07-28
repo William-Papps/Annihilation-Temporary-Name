@@ -5,6 +5,7 @@ import me.jadehypixel.annihilation.team.TeamId;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -138,5 +139,90 @@ class MapWorkshopServiceTest {
                         TeamId.RED)
                         .riftEnemyLanding()
                         .x());
+    }
+
+    @Test
+    void cloneRetargetsExistingPortalFeaturesToWorkshopWorld()
+            throws Exception {
+        ConfigurationManager configurations = new ConfigurationManager(
+                plugin.getDataFolder().toPath(),
+                getClass().getClassLoader(),
+                Logger.getAnonymousLogger());
+        assertTrue(configurations.initialize().successful());
+        Path source = plugin.getDataFolder().toPath()
+                .resolve("maps/siege-1v1.yml");
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(
+                source.toFile());
+        yaml.set(
+                "teams.red.class-portal.world",
+                "annihilation_siege_1v1");
+        yaml.set(
+                "boss-system.portals.central.world.name",
+                "annihilation_siege_1v1");
+        yaml.set(
+                "boss-system.portals.central.world.uuid",
+                "obsolete-workshop-unsafe-value");
+        yaml.set("boss-system.portals.central.center.x", 1);
+        yaml.set("boss-system.portals.central.center.y", 64);
+        yaml.set("boss-system.portals.central.center.z", 1);
+        yaml.save(source.toFile());
+
+        MapWorkshopService workshops = new MapWorkshopService(
+                plugin,
+                configurations,
+                () -> new Location(lobby, 0.5D, 64.0D, 0.5D),
+                worldContainer);
+
+        MapWorkshopDraft draft =
+                workshops.cloneRegisteredMap("siege-1v1", "portal-copy");
+        YamlConfiguration cloned = YamlConfiguration.loadConfiguration(
+                draft.definitionFile().toFile());
+
+        assertEquals(
+                draft.worldName(),
+                cloned.getString("teams.red.class-portal.world"));
+        assertEquals(
+                draft.worldName(),
+                cloned.getString(
+                        "boss-system.portals.central.world.name"));
+        assertFalse(cloned.contains(
+                "boss-system.portals.central.world.uuid"));
+    }
+
+    @Test
+    void publicationRetargetsPortalFeaturesToPlayableWorld() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("id", "draft");
+        yaml.set("world.name", "annihilation_workshop_draft");
+        yaml.set(
+                "teams.red.class-portal.world",
+                "annihilation_workshop_draft");
+        yaml.set(
+                "boss-system.portals.central.world.name",
+                "annihilation_workshop_draft");
+        yaml.set(
+                "boss-system.portals.central.world.uuid",
+                "obsolete");
+        yaml.set("workshop.kind", "copy");
+
+        MapPublicationFiles.preparePublishedDefinition(
+                yaml,
+                "published-map",
+                "Published Map");
+
+        assertEquals("published-map", yaml.getString("id"));
+        assertEquals(
+                "annihilation_published_map",
+                yaml.getString("world.name"));
+        assertEquals(
+                "annihilation_published_map",
+                yaml.getString("teams.red.class-portal.world"));
+        assertEquals(
+                "annihilation_published_map",
+                yaml.getString(
+                        "boss-system.portals.central.world.name"));
+        assertFalse(yaml.contains(
+                "boss-system.portals.central.world.uuid"));
+        assertFalse(yaml.contains("workshop"));
     }
 }

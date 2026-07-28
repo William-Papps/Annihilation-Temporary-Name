@@ -17,7 +17,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
  * Atomic editor/reader for map-owned portal and boss-world anchors. It augments
@@ -48,12 +47,11 @@ public final class MapFeatureStore {
             for (String id : portals.getKeys(false)) {
                 String path = "boss-system.portals." + id;
                 String world = yaml.getString(path + ".world.name");
-                String uuid = yaml.getString(path + ".world.uuid");
-                if (world == null || uuid == null) {
+                if (world == null) {
                     continue;
                 }
                 bossPortals.put(id, new BossPortalAnchor(
-                        id, world, UUID.fromString(uuid),
+                        id, world,
                         requiredInteger(yaml, path + ".center.x"),
                         requiredInteger(yaml, path + ".center.y"),
                         requiredInteger(yaml, path + ".center.z")));
@@ -86,6 +84,12 @@ public final class MapFeatureStore {
     public void saveClassPortal(TeamId team, BlockBox box) {
         YamlConfiguration yaml = read();
         String path = "teams." + team.name().toLowerCase(Locale.ROOT) + ".class-portal";
+        if (!yaml.isConfigurationSection(
+                "teams." + team.name().toLowerCase(Locale.ROOT))) {
+            throw new IllegalArgumentException(
+                    "This map does not configure " + team.name().toLowerCase(Locale.ROOT)
+                            + " team.");
+        }
         writeBox(yaml, path, box);
         write(yaml);
     }
@@ -94,11 +98,43 @@ public final class MapFeatureStore {
         YamlConfiguration yaml = read();
         String path = "boss-system.portals." + anchor.id();
         yaml.set(path + ".world.name", anchor.worldName());
-        yaml.set(path + ".world.uuid", anchor.recordedWorldId().toString());
+        yaml.set(path + ".world.uuid", null);
         yaml.set(path + ".center.x", anchor.x());
         yaml.set(path + ".center.y", anchor.y());
         yaml.set(path + ".center.z", anchor.z());
         write(yaml);
+    }
+
+    /**
+     * Retargets arena-owned feature metadata when a map is cloned into a
+     * workshop or published under its disposable runtime world name.
+     */
+    public static void retargetArenaWorld(
+            YamlConfiguration yaml,
+            String worldName
+    ) {
+        YamlConfiguration checkedYaml = Objects.requireNonNull(yaml, "yaml");
+        String checkedWorld = Objects.requireNonNull(worldName, "worldName").trim();
+        if (checkedWorld.isEmpty()) {
+            throw new IllegalArgumentException("Portal world cannot be blank");
+        }
+        var teams = checkedYaml.getConfigurationSection("teams");
+        if (teams != null) {
+            for (String team : teams.getKeys(false)) {
+                String path = "teams." + team + ".class-portal";
+                if (checkedYaml.isConfigurationSection(path)) {
+                    checkedYaml.set(path + ".world", checkedWorld);
+                }
+            }
+        }
+        var portals = checkedYaml.getConfigurationSection("boss-system.portals");
+        if (portals != null) {
+            for (String id : portals.getKeys(false)) {
+                String path = "boss-system.portals." + id + ".world";
+                checkedYaml.set(path + ".name", checkedWorld);
+                checkedYaml.set(path + ".uuid", null);
+            }
+        }
     }
 
     public void saveBossWorldPosition(
@@ -124,18 +160,18 @@ public final class MapFeatureStore {
     private YamlConfiguration read() {
         Path file = resolve();
         if (!Files.isRegularFile(file)) {
-            throw new IllegalStateException("Active map file does not exist: " + file);
+            throw new IllegalStateException("Map file does not exist: " + file);
         }
         try {
             String contents = Files.readString(file, StandardCharsets.UTF_8);
             YamlConfiguration yaml = new YamlConfiguration();
             yaml.loadFromString(contents);
             if (!expectedMapId.equals(yaml.getString("id"))) {
-                throw new IllegalStateException("Active map ID does not match " + file);
+                throw new IllegalStateException("Map ID does not match " + file);
             }
             return yaml;
         } catch (IOException | InvalidConfigurationException exception) {
-            throw new IllegalStateException("Could not read active map configuration", exception);
+            throw new IllegalStateException("Could not read map configuration", exception);
         }
     }
 
@@ -156,7 +192,7 @@ public final class MapFeatureStore {
                 Files.deleteIfExists(temporary);
             }
         } catch (IOException exception) {
-            throw new IllegalStateException("Could not persist active map features", exception);
+            throw new IllegalStateException("Could not persist map features", exception);
         }
     }
 

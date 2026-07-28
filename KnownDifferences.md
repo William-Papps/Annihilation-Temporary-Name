@@ -56,10 +56,16 @@ This file is the exception register. A difference remains here until the impleme
 - A new void draft uses a provisional 512-by-512 playable rectangle, Y=255
   build cap, and 33-by-33 protection boxes around placeholder Nexus anchors.
   These are safe authoring defaults, not official Shotbow map dimensions.
-- The in-game setup tools currently author spawn, Defender, Rift, and Nexus
-  anchors. Moving a Nexus translates its existing protection box, but there is
-  not yet a WorldEdit-selection import for bounds, resource nodes, shops,
-  furnaces, Witch huts, launch pads, or boss-portal geometry.
+- The in-game setup tools author spawn, Defender, Rift, Nexus, per-team class
+  portal, and 3-by-3 boss-entry portal anchors. A class portal is derived from
+  connected Nether Portal blocks; a boss portal requires the 12-block vanilla
+  End Portal Frame ring. Moving a Nexus translates its existing protection
+  box. There is not yet a WorldEdit-selection import for bounds, resource
+  nodes, typed shops, furnaces, Witch huts, or launch pads.
+- Portal metadata is authored against the disposable workshop world and
+  retargeted to the published arena world. Bukkit world UUIDs are deliberately
+  not persisted because template publication excludes `uid.dat`; the separate
+  configured boss-dimension world is not retargeted.
 - Publication requires every configured spawn/landing to have solid floor and
   two clear body blocks, and every Nexus to be supported End Stone. This is a
   project safety rule; it is not claimed as an official Shotbow map-import

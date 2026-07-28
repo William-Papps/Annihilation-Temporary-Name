@@ -108,6 +108,39 @@ A publish is rejected unless all configured spawns and Rift/Defender
 destinations are inside the map bounds with solid floor and two clear body
 blocks. Every configured Nexus must be supported End Stone.
 
+## Set class and boss portals
+
+Portal wands now edit whichever map owns the world you are standing in. When
+used inside a workshop, they update that draft's `map.yml`; they do not change
+the running match.
+
+For each configured team, build and light the complete Nether Portal, then run:
+
+```text
+/portalwand class <red|blue|yellow|green>
+```
+
+Right-click any purple Nether Portal block with the given wand. The complete
+connected portal interior is saved as that team's class-changing portal.
+
+For a boss entry, build a vanilla-shaped End Portal Frame ring: a 5-by-5
+footprint with 12 End Portal Frame blocks around a 3-by-3 interior. The four
+outer corners remain empty. Then run:
+
+```text
+/bosswand portal central
+```
+
+Right-click any block in the 3-by-3 interior. The wand detects the ring's true
+center even when a corner of the interior is clicked. At Phase 4 the boss
+system fills exactly that saved 3-by-3 interior with portal blocks. Additional
+predetermined entrances can use another enabled portal ID from
+`gameplay.yml`.
+
+Use `/annimap status` to confirm which workshop or active map is receiving
+edits. Portal definitions are stored with the workshop and publication
+automatically rewrites their world references to the playable arena world.
+
 ## Publish and activate
 
 Save a validated draft as an official operator-owned playable map:

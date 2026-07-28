@@ -5,13 +5,11 @@ import org.bukkit.World;
 
 import java.util.Locale;
 import java.util.Objects;
-import java.util.UUID;
 
 /** Exact center of one horizontal 3x3 boss entry portal. */
 public record BossPortalAnchor(
         String id,
         String worldName,
-        UUID recordedWorldId,
         int x,
         int y,
         int z
@@ -25,7 +23,6 @@ public record BossPortalAnchor(
         if (worldName.isEmpty()) {
             throw new IllegalArgumentException("Portal world cannot be blank");
         }
-        Objects.requireNonNull(recordedWorldId, "recordedWorldId");
     }
 
     public BlockBox interior() {

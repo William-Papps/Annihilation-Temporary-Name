@@ -11,7 +11,6 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -27,7 +26,7 @@ class BossPortalServiceTest {
     void setUp() {
         world = MockBukkit.mock().addSimpleWorld("arena");
         anchor = new BossPortalAnchor(
-                "central", world.getName(), world.getUID(), 10, 64, 10);
+                "central", world.getName(), 10, 64, 10);
         service = new BossPortalService(
                 Logger.getAnonymousLogger(), ignored -> true, ignored -> {
                 });
@@ -69,7 +68,7 @@ class BossPortalServiceTest {
     @Test
     void oneInvalidEnabledPortalMakesTheOpenResultFail() {
         BossPortalAnchor second = new BossPortalAnchor(
-                "secondary", world.getName(), world.getUID(), 30, 64, 30);
+                "secondary", world.getName(), 30, 64, 30);
         service.replaceConfigured(Map.of("central", anchor, "secondary", second));
 
         BossPortalService.OpenResult result = service.open(

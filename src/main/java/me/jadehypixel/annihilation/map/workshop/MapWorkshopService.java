@@ -10,6 +10,7 @@ import me.jadehypixel.annihilation.map.TeamMapDefinition;
 import me.jadehypixel.annihilation.map.WorldTemplateInstaller;
 import me.jadehypixel.annihilation.map.setup.MapSetupRules;
 import me.jadehypixel.annihilation.map.setup.MapSetupTargetProvider;
+import me.jadehypixel.annihilation.portal.MapFeatureStore;
 import me.jadehypixel.annihilation.team.TeamId;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -628,12 +629,14 @@ public final class MapWorkshopService
             String draftId,
             String sourceDisplayName
     ) {
+        String worldName = workshopWorldName(draftId);
         yaml.set("id", draftId);
         yaml.set("display-name", "Workshop " + draftId
                 + " (copy of " + sourceDisplayName + ")");
-        yaml.set("world.name", workshopWorldName(draftId));
+        yaml.set("world.name", worldName);
         yaml.set("world.template", "workshop:copy");
         yaml.set("workshop.kind", "copy");
+        MapFeatureStore.retargetArenaWorld(yaml, worldName);
     }
 
     private static void setPoint(
@@ -667,7 +670,7 @@ public final class MapWorkshopService
         return checked;
     }
 
-    private static String requireDisplayName(String displayName) {
+    static String requireDisplayName(String displayName) {
         String checked = Objects.requireNonNull(displayName, "displayName").trim();
         if (checked.isEmpty() || checked.length() > 80) {
             throw new IllegalArgumentException(

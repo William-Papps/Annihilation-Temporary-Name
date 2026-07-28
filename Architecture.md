@@ -5,10 +5,18 @@
 The boss milestone adds connected services without introducing a second match,
 phase, team, or class authority:
 
-- `MapFeatureStore` atomically augments the active `maps/<id>.yml` with
-  per-team class-portal bounds, multiple boss-portal centers, and boss-world
-  anchors. Runtime arena templates remain immutable; only operator metadata is
-  persisted.
+- `MapFeatureStore` atomically augments either the active `maps/<id>.yml` or a
+  workshop draft with per-team class-portal bounds, multiple boss-portal
+  centers, and boss-world anchors. Arena portal locations persist by bounded
+  world name rather than a disposable Bukkit world UUID. Runtime arena
+  templates remain immutable; only operator metadata is persisted.
+- `PortalWandCommand` resolves the clicked world through the same
+  `MapSetupTargetProvider` used by `/annimap`. Active-map edits hot-reload the
+  live portal services; workshop edits refresh only draft metadata so an
+  administrator cannot replace the running match's portal state accidentally.
+  Boss selection accepts any block in one unambiguous 3-by-3 interior and
+  validates all 12 surrounding End Portal Frames. Class selection records the
+  bounded connected Nether Portal interior.
 - `ClassPortalService` listens to `PlayerPortalEvent`, so the native Nether
   portal warm-up remains authoritative. It resolves ownership through the
   existing team adapter and opens the existing class GUI. Its short-lived
@@ -203,7 +211,11 @@ and atomically replaces an external `map-templates/<id>.zip`.
 `MapPublicationFiles` separately owns the matching definition/registry writes,
 bounded rollback copies, and activation edits. A complete
 configuration candidate, including dynamically discovered `maps/*.yml`
-documents, must validate before publication is accepted. `MapTemplateRepository`
+documents, must validate before publication is accepted. Publication retargets
+top-level and nested arena world references, including team class portals and
+boss entry portals, from the disposable workshop name to the installed arena
+world; the separate boss-dimension name is intentionally unchanged.
+`MapTemplateRepository`
 prefers those operator-owned archives over packaged resources; external active
 arenas are reinstalled from their immutable archive on clean startup.
 
