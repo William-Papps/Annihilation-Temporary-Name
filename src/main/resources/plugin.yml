@@ -66,6 +66,10 @@ commands:
   stash:
     description: Claim temporary inventory-overflow rewards.
     usage: /stash
+  adminmode:
+    description: Toggle access to admin tools and WorldEdit for the current session.
+    usage: /adminmode [on|off|status]
+    permission: annihilation.admin.mode
   portalwand:
     description: Configure team class portals.
     usage: /portalwand class <team>
@@ -118,6 +122,9 @@ permissions:
     default: op
   annihilation.admin.reload:
     description: Allows validating and reloading Annihilation configuration.
+    default: op
+  annihilation.admin.mode:
+    description: Allows toggling session-scoped admin tool access.
     default: op
   annihilation.admin.mapsetup:
     description: Allows persistent in-world map anchor configuration.

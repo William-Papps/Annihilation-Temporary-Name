@@ -237,8 +237,27 @@ template bundled in the plugin JAR.
 
 ## WorldEdit basics
 
+WorldEdit and Annihilation admin setup commands are session-gated by
+`/adminmode`. Keep admin mode off during normal playtesting so a wooden axe can
+mine wood normally instead of acting as the WorldEdit wand. Before map editing,
+run:
+
+```text
+/adminmode on
+```
+
+When you are done editing or returning to gameplay, run:
+
+```text
+/adminmode off
+```
+
+`/adminmode` does not grant new permissions or op; it only unlocks admin tools
+for players who already have the relevant admin permissions.
+
 WorldEdit provides its normal selection, copy/paste, schematic, brush, and
-replacement commands inside workshop worlds. Refer to the official
+replacement commands inside workshop worlds once admin mode is enabled. Refer to
+the official
 [WorldEdit 7.3.19 release](https://modrinth.com/plugin/worldedit/version/2YDdVDmG)
 and linked documentation for its current command set. Only grant WorldEdit
 permissions to trusted map administrators.

@@ -4,6 +4,7 @@ import dev.annihilation.anticheat.api.AnticheatIntegration;
 import dev.annihilation.anticheat.api.PlayerContextRequest;
 import dev.annihilation.anticheat.api.PlayerKey;
 
+import me.jadehypixel.annihilation.admin.AdminModeService;
 import me.jadehypixel.annihilation.classes.ClassFramework;
 import me.jadehypixel.annihilation.classes.ClassId;
 import me.jadehypixel.annihilation.classes.ClassMetadata;
@@ -347,6 +348,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private SpecialItemCooldownService bossItemCooldowns;
     private BossItemRuntime bossItemRuntime;
     private BossLifecycleService bossLifecycle;
+    private AdminModeService adminModeService;
     private PortalWandCommand portalWands;
 
     @Override
@@ -623,6 +625,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 bossLifecycle, this::reloadBossConfiguration);
         getCommand("bossadmin").setExecutor(bossAdmin);
         getCommand("bossadmin").setTabCompleter(bossAdmin);
+        adminModeService = new AdminModeService(this);
+        getCommand("adminmode").setExecutor(adminModeService);
+        getCommand("adminmode").setTabCompleter(adminModeService);
         mapWorkshops = new MapWorkshopService(
                 this, configurationManager, this::lobbySpawn);
         portalWands = new PortalWandCommand(
@@ -663,6 +668,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         getCommand("annimap").setExecutor(mapSetupCommand);
         getCommand("annimap").setTabCompleter(mapSetupCommand);
         getServer().getPluginManager().registerEvents(this, this);
+        getServer().getPluginManager().registerEvents(adminModeService, this);
         getServer().getPluginManager().registerEvents(stashGui, this);
         getServer().getPluginManager().registerEvents(bossLootCatalogue, this);
         getServer().getPluginManager().registerEvents(bossShop, this);
@@ -788,12 +794,20 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     @Override
     public void onDisable() {
         if (!runtimeInitialized) {
+            if (adminModeService != null) {
+                adminModeService.close();
+                adminModeService = null;
+            }
             configurationManager = null;
             messageService = null;
             themeService = null;
             return;
         }
         runtimeInitialized = false;
+        if (adminModeService != null) {
+            adminModeService.close();
+            adminModeService = null;
+        }
         if (anticheatContextTask != null) {
             anticheatContextTask.cancel();
             anticheatContextTask = null;

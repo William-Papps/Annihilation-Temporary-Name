@@ -56,6 +56,11 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
 - The game currently supports Red and Blue only and uses the owner-supplied Siege 1v1 arena in place of Coastal. The map bundle contains only the two required Anvil regions and verified Red/Blue spawn markers, End Stone Nexuses, protection regions, center/diamond marker, bounds, build cap, and paired boss-portal structures. Startup installs it into `annihilation_siege_1v1`, verifies actual End Stone Nexus blocks and spawn support, and migrates an unchanged Coastal selection after creating a configuration backup. The "Siege 1v1" name is owner-supplied and is not represented as an official Shotbow map revision.
 - The one-click launcher pins OldCombatMechanics 2.5.1 and KnockbackSync 1.3.6-dev-b141, verifies both official artifacts by SHA-256, and deploys matching tracked configuration. OCM owns the base pre-1.9 damage, blocking, and knockback profile; KnockbackSync applies ping-aware vertical synchronization to direct player melee. The selected KnockbackSync build is an upstream alpha explicitly published for Paper 1.21.11, so two-player latency and class-velocity testing remains required. Automatic updates are disabled so reviewed combat behavior cannot silently drift.
 - Operators can grant immediately persisted local kit-purchase currency with `/givexp <player> <amount>` or `/addxp`; other senders are denied by `annihilation.admin.givexp`.
+- Player-run admin tools are session-gated behind `/adminmode`. Admin mode is
+  off by default, resets on quit/restart, blocks Annihilation setup/admin
+  commands while disabled, and suppresses common WorldEdit permissions so the
+  wooden axe remains usable for normal playtesting. It does not grant op or new
+  permissions; it only unlocks tools the player already has permission to use.
 - Arena builders can create restart-safe Weapons and Brewing shop signs with
   `/shopwand <weapons|brewing>`. The sign and wand identities use plugin-owned
   persistent data rather than visible text. During a running match, team

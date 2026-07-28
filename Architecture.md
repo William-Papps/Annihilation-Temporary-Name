@@ -118,6 +118,17 @@ namespace-wide vanilla advancement switch. The launcher retains a sidecar
 backup before changing each file; the plugin listener remains authoritative on
 hosted servers where only the JAR is deployed.
 
+## Admin Tool Safety
+
+`AdminModeService` is a session-scoped gate for player-run administrative
+tools. It listens for command preprocessing and blocks Annihilation admin/setup
+commands plus common WorldEdit commands unless the player has explicitly run
+`/adminmode on`. While disabled, it applies negative permission attachments for
+the common WorldEdit selection, wand, clipboard, history, schematic, brush, and
+region permissions so ordinary wooden-axe gameplay does not become a WorldEdit
+selection click. The toggle resets on quit and plugin shutdown, and it never
+grants op or permissions that the player did not already have.
+
 ## Discord development log
 
 Discord integration remains outside the Paper runtime under `discord-bot`. The local Node process owns `/stats`, the anticheat feed subscriber, and administrator-only `/devlog status`, `/devlog test`, and `/devlog announce` commands. Command registration limits `/devlog` to guild administrators and the runtime handler repeats that authorization check before accessing the configured channel.
