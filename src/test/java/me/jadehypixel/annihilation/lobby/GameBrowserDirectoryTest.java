@@ -1,0 +1,86 @@
+package me.jadehypixel.annihilation.lobby;
+
+import me.jadehypixel.annihilation.game.instance.GameInstance;
+import me.jadehypixel.annihilation.game.instance.GameInstanceManager;
+import me.jadehypixel.annihilation.game.instance.GameLifecycleState;
+import me.jadehypixel.annihilation.game.instance.GameVisibility;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class GameBrowserDirectoryTest {
+    @Test
+    void exposesPublicVotingAndOnlyAuthorizedHostedGames() {
+        GameInstanceManager games = new GameInstanceManager();
+        games.register(LobbyTestFixtures.publicGame(GameLifecycleState.LOBBY));
+        UUID hostId = UUID.randomUUID();
+        UUID invitedId = UUID.randomUUID();
+        UUID strangerId = UUID.randomUUID();
+        GameInstance hosted = games.register(LobbyTestFixtures.hostedGame(
+                hostId, GameVisibility.WHITELISTED));
+        hosted.allow(invitedId);
+        GameBrowserDirectory directory = new GameBrowserDirectory(
+                games, LobbyTestFixtures.maps());
+
+        List<GameBrowserEntry> stranger =
+                directory.entriesFor(strangerId, false);
+        assertEquals(1, stranger.size());
+        assertEquals(GameBrowserEntry.Type.VOTING, stranger.getFirst().type());
+
+        List<GameBrowserEntry> invited =
+                directory.entriesFor(invitedId, false);
+        assertEquals(2, invited.size());
+        assertTrue(invited.stream().anyMatch(entry ->
+                entry.type() == GameBrowserEntry.Type.HOSTED_GAME));
+        assertEquals(2, directory.entriesFor(strangerId, true).size());
+        assertEquals(0, directory.joinableHostedGameCount());
+    }
+
+    @Test
+    void staleSnapshotStopsMatchingAfterLifecycleChanges() {
+        GameInstanceManager games = new GameInstanceManager();
+        GameInstance game = games.register(
+                LobbyTestFixtures.publicGame(GameLifecycleState.LOBBY));
+        GameBrowserDirectory directory = new GameBrowserDirectory(
+                games, LobbyTestFixtures.maps());
+        UUID viewerId = UUID.randomUUID();
+        GameBrowserEntry voting =
+                directory.entriesFor(viewerId, false).getFirst();
+
+        assertTrue(directory.isCurrent(voting, viewerId, false));
+
+        game.phases().startRound();
+        game.transitionTo(GameLifecycleState.RUNNING, Instant.now());
+
+        assertFalse(directory.isCurrent(voting, viewerId, false));
+        GameBrowserEntry running =
+                directory.entriesFor(viewerId, false).getFirst();
+        assertEquals(GameBrowserEntry.Type.PUBLIC_GAME, running.type());
+        assertEquals("Phase 1", running.status());
+    }
+
+    @Test
+    void mainLobbyCountIncludesOnlyPubliclyJoinableHostedGames() {
+        GameInstanceManager games = new GameInstanceManager();
+        games.register(LobbyTestFixtures.hostedGame(
+                UUID.randomUUID(), GameVisibility.PUBLIC));
+        games.register(GameInstance.builder(
+                        me.jadehypixel.annihilation.game.instance.GameCategory.HOSTED)
+                .displayId("private-hosted")
+                .mapTemplateId("siege-1v1")
+                .worldId("private-world")
+                .hostId(UUID.randomUUID())
+                .visibility(GameVisibility.WHITELISTED)
+                .lifecycle(GameLifecycleState.LOBBY)
+                .build());
+
+        assertEquals(1, new GameBrowserDirectory(
+                games, LobbyTestFixtures.maps()).joinableHostedGameCount());
+    }
+}

@@ -18,6 +18,7 @@ public final class ConfigurationCatalog {
             "enchants",
             "cosmetics",
             "stats",
+            "game-browser",
             "team-selector",
             "map-vote",
             "class-alchemist-tome",

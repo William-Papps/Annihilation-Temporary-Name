@@ -55,6 +55,27 @@ and the routing milestones.
 The complete audit, invariants and milestone boundaries are in
 `MultiGameArchitecture.md`.
 
+## Main-lobby presentation boundary
+
+`LobbyNavigationItems` creates and dispatches the main-lobby Nether Star and
+Blaze Rod from PDC action IDs. A separate early
+`LobbyItemProtectionListener` enforces the shared protected marker across
+inventory, drop, placement, consumption and crafting events; navigation items
+are never identified by display text or material.
+
+`GameBrowserDirectory` is a read-only projection of `GameInstanceManager` and
+`MapTemplateRegistry`. It applies instance visibility before returning entries
+and is the only source for both browser rows and the joinable Hosted count.
+`GameBrowserController` owns its custom holder and a per-open slot snapshot.
+Every selection compares PDC action/UUID data and then resolves and revalidates
+the live registry object, lifecycle and access before delegating routing.
+
+`ServerPresentationSettings` is the validated explicit public identity.
+`LobbyScoreboardRenderer` owns only main-lobby rows; current voting and Public
+sidebars reuse the same settings through the existing scoreboard adapter.
+Scoreboards are refreshed by meaningful existing events rather than a timer.
+The address is never inferred from a bind or backend address.
+
 ## Portal, boss, reward, and stash boundary
 
 The boss milestone adds connected services without introducing a second match,

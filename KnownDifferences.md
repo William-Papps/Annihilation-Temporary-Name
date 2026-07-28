@@ -533,9 +533,29 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
 - Portal and map coordinates are retargeted to the disposable arena in memory.
   Operator edits still belong in a workshop/canonical map definition; terrain
   edits made directly inside a live match clone are intentionally discarded.
-- The world layer can own multiple isolated clones, but Hosted games are not
-  exposed yet. Separate class framework/runtime bundles, player context
-  routing and browser/host controls remain later milestones.
+- The world layer can own multiple isolated clones. The Game Browser can safely
+  filter an authorized registry entry, but Hosted creation and routing remain
+  unavailable until their per-instance runtime and host-control milestones.
+
+### Milestone 3 staged behavior
+
+- `server.display-address` defaults to the explicit placeholder
+  `play.example.net`. Operators must configure the intended public address;
+  automatic backend, machine, tunnel or proxy discovery is intentionally
+  prohibited.
+- The Game Browser has safe registry projections for Public voting/running
+  games and viewer-authorized Hosted entries. It cannot show maximum player
+  counts because `GameInstance` has no capacity contract yet.
+- Selecting a running Public game cannot route the player until Milestone 4
+  supplies staging, balance checks and kit/team completion. It currently fails
+  closed with a message.
+- Rejoin entries are not fabricated before Milestone 5 owns one-use snapshots,
+  and no Hosted game is created before Milestone 6 owns a validated draft and
+  isolated runtime. The protected Blaze Rod and `/hostgame` therefore report
+  that creation is unavailable.
+- Hosted and spectator sidebar variants cannot be live-rendered until those
+  contexts exist. The shared explicit address is already present in the
+  main-lobby, voting and current Public-game sidebars.
 
 ## Standalone-server compatibility decisions still required
 

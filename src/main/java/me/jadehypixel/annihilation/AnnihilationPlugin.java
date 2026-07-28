@@ -90,6 +90,12 @@ import me.jadehypixel.annihilation.game.instance.GameLifecycleState;
 import me.jadehypixel.annihilation.game.instance.GameRewardPolicy;
 import me.jadehypixel.annihilation.game.instance.GameTaskScope;
 import me.jadehypixel.annihilation.combat.PlayerDamageSourceResolver;
+import me.jadehypixel.annihilation.lobby.GameBrowserController;
+import me.jadehypixel.annihilation.lobby.GameBrowserDirectory;
+import me.jadehypixel.annihilation.lobby.LobbyNavigationItems;
+import me.jadehypixel.annihilation.lobby.LobbyItemProtectionListener;
+import me.jadehypixel.annihilation.lobby.LobbyScoreboardRenderer;
+import me.jadehypixel.annihilation.lobby.LobbyScoreboardView;
 import me.jadehypixel.annihilation.lobby.LobbySetupCommand;
 import me.jadehypixel.annihilation.nexus.NexusRepairResult;
 import me.jadehypixel.annihilation.nexus.NexusHealthService;
@@ -134,6 +140,7 @@ import me.jadehypixel.annihilation.shop.ShopWandCommand;
 import me.jadehypixel.annihilation.presentation.MessageService;
 import me.jadehypixel.annihilation.presentation.MenuDefinition;
 import me.jadehypixel.annihilation.presentation.MenuDefinitionService;
+import me.jadehypixel.annihilation.presentation.ServerPresentationSettings;
 import me.jadehypixel.annihilation.presentation.ThemeService;
 import me.jadehypixel.annihilation.team.TeamId;
 import me.jadehypixel.annihilation.region.RegionService;
@@ -316,6 +323,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private final NamespacedKey bossEntityKey = new NamespacedKey(this, "nexus_boss_entity");
     private final NamespacedKey fairyBowProjectileKey = new NamespacedKey(this, "fairy_bow_projectile");
     private final NamespacedKey lobbyItemKey = new NamespacedKey(this, "lobby_item");
+    private final NamespacedKey lobbyNavigationActionKey =
+            new NamespacedKey(this, "lobby_navigation_action");
     private File playerDataFile;
     private YamlConfiguration playerData;
     private File statsApiFile;
@@ -330,6 +339,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private volatile MessageService messageService;
     private volatile ThemeService themeService;
     private volatile MenuDefinitionService menuDefinitionService;
+    private volatile ServerPresentationSettings serverPresentationSettings;
+    private LobbyNavigationItems lobbyNavigationItems;
+    private GameBrowserDirectory gameBrowserDirectory;
+    private GameBrowserController gameBrowserController;
+    private LobbyScoreboardRenderer lobbyScoreboardRenderer;
     private boolean runtimeInitialized;
     private GlobalGameplaySettings gameplaySettings;
     private WorldEnvironmentSettings worldEnvironmentSettings;
@@ -522,6 +536,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         selectedClasses.forEach((uuid, classId) -> classFramework.players().select(uuid, classId));
         ensureWorldLoaded(mapSettings.lobbyWorld());
         ensureWorldLoaded(mapSettings.votingWorld());
+        initializeLobbyPresentation();
         configureWorldRules();
         cleanupLobbyVotingEntities();
         ensureTeam(RED_TEAM, "Red", NamedTextColor.RED);
@@ -533,6 +548,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
         getCommand("join").setExecutor(this);
         getCommand("lobby").setExecutor(this);
+        getCommand("games").setExecutor(this);
+        getCommand("hostgame").setExecutor(this);
         getCommand("nexusreset").setExecutor(this);
         getCommand("kit").setExecutor(this);
         getCommand("shop").setExecutor(this);
@@ -688,10 +705,15 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     ensureWorldLoaded(mapSettings.lobbyWorld());
                     ensureWorldLoaded(mapSettings.votingWorld());
                     configureWorldRules();
+                    updateSidebar();
                 });
         getCommand("annilobby").setExecutor(lobbySetupCommand);
         getCommand("annilobby").setTabCompleter(lobbySetupCommand);
+        getServer().getPluginManager().registerEvents(
+                new LobbyItemProtectionListener(lobbyItemKey), this);
         getServer().getPluginManager().registerEvents(this, this);
+        getServer().getPluginManager().registerEvents(
+                gameBrowserController, this);
         getServer().getPluginManager().registerEvents(adminModeService, this);
         getServer().getPluginManager().registerEvents(stashGui, this);
         getServer().getPluginManager().registerEvents(bossLootCatalogue, this);
@@ -739,10 +761,14 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         messageService = new MessageService(snapshot);
         themeService = new ThemeService(snapshot);
         menuDefinitionService = new MenuDefinitionService(snapshot);
+        serverPresentationSettings = ServerPresentationSettings.from(snapshot);
         rankSettings = RankProgressionSettings.from(snapshot);
         worldEnvironmentSettings = WorldEnvironmentSettings.from(snapshot);
         if (worldEnvironmentPolicy != null) {
             worldEnvironmentPolicy.replaceSettings(worldEnvironmentSettings);
+        }
+        if (runtimeInitialized) {
+            updateSidebar();
         }
     }
 
@@ -976,6 +1002,16 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return handleLobby(player);
         }
 
+        if (command.getName().equalsIgnoreCase("games")) {
+            openGameBrowser(player);
+            return true;
+        }
+
+        if (command.getName().equalsIgnoreCase("hostgame")) {
+            showHostedCreationUnavailable(player);
+            return true;
+        }
+
         if (command.getName().equalsIgnoreCase("kit")) {
             return handleKit(player, args);
         }
@@ -1013,6 +1049,68 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
 
         return false;
+    }
+
+    private void initializeLobbyPresentation() {
+        gameBrowserDirectory = new GameBrowserDirectory(
+                gameInstances, mapTemplates);
+        gameBrowserController = new GameBrowserController(
+                this,
+                gameBrowserDirectory,
+                () -> menuDefinitionService.require("game-browser"),
+                player -> player.hasPermission(
+                        "annihilation.hosted.whitelist.bypass"),
+                playerId -> playerNames.getOrDefault(
+                        playerId, playerId.toString()),
+                this::selectVotingFromBrowser,
+                this::selectGameFromBrowser);
+        lobbyNavigationItems = new LobbyNavigationItems(
+                lobbyItemKey,
+                lobbyNavigationActionKey,
+                this::openGameBrowser,
+                this::showHostedCreationUnavailable);
+        lobbyScoreboardRenderer = new LobbyScoreboardRenderer();
+    }
+
+    private void openGameBrowser(Player player) {
+        gameBrowserController.open(player);
+    }
+
+    private void showHostedCreationUnavailable(Player player) {
+        player.sendMessage(Component.text(
+                "Custom game creation is not available yet.",
+                NamedTextColor.YELLOW));
+    }
+
+    private void selectVotingFromBrowser(
+            Player player,
+            GameInstance selected
+    ) {
+        if (publicGame == null || !publicGame.id().equals(selected.id())
+                || (selected.lifecycle() != GameLifecycleState.LOBBY
+                && selected.lifecycle() != GameLifecycleState.COUNTDOWN)) {
+            player.sendMessage(Component.text(
+                    "That voting lobby is no longer available.",
+                    NamedTextColor.RED));
+            return;
+        }
+        joinVotingLobby(player);
+    }
+
+    private void selectGameFromBrowser(
+            Player player,
+            GameInstance selected
+    ) {
+        if (selected.category() == GameCategory.PUBLIC
+                && selected.lifecycle() == GameLifecycleState.RUNNING) {
+            player.sendMessage(Component.text(
+                    "This game has already started.",
+                    NamedTextColor.YELLOW));
+            return;
+        }
+        player.sendMessage(Component.text(
+                "That game is not currently joinable.",
+                NamedTextColor.RED));
     }
 
     private boolean handleBossLoot(Player player) {
@@ -1779,23 +1877,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
 
-        if (isLobbyItem(event.getCurrentItem()) || isLobbyItem(event.getCursor())) {
-            event.setCancelled(true);
-            return;
-        }
-
         if (event.getWhoClicked() instanceof Player player) {
             int hotbarButton = event.getHotbarButton();
-            if (hotbarButton >= 0 && isLobbyItem(player.getInventory().getItem(hotbarButton))) {
-                event.setCancelled(true);
-                return;
-            }
-
-            if (event.getClick() == ClickType.SWAP_OFFHAND && isLobbyItem(player.getInventory().getItemInOffHand())) {
-                event.setCancelled(true);
-                return;
-            }
-
             int topInventorySize = event.getView().getTopInventory().getSize();
             boolean externalInventoryOpen = event.getView().getTopInventory().getType() != InventoryType.CRAFTING;
             if (externalInventoryOpen) {
@@ -1867,11 +1950,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             }
         }
 
-        if (isLobbyItem(event.getOldCursor())) {
-            event.setCancelled(true);
-            return;
-        }
-
         if (isKitAbilityItem(event.getOldCursor())) {
             int topInventorySize = event.getView().getTopInventory().getSize();
             for (int rawSlot : event.getRawSlots()) {
@@ -1901,7 +1979,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
 
         for (ItemStack item : craftingInventory.getMatrix()) {
-            if (isKitDefaultItem(item) || isLobbyItem(item)) {
+            if (isKitDefaultItem(item)) {
                 event.setCancelled(true);
                 return;
             }
@@ -2093,11 +2171,15 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
         if ((action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) && isLobbyItem(heldItem)) {
             event.setCancelled(true);
-            if (heldItem.getType() == Material.NETHER_STAR && isInLobbyWorld(player)) {
-                joinVotingLobby(player);
-            } else if (heldItem.getType() == Material.FEATHER) {
+            if (isInLobbyWorld(player)
+                    && lobbyNavigationItems != null
+                    && lobbyNavigationItems.activate(player, heldItem)) {
+                return;
+            }
+            if (heldItem.getType() == Material.FEATHER) {
                 openKitGui(player);
-            } else if (heldItem.getType() == Material.NETHER_STAR) {
+            } else if (heldItem.getType() == Material.NETHER_STAR
+                    && !isInLobbyWorld(player)) {
                 openTeamGui(player);
             } else if (heldItem.getType() == Material.FILLED_MAP) {
                 openMapVoteGui(player);
@@ -2291,6 +2373,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             } else if (roundState() == RoundState.COUNTDOWN) {
                 checkCountdownTeams();
             }
+            updateSidebar();
         });
     }
 
@@ -2405,12 +2488,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     @EventHandler
     public void onPlayerDropItem(PlayerDropItemEvent event) {
         ItemStack dropped = event.getItemDrop().getItemStack();
-        if (isLobbyItem(dropped) || isKitAbilityItem(dropped)) {
+        if (isKitAbilityItem(dropped)) {
             event.setCancelled(true);
-            if (isKitAbilityItem(dropped)) {
-                event.getPlayer()
-                        .sendActionBar(Component.text("Ability items cannot be dropped.", NamedTextColor.GRAY));
-            }
+            event.getPlayer()
+                    .sendActionBar(Component.text("Ability items cannot be dropped.", NamedTextColor.GRAY));
             return;
         }
 
@@ -5039,7 +5120,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         for (Player player : Bukkit.getOnlinePlayers()) {
             Scoreboard scoreboard = Bukkit.getScoreboardManager().getNewScoreboard();
             copyPluginTeams(scoreboard);
-            if (shouldShowNexusSidebar(player)) {
+            if (isInLobbyWorld(player)) {
+                fillLobbySidebar(scoreboard);
+            } else if (shouldShowNexusSidebar(player)) {
                 fillNexusSidebar(scoreboard);
             } else if (shouldShowVotingSidebar(player)) {
                 fillVotingSidebar(scoreboard);
@@ -5086,7 +5169,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         Objective obj = scoreboard.registerNewObjective(
                 NEXUS_OBJECTIVE,
                 Criteria.DUMMY,
-                Component.text("Annihilation", NamedTextColor.GOLD).decorate(TextDecoration.BOLD));
+                Component.text(
+                                serverPresentationSettings.displayName(),
+                                NamedTextColor.GOLD)
+                        .decorate(TextDecoration.BOLD));
         obj.setDisplaySlot(DisplaySlot.SIDEBAR);
         for (int i = 0; i < rows; i++) {
             obj.getScore(SIDEBAR_KEYS[i]).setScore(rows - 1 - i);
@@ -5096,29 +5182,29 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
     private void fillNexusSidebar(Scoreboard scoreboard) {
         Objective obj = createSidebarObjective(scoreboard);
-        obj.getScore(SIDEBAR_KEYS[0]).customName(Component.text("--------", NamedTextColor.DARK_GRAY));
-        obj.getScore(SIDEBAR_KEYS[1])
-                .customName(Component.text("Red Nexus", NamedTextColor.RED).decorate(TextDecoration.BOLD));
+        obj.getScore(SIDEBAR_KEYS[0]).customName(
+                Component.text("--------", NamedTextColor.DARK_GRAY));
+        obj.getScore(SIDEBAR_KEYS[1]).customName(
+                Component.text("Public Game", NamedTextColor.AQUA)
+                        .decorate(TextDecoration.BOLD));
         obj.getScore(SIDEBAR_KEYS[2]).customName(
-                Component.text("HP: ", NamedTextColor.WHITE)
-                        .append(Component.text(
-                                String.valueOf(currentNexusHealth(TeamId.RED)),
-                                NamedTextColor.RED))
-                        .append(Component.text("/" + gameplaySettings.maximumNexusHealth(), NamedTextColor.DARK_GRAY)));
+                Component.text(getStatusText(), NamedTextColor.WHITE));
         obj.getScore(SIDEBAR_KEYS[3]).customName(Component.text(" "));
-        obj.getScore(SIDEBAR_KEYS[4])
-                .customName(Component.text("Blue Nexus", NamedTextColor.BLUE).decorate(TextDecoration.BOLD));
+        obj.getScore(SIDEBAR_KEYS[4]).customName(
+                Component.text(
+                        "Red Nexus: " + currentNexusHealth(TeamId.RED),
+                        NamedTextColor.RED));
         obj.getScore(SIDEBAR_KEYS[5]).customName(
-                Component.text("HP: ", NamedTextColor.WHITE)
-                        .append(Component.text(
-                                String.valueOf(currentNexusHealth(TeamId.BLUE)),
-                                NamedTextColor.BLUE))
-                        .append(Component.text("/" + gameplaySettings.maximumNexusHealth(), NamedTextColor.DARK_GRAY)));
+                Component.text(
+                        "Blue Nexus: " + currentNexusHealth(TeamId.BLUE),
+                        NamedTextColor.BLUE));
         obj.getScore(SIDEBAR_KEYS[6]).customName(Component.text("  "));
-        obj.getScore(SIDEBAR_KEYS[7]).customName(Component.text("Status", NamedTextColor.YELLOW));
-        obj.getScore(SIDEBAR_KEYS[8]).customName(Component.text(getStatusText(), NamedTextColor.WHITE));
-        obj.getScore(SIDEBAR_KEYS[9]).customName(getBossSidebarLine());
-        obj.getScore(SIDEBAR_KEYS[10]).customName(getTeamCountLine());
+        obj.getScore(SIDEBAR_KEYS[7]).customName(getBossSidebarLine());
+        obj.getScore(SIDEBAR_KEYS[8]).customName(getTeamCountLine());
+        obj.getScore(SIDEBAR_KEYS[9]).customName(Component.text("   "));
+        obj.getScore(SIDEBAR_KEYS[10]).customName(Component.text(
+                serverPresentationSettings.displayAddress(),
+                NamedTextColor.GOLD));
     }
 
     private void fillVotingSidebar(Scoreboard scoreboard) {
@@ -5134,10 +5220,45 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                                 getMapVoteCount(mapSettings.activeMap().displayName()) == 1 ? " vote" : " votes",
                                 NamedTextColor.GRAY)));
         obj.getScore(SIDEBAR_KEYS[3]).customName(Component.text(" "));
-        obj.getScore(SIDEBAR_KEYS[4]).customName(Component.text("Status", NamedTextColor.YELLOW));
-        obj.getScore(SIDEBAR_KEYS[5]).customName(Component.text(getStatusText(), NamedTextColor.WHITE));
+        obj.getScore(SIDEBAR_KEYS[4]).customName(
+                Component.text(getStatusText(), NamedTextColor.YELLOW));
+        obj.getScore(SIDEBAR_KEYS[5]).customName(getTeamCountLine());
         obj.getScore(SIDEBAR_KEYS[6]).customName(Component.text("  "));
-        obj.getScore(SIDEBAR_KEYS[7]).customName(getTeamCountLine());
+        obj.getScore(SIDEBAR_KEYS[7]).customName(Component.text(
+                serverPresentationSettings.displayAddress(),
+                NamedTextColor.GOLD));
+    }
+
+    private void fillLobbySidebar(Scoreboard scoreboard) {
+        lobbyScoreboardRenderer.render(
+                scoreboard,
+                serverPresentationSettings,
+                new LobbyScoreboardView(
+                        currentPublicGameSummary(),
+                        votingPlayerCount(),
+                        gameBrowserDirectory.joinableHostedGameCount(),
+                        Bukkit.getOnlinePlayers().size()));
+    }
+
+    private String currentPublicGameSummary() {
+        if (publicGame == null) {
+            return "No active game";
+        }
+        if (publicGame.lifecycle() == GameLifecycleState.RUNNING) {
+            String status = classFramework.phases().current()
+                    .map(phase -> "Phase " + phase.number())
+                    .orElse("Running");
+            return mapSettings.activeMap().displayName() + ": " + status;
+        }
+        if (publicGame.lifecycle() == GameLifecycleState.ENDING) {
+            return mapSettings.activeMap().displayName() + ": Ending";
+        }
+        return "No active game";
+    }
+
+    private int votingPlayerCount() {
+        World votingWorld = Bukkit.getWorld(mapSettings.votingWorld());
+        return votingWorld == null ? 0 : votingWorld.getPlayers().size();
     }
 
     private Component getTeamCountLine() {
@@ -5305,11 +5426,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         resetNonGamePlayerState(player);
         clearInventory(player);
         if (isInLobbyWorld(player)) {
-            player.getInventory().setItem(4, lobbyItem(
-                    Material.NETHER_STAR,
-                    "Annihilation Lobby 1",
-                    NamedTextColor.GOLD,
-                    getWaitingPlayerCount() + "/" + gameplaySettings.lobbyCapacity() + " players"));
+            lobbyNavigationItems.give(player);
             return;
         }
 

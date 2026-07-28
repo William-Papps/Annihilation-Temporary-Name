@@ -11,6 +11,12 @@ commands:
   lobby:
     description: Return to the lobby.
     usage: /lobby
+  games:
+    description: Open the Annihilation game browser.
+    usage: /games
+  hostgame:
+    description: Open custom-game creation when Hosted games are available.
+    usage: /hostgame
   nexusreset:
     description: Reset both Nexus blocks.
     usage: /nexusreset
@@ -119,6 +125,12 @@ commands:
     usage: /shopwand <weapons|brewing>
     permission: annihilation.admin.shopwand
 permissions:
+  annihilation.hosted.create:
+    description: Allows creating a Hosted game when the Hosted milestone is enabled.
+    default: true
+  annihilation.hosted.whitelist.bypass:
+    description: Allows administrators to see whitelisted Hosted games.
+    default: op
   annihilation.command.rank:
     description: Allows viewing persistent Rank XP profiles.
     default: true

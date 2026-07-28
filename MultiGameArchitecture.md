@@ -59,8 +59,8 @@ World names and host presence never determine the category.
 2. **World instances (implemented):** map-template registry, validated
    immutable templates, unique disposable world copies, bounded cleanup and
    failure rollback.
-3. **Main lobby:** protected PDC navigation items, game browser, lobby
-   scoreboard and configured display address.
+3. **Main lobby (implemented):** protected PDC navigation items, game browser,
+   lobby scoreboard and configured display address.
 4. **Public routing:** Phase-3 next-vote opening, late join, staging, team and
    kit selection.
 5. **Rejoin:** one-use state snapshots, safe restoration and zero-player
@@ -109,6 +109,43 @@ Hosted games remain unavailable because per-instance class/runtime bundles,
 player routing and browser exposure belong to later milestones. The world
 manager already supports more than one isolated instance without sharing
 mutable folders.
+
+## Milestone 3 lobby presentation
+
+`LobbyNavigationItems` is the sole factory and router for the main-lobby Game
+Selector and Create Custom Game items. Both carry a protected-item PDC marker
+plus a typed action marker. `LobbyItemProtectionListener` runs before the
+legacy gameplay listener and blocks drops, inventory movement and swaps,
+container storage, crafting, block placement, consumption and automated
+inventory transfers. Context transitions continue to clear inventories, so
+entering voting or gameplay removes the main-lobby items and returning to the
+main lobby creates fresh tagged copies.
+
+`GameBrowserDirectory` converts the authoritative `GameInstanceManager`
+registry into a viewer-specific immutable snapshot. Public lobby/countdown
+instances appear as Voting; running/ending Public instances appear as Public
+games; and Hosted entries are filtered through instance visibility before
+rendering. `GameBrowserController` uses an owner-bound custom
+`InventoryHolder`, PDC action and instance UUIDs, an immutable slot snapshot,
+and a registry/lifecycle/visibility recheck at click time. All browser clicks
+and drags are cancelled, including player-inventory shift and number-key
+paths. A removed or changed instance makes the icon stale and non-actionable.
+
+The browser can represent authorized Hosted instances, but production does
+not create or route them yet. Public active-game joining belongs to Milestone
+4, rejoin entries belong to Milestone 5, and the Blaze Rod's creation flow
+belongs to Milestone 6. Until those owners exist, those selections fail closed
+instead of moving a player into a shared runtime.
+
+`ServerPresentationSettings` loads an explicit public display name and address
+from `config.yml` and rejects blank, multiline or overlong values. It never
+reads the Paper bind address, a machine interface, tunnel configuration or
+proxy backend. The configured identity is used by main-lobby, voting and
+current Public-game sidebars. `LobbyScoreboardRenderer` displays a compact
+registry summary: active Public status, voting population, publicly joinable
+Hosted count, online population and the public address. Existing meaningful
+lifecycle, phase, team, join/quit, vote and configuration events rebuild the
+sidebar; there is no per-tick scoreboard task.
 
 ## Milestone 1 compatibility adapter
 

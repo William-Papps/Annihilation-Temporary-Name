@@ -1,5 +1,11 @@
 config-version: 6
 
+# Public presentation only. This is never inferred from server.properties,
+# backend bind addresses, local IPs, tunnels, or proxy configuration.
+server:
+  display-name: "ANNI HEAVEN"
+  display-address: "play.example.net"
+
 # Class configuration values are added as classes migrate from the legacy implementation.
 # Bundled defaults follow Shotbow except explicitly documented local overrides and are validated at startup.
 classes:
