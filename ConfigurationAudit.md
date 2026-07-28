@@ -125,7 +125,8 @@ An empty message value disables that emission. A missing message key uses the bu
 | Player quitting an active team can end/reset the round | quit handling in `AnnihilationPlugin` | No | `gameplay.yml logout.round-policy` | Enum; document destructive policy | Next match |
 | Respawn is applied on the next tick with no configurable delay | death/respawn handling | No | `gameplay.yml respawn.delay-seconds: 0` | Non-negative | Live |
 | Players reset to survival; lobby/voting flight allowed; Acrobat exception | `AnnihilationPlugin:4789-4798` | No | `lobby.yml flight`, `gameplay.yml player-mode` | Enum/boolean | New transition |
-| Daylight cycle off, time 6000, natural mobs/patrols/traders/wardens off | `AnnihilationPlugin:4752-4777` | No | `gameplay.yml worlds.*.game-rules`, `fixed-time: 6000` | Known game rules; time `0..23999` | Restart/new world |
+| Daylight cycle off, time 6000, natural mobs/patrols/traders/wardens off | `GlobalGameplaySettings`, `WorldEnvironmentPolicy` | Yes | `gameplay.yml worlds.*.game-rules`, `fixed-time: 6000`, `worlds.environment.*` | Typed booleans; time `0..23999` | Environment rules live; dimensions restart |
+| Nether/End loading and travel, vanilla advancements, and fire spread disabled | `WorldEnvironmentPolicy`, `Start-Annihilation.ps1` | Yes | `gameplay.yml worlds.environment.*`; matching Paper/Bukkit/Spigot startup keys | Typed booleans; authored portal exceptions only | Runtime rules live; dimension loading restart |
 | Weather cycles only in arena; lobby/voting are clear | same | No | `gameplay.yml weather.*` | Durations non-negative | Live/new world |
 | Lobby/voting item and mob entities are removed | `AnnihilationPlugin:4735-4749` | No | `lobby.yml cleanup.entity-types` | Registry keys | New cleanup |
 

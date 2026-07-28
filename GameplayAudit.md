@@ -101,11 +101,21 @@ The safest implementation order is: complete the newly introduced map/team model
 | Raw ore drops | Iron/Gold ore drop Raw Iron/Raw Gold; deepslate variants are supported. [CA41] | Implemented. | Add custom Fortune and item-policy integration. | P2 |
 | Diamond activation/Fortune | Diamond mines activate in P3. Diamond Fortune uses the official probability table rather than vanilla. [GS] | Diamonds mine in all phases and always award one before class modifiers. | Gate configured diamond nodes and implement the exact Fortune I–III distribution. | P1 |
 | Log conversion | Right-clicking held logs converts them into planks. [CL] | Implemented, but placing any log is cancelled and converted too. | Verify whether official placement should remain possible; right-click conversion is authoritative, forced placement conversion is not documented. | P3 |
-| Natural mobs | Natural mob spawning is disabled so gunpowder cannot be farmed from Creepers; Witch is an explicit feature. [CL] | Natural/plugin-world mob spawning disabled. | Keep; whitelist explicit boss/Witch spawns through their services. | P2 |
+| Natural mobs | Natural mob spawning is disabled so gunpowder cannot be farmed from Creepers; Witch is an explicit feature. [CL] | Complete global automatic-spawn prevention: spawn flags/game rules plus pre-spawn and creature-event guards cover hostile, passive, chunk-generation, patrol, raid, jockey and related automatic reasons. Explicit plugin/command/egg sources remain available for bosses and the future Witch. | Live-verify no Paper spawn reason bypasses the guard during a complete match. | P3 |
 | Void/map border | Maps are surrounded by void; some maps deliberately expose void inside the playable border. Fluids/building must not extend outside allowed map space. [GS] [OS] | Siege's configured rectangular bounds cancel outward fluid and placement, but the supplied build world contains ordinary terrain outside those bounds. | Support non-rectangular/inside-border void maps and eventually crop or void-fill disposable runtime instances. | P1 |
 | Build height | Current published cap is Y=115; older official patch supports per-map heights. [GS] [NP] | Map definition supplies 115 and ordinary block placement now enforces it. Fluid growth and class-generated blocks do not yet share the rule. | Route every world mutation through the same per-map height policy. | P1 |
 | Protection zones | Nexus/base land is protected. Enemy pearls cannot enter; several classes/items have special own/enemy-zone rules. [GS] [OS] | Verified Red/Blue rectangles now come from typed per-team map regions; an erroneous legacy 200-block sphere around world origin still affects all plugin worlds. | Expand typed region roles (`NEXUS`, `SPAWN`, `BASE`, `BUILD_DENY`), add team ownership, and remove the origin sphere. | P0 |
 | Weather/time | Dynamic rain/snow uses non-vanilla timing, extinguishes fire, affects invisibility visibility, and enables Riptide; lobby remains clear. [GS] [CA41] | Arena weather cycle is vanilla-enabled; time is fixed noon. Lobby/voting clear. | Add dynamic weather scheduler and integrations; exact duration distribution is unpublished and must be configurable/live-verified. | P2 |
+
+By explicit owner direction, ordinary Nether/End dimensions and travel,
+vanilla Minecraft advancements, fire spread/block consumption, and natural
+creature spawning are disabled server-wide. This is private-server environment
+policy rather than a newly claimed Shotbow rule. Authored class and boss
+portals remain exceptions because they route to normal plugin-owned worlds.
+Paper configuration basis:
+[global configuration](https://docs.papermc.io/paper/reference/global-configuration/),
+[Bukkit configuration](https://docs.papermc.io/paper/reference/bukkit-configuration/),
+and [Spigot advancement configuration](https://docs.papermc.io/paper/reference/spigot-configuration/).
 | Round cleanup | Player blocks, temporary features, entities, and resource replacements must reset for the next template match. [MAPS] | Ordinary block changes and several class objects restore; scheduled ore tasks can outlive local maps until their callbacks, and many future features have no shared lifetime. | Add match-scoped world mutation registry and cancelable resource tasks. | P1 |
 
 ## Economy, shops, brewing, and map interactables

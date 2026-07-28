@@ -80,6 +80,8 @@ import me.jadehypixel.annihilation.game.GamePhase;
 import me.jadehypixel.annihilation.game.GlobalGameplaySettings;
 import me.jadehypixel.annihilation.game.EnchantingLevelCharge;
 import me.jadehypixel.annihilation.game.NexusTarget;
+import me.jadehypixel.annihilation.game.WorldEnvironmentPolicy;
+import me.jadehypixel.annihilation.game.WorldEnvironmentSettings;
 import me.jadehypixel.annihilation.combat.PlayerDamageSourceResolver;
 import me.jadehypixel.annihilation.nexus.NexusRepairResult;
 import me.jadehypixel.annihilation.nexus.NexusHealthService;
@@ -192,7 +194,6 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockPhysicsEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
-import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.BrewEvent;
@@ -322,6 +323,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private volatile MenuDefinitionService menuDefinitionService;
     private boolean runtimeInitialized;
     private GlobalGameplaySettings gameplaySettings;
+    private WorldEnvironmentSettings worldEnvironmentSettings;
+    private WorldEnvironmentPolicy worldEnvironmentPolicy;
     private MapConfigurationSettings mapSettings;
     private MapWorkshopService mapWorkshops;
     private String anticheatMatchId = "waiting";
@@ -364,6 +367,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
         activateConfiguration(configurationManager.active());
         gameplaySettings = GlobalGameplaySettings.from(configurationManager.active());
+        worldEnvironmentSettings =
+                WorldEnvironmentSettings.from(configurationManager.active());
         mapSettings = MapConfigurationSettings.from(configurationManager.active());
         bossSystemSettings = BossSystemSettings.from(configurationManager.active());
         bossItemSettings = BossItemSettings.from(configurationManager.active());
@@ -585,6 +590,17 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     }
                 });
         configuredBossPortals.replaceConfigured(mapFeatures.bossPortals());
+        worldEnvironmentPolicy = new WorldEnvironmentPolicy(
+                this,
+                worldEnvironmentSettings,
+                this::lobbySpawn,
+                (cause, location) -> switch (cause) {
+                    case NETHER_PORTAL ->
+                            classPortals.willHandlePortal(location);
+                    case END_PORTAL ->
+                            configuredBossPortals.containsActive(location);
+                    default -> false;
+                });
         bossLifecycle = new BossLifecycleService(
                 this,
                 bossSystemSettings,
@@ -654,6 +670,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 getServer().getPluginManager().registerEvents(listener, this));
         getServer().getPluginManager().registerEvents(classPortals, this);
         getServer().getPluginManager().registerEvents(configuredBossPortals, this);
+        getServer().getPluginManager().registerEvents(worldEnvironmentPolicy, this);
         getServer().getPluginManager().registerEvents(bossLifecycle, this);
         getServer().getPluginManager().registerEvents(bossLifecycle.rewards(), this);
         getServer().getPluginManager().registerEvents(portalWands, this);
@@ -677,6 +694,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 event -> classFramework.itemTagger().identify(event.getItem()).isPresent());
         getServer().getPluginManager().registerEvents(rankProgressionListener, this);
         runtimeInitialized = true;
+        worldEnvironmentPolicy.start();
         if (getServer().getPluginManager().isPluginEnabled("AnnihilationAnticheat")) {
             getServer().getPluginManager().registerEvents(new AnticheatCompatibilityBridge(this,
                     this::anticheatClassId, () -> anticheatMatchId), this);
@@ -692,6 +710,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         themeService = new ThemeService(snapshot);
         menuDefinitionService = new MenuDefinitionService(snapshot);
         rankSettings = RankProgressionSettings.from(snapshot);
+        worldEnvironmentSettings = WorldEnvironmentSettings.from(snapshot);
+        if (worldEnvironmentPolicy != null) {
+            worldEnvironmentPolicy.replaceSettings(worldEnvironmentSettings);
+        }
     }
 
     private void applyMapFeatures(MapFeatureStore.Snapshot snapshot) {
@@ -2097,21 +2119,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             Bukkit.getScheduler().runTask(this, () -> updateNexusBossBar(event.getEntity()));
         }
 
-    }
-
-    @EventHandler
-    public void onCreatureSpawn(CreatureSpawnEvent event) {
-        if (!isPluginWorld(event.getLocation())) {
-            return;
-        }
-
-        CreatureSpawnEvent.SpawnReason reason = event.getSpawnReason();
-        if (reason == CreatureSpawnEvent.SpawnReason.NATURAL
-                || reason == CreatureSpawnEvent.SpawnReason.PATROL
-                || reason == CreatureSpawnEvent.SpawnReason.RAID
-                || reason == CreatureSpawnEvent.SpawnReason.VILLAGE_INVASION) {
-            event.setCancelled(true);
-        }
     }
 
     @EventHandler

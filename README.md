@@ -69,9 +69,11 @@ anticheat/anticheat-bridge/build/libs/
 For a local server whose `paper.jar`, `plugins/`, and `eula.txt` are in the
 repository's parent directory, run `start.bat`. It builds the complete source
 tree, downloads the checksum-pinned Grim, OldCombatMechanics, KnockbackSync,
-and WorldEdit artifacts, and deploys the tracked pre-1.9 combat and
-ping-compensation configuration. WorldEdit is included as an operator tool for
-the isolated map-workshop workflow documented in
+and WorldEdit artifacts, deploys the tracked pre-1.9 combat and
+ping-compensation configuration, and applies the project-owned Paper world
+restrictions for dimensions, advancements, fire, and natural spawning.
+WorldEdit is included as an operator tool for the isolated map-workshop
+workflow documented in
 [MapWorkshop.md](MapWorkshop.md).
 
 For the Discord bot:

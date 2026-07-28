@@ -14,6 +14,12 @@ worlds:
   lobby:
     fixed-time: 6000
     weather-cycle: false
+  environment:
+    nether-enabled: false
+    end-enabled: false
+    minecraft-advancements-enabled: false
+    fire-spread-enabled: false
+    natural-creature-spawning-enabled: false
   game-rules:
     doMobSpawning: false
     doPatrolSpawning: false

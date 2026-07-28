@@ -3,6 +3,7 @@ package me.jadehypixel.annihilation.config;
 import me.jadehypixel.annihilation.classes.ClassId;
 import me.jadehypixel.annihilation.classes.OfficialClassIds;
 import me.jadehypixel.annihilation.game.GlobalGameplaySettings;
+import me.jadehypixel.annihilation.game.WorldEnvironmentSettings;
 import me.jadehypixel.annihilation.map.MapConfigurationSettings;
 import me.jadehypixel.annihilation.rank.RankProgressionSettings;
 import me.jadehypixel.annihilation.boss.BossSystemSettings;
@@ -43,6 +44,13 @@ final class StandardConfigurationValidator implements ConfigurationValidator {
         } catch (IllegalArgumentException exception) {
             problems.add(ConfigurationProblem.error("<bundle>", "gameplay",
                     "Global settings are inconsistent: " + exception.getMessage()));
+        }
+        try {
+            WorldEnvironmentSettings.from(candidate);
+        } catch (IllegalArgumentException exception) {
+            problems.add(ConfigurationProblem.error("<bundle>", "worlds.environment",
+                    "World environment settings are inconsistent: "
+                            + exception.getMessage()));
         }
         try {
             MapConfigurationSettings.from(candidate);

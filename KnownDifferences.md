@@ -8,6 +8,12 @@
 - Enchanting Tables consume the full displayed level requirement by explicit owner direction: a level-30 enchant takes 30 levels and clears fractional bar progress. The audited official sources do not yet establish the current Shotbow fractional-progress behavior.
 - Swapper grants both participants one second of knockback immunity after a successful swap.
 - Builder's Replication Cache controller is removed, and shields are absent from the common loadout except for Tank's class shield.
+- Ordinary Nether and End dimensions, vanilla `minecraft` advancements, fire
+  spread/block consumption, and automatic hostile/passive creature spawning
+  are disabled by explicit owner direction. This is a private-server
+  environment override, not a sourced claim about modern Shotbow. Authored
+  class/boss portals and explicit plugin/command/egg spawns are deliberately
+  preserved.
 
 The phase lock currently suppresses every loaded arena Diamond Ore node before Phase 3 because Siege 1v1 does not yet enumerate middle-mine nodes in the typed POI contract. Potion/effect kill credit falls back to the latest hostile player damage within 15 seconds; harmless effect applications with no preceding attributed damage still need a dedicated ownership API.
 

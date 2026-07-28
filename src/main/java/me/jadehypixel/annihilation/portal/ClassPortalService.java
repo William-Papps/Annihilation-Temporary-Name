@@ -55,6 +55,12 @@ public final class ClassPortalService implements Listener {
         this.portals = Map.copyOf(portals);
     }
 
+    public boolean willHandlePortal(Location location) {
+        return matchActive.getAsBoolean()
+                && portals.values().stream().anyMatch(
+                portal -> portal.contains(location));
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onPortal(PlayerPortalEvent event) {
         if (event.getCause() != PlayerTeleportEvent.TeleportCause.NETHER_PORTAL

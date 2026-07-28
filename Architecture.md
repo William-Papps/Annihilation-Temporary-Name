@@ -82,6 +82,38 @@ service checks for an existing `level.dat` before loading a supplied world and
 does not create a normal world unless `auto-create-test-world` is explicitly
 enabled.
 
+## Server-wide world environment boundary
+
+`WorldEnvironmentSettings` owns five explicit `gameplay.yml` switches for the
+Nether, End, vanilla advancements, fire spread, and automatic creature
+spawning. `WorldEnvironmentPolicy` is the single runtime listener for those
+rules across every currently loaded or subsequently loaded world.
+
+Ordinary Nether/End portal events, direct teleports into disabled environments,
+and entity portal travel are rejected. Disabled dimension worlds are evacuated
+to the lobby and unloaded without deleting their folders. The policy accepts a
+narrow authored-portal predicate: `ClassPortalService.willHandlePortal`
+preserves the native warm-up event for configured team portals, and
+`BossPortalService.containsActive` preserves an open 3-by-3 boss entrance.
+Both destination worlds are normal isolated worlds, not vanilla Nether/End
+dimensions.
+
+Paper's cancellable advancement-criterion event blocks the `minecraft`
+namespace and existing vanilla progress is revoked on join. Automatic spawn
+reasons are rejected at Paper's pre-spawn boundary and again at Bukkit's
+creature event; explicit `CUSTOM`, command, egg, and other authored sources are
+not blocked. World spawn flags and the modern typed game rules provide a
+second prevention layer. Fire spread, lava ignition, and block consumption are
+cancelled without disabling intentional flint/fireball ignition or fire damage.
+
+The launcher additionally edits only the canonical startup keys:
+`config/paper-global.yml:misc.enable-nether`,
+`bukkit.yml:settings.allow-end` and every Bukkit natural spawn limit, plus
+`spigot.yml:advancements.disabled`. Paper documents `minecraft` as the
+namespace-wide vanilla advancement switch. The launcher retains a sidecar
+backup before changing each file; the plugin listener remains authoritative on
+hosted servers where only the JAR is deployed.
+
 ## Discord development log
 
 Discord integration remains outside the Paper runtime under `discord-bot`. The local Node process owns `/stats`, the anticheat feed subscriber, and administrator-only `/devlog status`, `/devlog test`, and `/devlog announce` commands. Command registration limits `/devlog` to guild administrators and the runtime handler repeats that authorization check before accessing the configured channel.

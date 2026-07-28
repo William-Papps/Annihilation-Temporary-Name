@@ -276,6 +276,129 @@ function Confirm-Eula {
     [System.IO.File]::WriteAllText($EulaFile, "eula=true`r`n")
 }
 
+$script:EnvironmentConfigurationBackups =
+    [System.Collections.Generic.HashSet[string]]::new(
+        [System.StringComparer]::OrdinalIgnoreCase)
+
+function Backup-EnvironmentConfiguration {
+    param([string] $Path)
+
+    $resolved = [System.IO.Path]::GetFullPath($Path)
+    if ($script:EnvironmentConfigurationBackups.Add($resolved)) {
+        Copy-Item -LiteralPath $resolved `
+            -Destination ($resolved + '.environment-backup') -Force
+    }
+}
+
+function Set-YamlScalar {
+    param(
+        [string] $Path,
+        [string] $Pattern,
+        [string] $Value,
+        [string] $Description
+    )
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        Write-Host "$Description will be enforced by the plugin; $Path does not exist yet." -ForegroundColor Yellow
+        return
+    }
+    $contents = [System.IO.File]::ReadAllText($Path)
+    $matches = [regex]::Matches(
+        $contents,
+        $Pattern,
+        [System.Text.RegularExpressions.RegexOptions]::Multiline)
+    if ($matches.Count -ne 1) {
+        throw "Expected exactly one $Description setting in $Path, found $($matches.Count)."
+    }
+    $replacement = '${1}' + $Value
+    $updated = [regex]::Replace(
+        $contents,
+        $Pattern,
+        $replacement,
+        [System.Text.RegularExpressions.RegexOptions]::Multiline)
+    if ($updated -ne $contents) {
+        Backup-EnvironmentConfiguration -Path $Path
+        [System.IO.File]::WriteAllText($Path + '.new', $updated)
+        Move-Item -LiteralPath ($Path + '.new') -Destination $Path -Force
+    }
+}
+
+function Set-SpigotVanillaAdvancementsDisabled {
+    param([string] $Path)
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        Write-Host "Vanilla advancements will be blocked by the plugin; $Path does not exist yet." -ForegroundColor Yellow
+        return
+    }
+    $lines = [System.Collections.Generic.List[string]]::new()
+    Get-Content -LiteralPath $Path | ForEach-Object { $lines.Add($_) }
+    $section = -1
+    $disabled = -1
+    for ($index = 0; $index -lt $lines.Count; $index++) {
+        if ($lines[$index] -match '^advancements:\s*$') {
+            $section = $index
+            continue
+        }
+        if ($section -ge 0 -and $lines[$index] -match '^\S') {
+            break
+        }
+        if ($section -ge 0 -and $lines[$index] -match '^  disabled:\s*$') {
+            $disabled = $index
+            break
+        }
+    }
+    if ($disabled -lt 0) {
+        throw "Could not find advancements.disabled in $Path."
+    }
+    $listStart = $disabled + 1
+    $listEnd = $listStart
+    while ($listEnd -lt $lines.Count -and $lines[$listEnd] -match '^  - ') {
+        $listEnd++
+    }
+    if ($listEnd -eq $listStart + 1 -and
+            $lines[$listStart] -eq '  - minecraft') {
+        return
+    }
+    while ($listStart -lt $lines.Count -and $lines[$listStart] -match '^  - ') {
+        $lines.RemoveAt($listStart)
+    }
+    $lines.Insert($listStart, '  - minecraft')
+    Backup-EnvironmentConfiguration -Path $Path
+    [System.IO.File]::WriteAllLines($Path + '.new', $lines)
+    Move-Item -LiteralPath ($Path + '.new') -Destination $Path -Force
+}
+
+function Set-AnnihilationServerEnvironment {
+    Write-Step 'Applying Annihilation world restrictions'
+    $paperGlobal = Join-Path $ServerRoot 'config\paper-global.yml'
+    $bukkit = Join-Path $ServerRoot 'bukkit.yml'
+    $spigot = Join-Path $ServerRoot 'spigot.yml'
+
+    Set-YamlScalar -Path $paperGlobal `
+        -Pattern '^(\s{2}enable-nether:\s*).*$' `
+        -Value 'false' `
+        -Description 'Paper misc.enable-nether'
+    Set-YamlScalar -Path $bukkit `
+        -Pattern '^(\s{2}allow-end:\s*).*$' `
+        -Value 'false' `
+        -Description 'Bukkit settings.allow-end'
+    foreach ($category in @(
+        'monsters',
+        'animals',
+        'water-animals',
+        'water-ambient',
+        'water-underground-creature',
+        'axolotls',
+        'ambient')) {
+        Set-YamlScalar -Path $bukkit `
+            -Pattern "^(\s{2}$([regex]::Escape($category)):\s*).*$" `
+            -Value '0' `
+            -Description "Bukkit spawn-limits.$category"
+    }
+    Set-SpigotVanillaAdvancementsDisabled -Path $spigot
+    Write-Host 'Disabled Nether/End loading, vanilla advancements, and natural spawn limits.'
+}
+
 function Assert-ServerNotRunning {
     $properties = Join-Path $ServerRoot 'server.properties'
     if (-not (Test-Path -LiteralPath $properties -PathType Leaf)) {
@@ -335,6 +458,7 @@ try {
     $java = Get-JavaCommand
     $gradle = Get-GradleCommand
     Confirm-Eula
+    Set-AnnihilationServerEnvironment
 
     Invoke-ProjectBuild -Gradle $gradle -Project $PluginProject -DisplayName 'complete Annihilation project'
 

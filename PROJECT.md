@@ -101,11 +101,11 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   Reaper fangs, frost snapshots, bow marks, charge/hold sessions, and GUI state
   all have explicit death, logout, match-end, or disable cleanup.
 - The clean composite build succeeds without compiler warnings on Java 21
-  against Paper `1.21.11-R0.1-SNAPSHOT`. The current plugin suite has 809
-  tests: 807 pass and two obsolete Builder Replication Cache scenarios are
+  against Paper `1.21.11-R0.1-SNAPSHOT`. The current plugin suite has 817
+  tests: 815 pass and two obsolete Builder Replication Cache scenarios are
   explicitly skipped because that controller was removed. The current
-  11,888,998-byte JAR has SHA-256
-  `297558E69BC4D54F2ECEE1E0C7E8DD50B17D5664FFDED2C9516747AA381C8B8C`.
+  11,896,954-byte JAR has SHA-256
+  `F97D4292EBEC055E8E5C58E806A9BB980E59718228B12692BBFFABA56303A322`.
   Every tracked anticheat test and all nine Discord-bot tests also pass.
 - The July 2026 correction adds ability-item-only action-bar presentation with progressive whole-second cooldowns, unique non-merging class-item identities, Tank-only shields, desired-tool block breaking, locked brewing fuel, pre-Phase-3 diamond suppression, phase timing boss bars, concurrent adult bosses, and recent-player damage attribution for effect deaths. Passive equipment, ordinary tools, the Nexus Compass, and starter potions no longer produce class READY/cooldown messages.
 - The follow-up correction makes class selection immediately clean Tinkerer pads and Bard boxes, keeps Spy/Assassin inventories physically intact during viewer-only concealment, repairs repeatable Acrobat recharge, separates Scout casting from its 0.2-second boost cooldown, requires Scout's hook to connect to solid terrain before applying velocity, delays Scorpio pulls by 0.3 seconds, and applies the requested Wizard and Robin Hood timing/mount rules. Existing version-3 configurations migrate only unchanged prior defaults.
@@ -124,6 +124,15 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   End Portal Frame ring and stores its exact 3-by-3 interior. Publishing a
   workshop carries both features into the playable definition and retargets
   their nested world references without changing the isolated boss dimension.
+- A typed server-wide environment policy disables ordinary Nether and End
+  travel/worlds, all vanilla `minecraft` advancements, fire spread and block
+  burning, and automatic hostile/passive creature spawning. Authored team
+  class portals and active boss-entry portals remain functional because their
+  services consume those exact portal locations before ordinary dimension
+  travel is rejected. Plugin/command/spawn-egg creature creation remains
+  available for bosses, the future Witch feature, and administrator testing.
+  `start.bat` also writes the matching Paper, Bukkit, and Spigot startup
+  settings with a one-file backup.
 - Registered-map cloning now uses the same merged definition as active gameplay, so a legacy operator YAML missing newer Defender or Rift anchors still produces a complete draft. Creation validates the full definition before exposing the draft and cleans partial files/worlds after failure instead of reserving an unusable draft ID.
 - Alternative spawn compatibility now defaults to an empty list rather than old bundled coordinates. An operator-published map can safely reuse `siege-1v1` without inheriting spawn points from the original bundled terrain and disabling the plugin during startup validation.
 - The one-click launcher also installs the official WorldEdit 7.3.19 Bukkit artifact from Modrinth after verifying its exact SHA-256 and plugin identity. This is the newest stable Bukkit release explicitly listing Minecraft 1.21.11 that still targets Java 21; WorldEdit 7.4.4 requires Java 25 and is deliberately rejected. WorldEdit remains an external server dependency rather than a committed JAR or a compile-time dependency of the game plugin.

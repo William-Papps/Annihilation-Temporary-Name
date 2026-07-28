@@ -33,3 +33,13 @@ lists Paper 1.21.11 and contains a relocated PacketEvents runtime, so no
 standalone PacketEvents JAR is required. Its ground, air-combo, varied-ping, and
 class-velocity interactions still require a two-player live test before the
 combat profile is considered final.
+
+## Paper environment
+
+The launcher also applies narrow environment settings directly to the server
+root's generated Paper files: Nether loading, End loading, natural spawn
+limits, and the vanilla advancement namespace. Each changed configuration gets
+an `.environment-backup` sidecar before replacement. The plugin independently
+enforces the same runtime policy so hosted deployments that receive only the
+plugin JAR still block travel, advancements, fire spread, and automatic
+creature spawns.
