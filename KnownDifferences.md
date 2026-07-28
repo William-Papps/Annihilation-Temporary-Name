@@ -1,5 +1,21 @@
 # Known Differences and Open Accuracy Decisions
 
+## Multi-game migration boundary
+
+- Milestone 1 provides isolated in-memory instance state and adapts the
+  existing Public match, but the server still exposes only that single match
+  and its one mutable arena world. Creating or routing players into a second
+  Public or Hosted game is deliberately blocked by architecture rather than
+  faked in a shared world. Disposable instance worlds arrive in Milestone 2.
+- The established class framework still supplies the current Public
+  instance's phase object. A separate class runtime bundle per instance is
+  required before concurrent instances can activate kits. No class behavior
+  was changed in Milestone 1.
+- Persistent storage is still YAML schema 3 and the Discord `/stats` contract
+  still represents existing Public totals. Separate Public/Hosted session and
+  player statistics belong to Milestone 8; Hosted play remains inaccessible
+  until that reward/statistics path is safe.
+
 ## Project-owner gameplay overrides (15 July 2026)
 
 - Acrobat Double Jump is 8 seconds; Assassin Leap is 24 seconds; Bard song switching is 12 seconds; Transporter travel remains 0.4 seconds.

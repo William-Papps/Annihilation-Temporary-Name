@@ -109,6 +109,7 @@ the private Discord development-log channel.
 |---|---|
 | [PROJECT.md](PROJECT.md) | Product scope, accuracy policy, current state, and roadmap |
 | [Architecture.md](Architecture.md) | Current technical architecture and extension boundaries |
+| [MultiGameArchitecture.md](MultiGameArchitecture.md) | Audited singleton boundaries and the eight-milestone instance migration contract |
 | [GameplayAudit.md](GameplayAudit.md) | Official non-class gameplay research and implementation status |
 | [RankProgression.md](RankProgression.md) | Rank XP currency boundary, thresholds, rewards, commands, persistence, and verification |
 | [MapWorkshop.md](MapWorkshop.md) | In-game void-world, editable-copy, publication, and activation workflow |

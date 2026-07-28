@@ -48,6 +48,14 @@ The research snapshot was taken on 14–15 July 2026. The primary references are
 
 The existing plugin is a playable prototype, not yet an accurate Shotbow implementation.
 
+- The multi-game migration now has an audited architecture contract and its
+  first foundation milestone. Every registered match carries an explicit
+  Public/Hosted category; the registry enforces unique IDs, mutable worlds and
+  player ownership; phases, teams, Nexus health, kit rules, modifier choices
+  and task scopes are isolated. The existing playable match is registered as a
+  Public instance, and its match reward paths consult a central category
+  policy. Hosted instances are intentionally not player-accessible until
+  disposable world/runtime ownership is implemented in Milestone 2.
 - The repository now has a clean shared-development baseline: generated output, dependencies, private environment state, IDE files, and unrelated projects are excluded; `README.md` is the entry point; `AGENTS.md` defines mandatory agent boundaries; `DEVELOPMENT.md` defines setup/testing/releases; `HANDOFF.md` records subsystem ownership; and pull requests use a validation/deployment checklist.
 - GitHub pushes on any development branch can now publish one plain-language Discord embed per commit through the shared bot identity. The notification contains its branch, author, clickable commit, change size, and changed files; commit bodies provide the explanation and a tested changed-area summary is used as fallback. Administrator-only `/devlog status`, `/devlog test`, and `/devlog announce` commands support configuration checks and manual notices without weakening `/stats`.
 - All 40 official classes now have selectable framework implementations: Civilian, Miner, Archer, Warrior, Healer, Handyman, Mercenary, Scout, Alchemist, Acrobat, Lumberjack, Pyro, Thor, Berserker, Assassin, Immobilizer, Swapper, Succubus, Scorpio, Vampire, Dasher, Tinkerer, Transporter, Bard, Defender, Enchanter, Farmer, Builder, Neptune, Spider, Rift Walker, Robin Hood, Tank, Sniper, Ninja, Hunter, Engineer, Bloodmage, Spy, and Wizard. No selectable class ability remains in the embedded legacy handler.
@@ -128,11 +136,11 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   Reaper fangs, frost snapshots, bow marks, charge/hold sessions, and GUI state
   all have explicit death, logout, match-end, or disable cleanup.
 - The clean composite build succeeds without compiler warnings on Java 21
-  against Paper `1.21.11-R0.1-SNAPSHOT`. The current plugin suite has 817
-  tests: 815 pass and two obsolete Builder Replication Cache scenarios are
+  against Paper `1.21.11-R0.1-SNAPSHOT`. The current plugin suite has 839
+  tests: 837 pass and two obsolete Builder Replication Cache scenarios are
   explicitly skipped because that controller was removed. The current
-  11,896,954-byte JAR has SHA-256
-  `F97D4292EBEC055E8E5C58E806A9BB980E59718228B12692BBFFABA56303A322`.
+  11,970,921-byte JAR has SHA-256
+  `51D6A97B97945F1AB9CEA00359BF3F729636170EB103453A2E1F1953A557749E`.
   Every tracked anticheat test and all nine Discord-bot tests also pass.
 - The July 2026 correction adds ability-item-only action-bar presentation with progressive whole-second cooldowns, unique non-merging class-item identities, Tank-only shields, desired-tool block breaking, locked brewing fuel, pre-Phase-3 diamond suppression, phase timing boss bars, concurrent adult bosses, and recent-player damage attribution for effect deaths. Passive equipment, ordinary tools, the Nexus Compass, and starter potions no longer produce class READY/cooldown messages.
 - The follow-up correction makes class selection immediately clean Tinkerer pads and Bard boxes, keeps Spy/Assassin inventories physically intact during viewer-only concealment, repairs repeatable Acrobat recharge, separates Scout casting from its 0.2-second boost cooldown, requires Scout's hook to connect to solid terrain before applying velocity, delays Scorpio pulls by 0.3 seconds, and applies the requested Wizard and Robin Hood timing/mount rules. Existing version-3 configurations migrate only unchanged prior defaults.

@@ -1,0 +1,415 @@
+package me.jadehypixel.annihilation.game.instance;
+
+import me.jadehypixel.annihilation.game.GamePhaseState;
+import me.jadehypixel.annihilation.team.TeamId;
+
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Aggregate root for all mutable state owned by one match.
+ *
+ * <p>The contained services are created per instance and are never reused by
+ * another instance.</p>
+ */
+public final class GameInstance implements AutoCloseable {
+    private static final Map<GameLifecycleState, Set<GameLifecycleState>> TRANSITIONS = Map.of(
+            GameLifecycleState.PREPARING, EnumSet.of(
+                    GameLifecycleState.LOBBY,
+                    GameLifecycleState.ENDING,
+                    GameLifecycleState.FAILED),
+            GameLifecycleState.LOBBY, EnumSet.of(
+                    GameLifecycleState.COUNTDOWN,
+                    GameLifecycleState.RUNNING,
+                    GameLifecycleState.ENDING,
+                    GameLifecycleState.FAILED),
+            GameLifecycleState.COUNTDOWN, EnumSet.of(
+                    GameLifecycleState.LOBBY,
+                    GameLifecycleState.RUNNING,
+                    GameLifecycleState.ENDING,
+                    GameLifecycleState.FAILED),
+            GameLifecycleState.RUNNING, EnumSet.of(
+                    GameLifecycleState.ENDING,
+                    GameLifecycleState.ABANDONED,
+                    GameLifecycleState.FAILED),
+            GameLifecycleState.ENDING, EnumSet.of(
+                    GameLifecycleState.ENDED,
+                    GameLifecycleState.ABANDONED,
+                    GameLifecycleState.FAILED),
+            GameLifecycleState.ENDED, Set.of(),
+            GameLifecycleState.ABANDONED, Set.of(),
+            GameLifecycleState.FAILED, Set.of());
+
+    private final UUID id;
+    private final String displayId;
+    private final GameCategory category;
+    private final GameRewardPolicy rewardPolicy;
+    private final String mapTemplateId;
+    private final String worldId;
+    private final UUID hostId;
+    private final GamePhaseState phases;
+    private final GameTeamState teams;
+    private final GameNexusState nexuses;
+    private final GameKitRules kitRules;
+    private final GameModifierSet modifiers;
+    private final GameTaskScope tasks;
+    private final Set<UUID> participants = new LinkedHashSet<>();
+    private final Set<UUID> spectators = new LinkedHashSet<>();
+    private final Set<UUID> whitelist = new LinkedHashSet<>();
+    private final Instant createdAt;
+    private GameLifecycleState lifecycle;
+    private GameVisibility visibility;
+    private Instant startedAt;
+    private Instant endedAt;
+    private boolean nextVotingUnlockConsumed;
+
+    private GameInstance(Builder builder) {
+        id = Objects.requireNonNull(builder.id, "id");
+        displayId = requireId(builder.displayId, "displayId");
+        category = Objects.requireNonNull(builder.category, "category");
+        rewardPolicy = GameRewardPolicy.forCategory(category);
+        mapTemplateId = requireId(builder.mapTemplateId, "mapTemplateId");
+        worldId = requireId(builder.worldId, "worldId");
+        hostId = builder.hostId;
+        visibility = Objects.requireNonNull(builder.visibility, "visibility");
+        phases = Objects.requireNonNull(builder.phases, "phases");
+        createdAt = Objects.requireNonNull(builder.createdAt, "createdAt");
+        lifecycle = Objects.requireNonNull(builder.lifecycle, "lifecycle");
+        teams = new GameTeamState(builder.configuredTeams);
+        nexuses = new GameNexusState(builder.configuredTeams, builder.startingNexusHealth);
+        kitRules = new GameKitRules(builder.allKitsUnlocked, builder.bannedKits);
+        modifiers = new GameModifierSet(builder.modifierIds);
+        tasks = new GameTaskScope();
+
+        if (category == GameCategory.PUBLIC) {
+            if (hostId != null) {
+                throw new IllegalArgumentException("Public games cannot have a host");
+            }
+            if (visibility != GameVisibility.PUBLIC) {
+                throw new IllegalArgumentException("Public games must be publicly visible");
+            }
+        } else if (hostId == null) {
+            throw new IllegalArgumentException("Hosted games require a host UUID");
+        }
+    }
+
+    public static Builder builder(GameCategory category) {
+        return new Builder(category);
+    }
+
+    public UUID id() {
+        return id;
+    }
+
+    public String displayId() {
+        return displayId;
+    }
+
+    public GameCategory category() {
+        return category;
+    }
+
+    public GameRewardPolicy rewardPolicy() {
+        return rewardPolicy;
+    }
+
+    public String mapTemplateId() {
+        return mapTemplateId;
+    }
+
+    public String worldId() {
+        return worldId;
+    }
+
+    public Optional<UUID> hostId() {
+        return Optional.ofNullable(hostId);
+    }
+
+    public synchronized GameLifecycleState lifecycle() {
+        return lifecycle;
+    }
+
+    public synchronized GameVisibility visibility() {
+        return visibility;
+    }
+
+    public synchronized void setVisibility(GameVisibility visibility) {
+        if (category != GameCategory.HOSTED) {
+            throw new IllegalStateException("Only Hosted games can change visibility");
+        }
+        requireMutableLobby();
+        this.visibility = Objects.requireNonNull(visibility, "visibility");
+    }
+
+    public GamePhaseState phases() {
+        return phases;
+    }
+
+    public GameTeamState teams() {
+        return teams;
+    }
+
+    public GameNexusState nexuses() {
+        return nexuses;
+    }
+
+    public GameKitRules kitRules() {
+        return kitRules;
+    }
+
+    public GameModifierSet modifiers() {
+        return modifiers;
+    }
+
+    public GameTaskScope tasks() {
+        return tasks;
+    }
+
+    public Instant createdAt() {
+        return createdAt;
+    }
+
+    public synchronized Optional<Instant> startedAt() {
+        return Optional.ofNullable(startedAt);
+    }
+
+    public synchronized Optional<Instant> endedAt() {
+        return Optional.ofNullable(endedAt);
+    }
+
+    public synchronized void transitionTo(GameLifecycleState next, Instant now) {
+        GameLifecycleState checkedNext = Objects.requireNonNull(next, "next");
+        Instant checkedNow = Objects.requireNonNull(now, "now");
+        if (checkedNext == lifecycle) {
+            return;
+        }
+        if (!TRANSITIONS.get(lifecycle).contains(checkedNext)) {
+            throw new IllegalStateException(
+                    "Invalid game lifecycle transition " + lifecycle + " -> " + checkedNext);
+        }
+        lifecycle = checkedNext;
+        if (checkedNext == GameLifecycleState.RUNNING && startedAt == null) {
+            startedAt = checkedNow;
+        }
+        if (checkedNext.terminal()) {
+            endedAt = checkedNow;
+            tasks.close();
+        }
+    }
+
+    synchronized void addParticipant(UUID playerId) {
+        requireNotTerminal();
+        UUID checked = Objects.requireNonNull(playerId, "playerId");
+        spectators.remove(checked);
+        participants.add(checked);
+    }
+
+    synchronized void addSpectator(UUID playerId) {
+        requireNotTerminal();
+        UUID checked = Objects.requireNonNull(playerId, "playerId");
+        participants.remove(checked);
+        teams.remove(checked);
+        spectators.add(checked);
+    }
+
+    synchronized void removePlayer(UUID playerId) {
+        UUID checked = Objects.requireNonNull(playerId, "playerId");
+        participants.remove(checked);
+        spectators.remove(checked);
+        teams.remove(checked);
+    }
+
+    public synchronized Set<UUID> participants() {
+        return Set.copyOf(participants);
+    }
+
+    public synchronized Set<UUID> spectators() {
+        return Set.copyOf(spectators);
+    }
+
+    public synchronized void allow(UUID playerId) {
+        requireHosted();
+        whitelist.add(Objects.requireNonNull(playerId, "playerId"));
+    }
+
+    public synchronized void disallow(UUID playerId) {
+        requireHosted();
+        whitelist.remove(Objects.requireNonNull(playerId, "playerId"));
+    }
+
+    public synchronized Set<UUID> whitelist() {
+        return Set.copyOf(whitelist);
+    }
+
+    public synchronized boolean canView(UUID playerId, boolean bypass) {
+        Objects.requireNonNull(playerId, "playerId");
+        return visibility == GameVisibility.PUBLIC
+                || bypass
+                || Objects.equals(hostId, playerId)
+                || whitelist.contains(playerId);
+    }
+
+    public synchronized boolean consumeNextVotingUnlock() {
+        if (category != GameCategory.PUBLIC) {
+            throw new IllegalStateException("Hosted games cannot unlock Public voting");
+        }
+        if (nextVotingUnlockConsumed) {
+            return false;
+        }
+        nextVotingUnlockConsumed = true;
+        return true;
+    }
+
+    public synchronized boolean nextVotingUnlockConsumed() {
+        return nextVotingUnlockConsumed;
+    }
+
+    @Override
+    public void close() {
+        try {
+            tasks.close();
+        } finally {
+            synchronized (this) {
+                participants.clear();
+                spectators.clear();
+                whitelist.clear();
+                teams.clear();
+            }
+        }
+    }
+
+    private void requireHosted() {
+        if (category != GameCategory.HOSTED) {
+            throw new IllegalStateException("This operation requires a Hosted game");
+        }
+    }
+
+    private void requireMutableLobby() {
+        if (lifecycle != GameLifecycleState.PREPARING
+                && lifecycle != GameLifecycleState.LOBBY) {
+            throw new IllegalStateException(
+                    "Game settings are locked in lifecycle " + lifecycle);
+        }
+    }
+
+    private void requireNotTerminal() {
+        if (lifecycle.terminal()) {
+            throw new IllegalStateException("Cannot add players to a terminal game");
+        }
+    }
+
+    private static String requireId(String value, String name) {
+        String checked = Objects.requireNonNull(value, name).trim();
+        if (checked.isEmpty() || !checked.matches("[A-Za-z0-9._-]+")) {
+            throw new IllegalArgumentException(
+                    name + " must use letters, digits, '.', '_' or '-'");
+        }
+        return checked;
+    }
+
+    public static final class Builder {
+        private final GameCategory category;
+        private UUID id = UUID.randomUUID();
+        private String displayId;
+        private String mapTemplateId;
+        private String worldId;
+        private UUID hostId;
+        private GameVisibility visibility = GameVisibility.PUBLIC;
+        private GamePhaseState phases = new GamePhaseState();
+        private Set<TeamId> configuredTeams = EnumSet.of(TeamId.RED, TeamId.BLUE);
+        private int startingNexusHealth = 75;
+        private boolean allKitsUnlocked;
+        private Set<me.jadehypixel.annihilation.classes.ClassId> bannedKits = Set.of();
+        private Set<String> modifierIds = Set.of();
+        private Instant createdAt = Instant.now();
+        private GameLifecycleState lifecycle = GameLifecycleState.PREPARING;
+
+        private Builder(GameCategory category) {
+            this.category = Objects.requireNonNull(category, "category");
+        }
+
+        public Builder id(UUID id) {
+            this.id = Objects.requireNonNull(id, "id");
+            return this;
+        }
+
+        public Builder displayId(String displayId) {
+            this.displayId = displayId;
+            return this;
+        }
+
+        public Builder mapTemplateId(String mapTemplateId) {
+            this.mapTemplateId = mapTemplateId;
+            return this;
+        }
+
+        public Builder worldId(String worldId) {
+            this.worldId = worldId;
+            return this;
+        }
+
+        public Builder hostId(UUID hostId) {
+            this.hostId = hostId;
+            return this;
+        }
+
+        public Builder visibility(GameVisibility visibility) {
+            this.visibility = Objects.requireNonNull(visibility, "visibility");
+            return this;
+        }
+
+        public Builder phases(GamePhaseState phases) {
+            this.phases = Objects.requireNonNull(phases, "phases");
+            return this;
+        }
+
+        public Builder configuredTeams(Set<TeamId> configuredTeams) {
+            this.configuredTeams = Set.copyOf(Objects.requireNonNull(
+                    configuredTeams, "configuredTeams"));
+            return this;
+        }
+
+        public Builder startingNexusHealth(int startingNexusHealth) {
+            this.startingNexusHealth = startingNexusHealth;
+            return this;
+        }
+
+        public Builder allKitsUnlocked(boolean allKitsUnlocked) {
+            this.allKitsUnlocked = allKitsUnlocked;
+            return this;
+        }
+
+        public Builder bannedKits(
+                Set<me.jadehypixel.annihilation.classes.ClassId> bannedKits) {
+            this.bannedKits = Set.copyOf(Objects.requireNonNull(
+                    bannedKits, "bannedKits"));
+            return this;
+        }
+
+        public Builder modifierIds(Set<String> modifierIds) {
+            this.modifierIds = Set.copyOf(Objects.requireNonNull(
+                    modifierIds, "modifierIds"));
+            return this;
+        }
+
+        public Builder createdAt(Instant createdAt) {
+            this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
+            return this;
+        }
+
+        public Builder lifecycle(GameLifecycleState lifecycle) {
+            this.lifecycle = Objects.requireNonNull(lifecycle, "lifecycle");
+            return this;
+        }
+
+        public GameInstance build() {
+            return new GameInstance(this);
+        }
+    }
+}

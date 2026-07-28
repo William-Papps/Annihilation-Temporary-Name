@@ -1,5 +1,20 @@
 # Implementation Plan
 
+## Multi-game migration
+
+The owner-approved eight-milestone migration is specified in
+`MultiGameArchitecture.md`.
+
+Milestone 1 is implemented: explicit Public/Hosted categories and reward
+policies, the `GameInstance` aggregate, registry/world/player uniqueness,
+isolated teams/Nexuses/phases/kit bans/modifiers, instance task scopes, and an
+adapter that places the existing Public match behind the new boundary. Focused
+tests prove the required state and task isolation. No Hosted game is exposed
+until Milestone 2 supplies isolated runtime worlds.
+
+Next is Milestone 2: a validated map-template registry, per-instance disposable
+world copies, load/unload ownership, bounded deletion and creation rollback.
+
 ## Shadow anticheat milestone
 
 Completed and build-verified in the separate anticheat project: live deterministic movement/packet routing, evidence accumulation/persistence, replay references, permission-gated Adventure alerts, inspection commands, aggregation/spam controls, and a generic Discord event feed consumed by the existing bot. The game publishes class/team/phase/match context through the optional typed API. Enforcement remains intentionally absent.

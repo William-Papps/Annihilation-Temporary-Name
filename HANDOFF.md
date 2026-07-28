@@ -25,6 +25,7 @@ or after merging a milestone.
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
+| Multi-game instance migration | `codex/multi-game-m1` | Milestone 1 instance/category/reward/ownership foundation and existing Public-match adapter implemented; 53-task clean build and 839-test suite pass, live Paper validation pending | Continue with isolated map-template world copies; do not expose Hosted games in the shared arena |
 | Map package/import/validation | `codex/map-protection-boxes` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, legacy-map clone recovery, and named map-wide full-height protection footprints implemented; live map-edit/protection playtest pending | Coordinate map schema additions with lobby/match owner |
 | Isolated boss arena, portals, rewards, and stash | `codex/boss-loot-items` | Boss-loot milestone complete: fixed boss identities, typed 37-item registry, one-choice Boss Buff shop, fixed Legendary pools/catalogue, and executable item abilities; live multiplayer verification pending | Extend through `BossFactory`, `BossItemRuntime`, and registry definitions; final boss AI/maps remain deliberately deferred |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
@@ -44,6 +45,11 @@ or after merging a milestone.
 
 ## Recently completed
 
+- Added the explicit Public/Hosted game-instance domain, unique instance/world/
+  player registry, isolated phase/team/Nexus/kit/modifier/task state, central
+  reward policy, and the existing Public-match compatibility adapter. The
+  warning-enabled 53-task clean composite build passes all 839 plugin tests
+  (837 passing and two intentional Builder skips).
 - Added one typed environment policy for disabled Nether/End dimensions,
   vanilla advancements, fire spread, and natural hostile/passive spawning.
   Portal exceptions are location-specific, explicit creature sources remain

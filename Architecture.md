@@ -1,5 +1,35 @@
 # Architecture
 
+## Game-instance boundary
+
+`game.instance` is the match-domain foundation for the multi-game migration.
+`GameInstance` is one aggregate with an explicit `PUBLIC` or `HOSTED` category,
+lifecycle, map/world identity, host and visibility, phase state, participants,
+spectators, team assignments, per-team Nexus health, kit rules, modifier IDs,
+instance whitelist, timestamps, Phase-3 voting unlock and task scope.
+
+`GameInstanceManager` is the only registry and player-ownership index. It
+rejects duplicate UUIDs/display IDs, refuses to register two games against one
+mutable world, and prevents one player belonging to two games. Removing a game
+clears all indexes and closes only that game's `GameTaskScope`.
+
+`GameRewardPolicy` is derived only from the explicit category. Public games
+permit rank XP, kit XP, progression and Public statistics. Hosted games deny
+all persistent rewards and select Hosted statistics. Current kill, Nexus,
+repair, win and class kit-XP entry points consult the owning player's policy.
+Administrator XP remains a separate explicit command path.
+
+The current playable match is registered as one Public instance. Its lifecycle
+replaces the former plugin `roundState` field; Nexus health and team ownership
+are instance state; and countdown, phase, boss and end tasks are registered to
+its scope. The established class framework's phase object is attached to that
+instance so kit behavior is unchanged. This is a compatibility adapter, not a
+claim of concurrent-game support: Milestone 2 must supply a unique disposable
+world and runtime service bundle before additional instances are exposed.
+
+The complete audit, invariants and milestone boundaries are in
+`MultiGameArchitecture.md`.
+
 ## Portal, boss, reward, and stash boundary
 
 The boss milestone adds connected services without introducing a second match,
