@@ -24,7 +24,7 @@ public final class CommonLoadoutFactory {
                         "minecraft:compass",
                         1,
                         "Nexus Compass",
-                        ClassItemPolicy.standardSoulbound()),
+                        ClassItemPolicy.utilitySoulbound()),
                 new InventoryPosition(8)));
         entries.add(equipment(classId, "helmet", "minecraft:leather_helmet", "Leather Cap",
                 EquipmentPosition.EquipmentSlot.HEAD));

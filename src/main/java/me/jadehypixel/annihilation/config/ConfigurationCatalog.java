@@ -32,7 +32,7 @@ public final class ConfigurationCatalog {
 
     public static List<ConfigurationFileSpec> standardFiles() {
         List<ConfigurationFileSpec> files = new ArrayList<>();
-        files.add(new ConfigurationFileSpec("config.yml", 4, ReloadCategory.RESTART));
+        files.add(new ConfigurationFileSpec("config.yml", 6, ReloadCategory.RESTART));
         files.add(file("messages.yml", ReloadCategory.LIVE));
         files.add(file("theme.yml", ReloadCategory.LIVE));
         files.add(file("gameplay.yml", ReloadCategory.NEXT_MATCH));
@@ -44,7 +44,7 @@ public final class ConfigurationCatalog {
         files.add(file("progression.yml", ReloadCategory.LIVE));
         files.add(file("shops.yml", ReloadCategory.NEXT_APPLICATION));
         files.add(file("maps.yml", ReloadCategory.RESTART));
-        files.add(file("maps/coastal.yml", ReloadCategory.RESTART));
+        files.add(file("maps/siege-1v1.yml", ReloadCategory.RESTART));
         for (ClassId classId : OfficialClassIds.ALL) {
             files.add(file("classes/" + classId.value() + ".yml", ReloadCategory.NEXT_APPLICATION));
         }

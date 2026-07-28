@@ -2,22 +2,23 @@
 
 ## Local layout
 
-The plugin currently compiles against the separate anticheat API using a Gradle
-composite build. Both repositories must be siblings:
+The game plugin and anticheat are one shared repository. Gradle consumes the
+tracked anticheat API through an in-repository composite build:
 
 ```text
-Minecraft/
-├── AnnihilationPlugin/
-└── AnnihilationAnticheat/
+AnnihilationPlugin/
+├── anticheat/
+├── discord-bot/
+└── src/
 ```
 
 Do not commit machine-specific absolute paths. `settings.gradle` resolves the
-anticheat through `../AnnihilationAnticheat`.
+anticheat through `anticheat/`.
 
 ## Toolchain
 
 - 64-bit Java 21
-- Gradle 9.x
+- Included Gradle wrapper (or Gradle 9.x)
 - Git
 - Node.js 18+ for the Discord bot
 - A stable Paper 1.21.11 server for manual verification
@@ -37,11 +38,10 @@ npm --version
 git clone https://github.com/William-Papps/Annihilation-Temporary-Name.git AnnihilationPlugin
 cd AnnihilationPlugin
 git switch main
-gradle clean build --console=plain --warning-mode=all
+.\gradlew.bat clean build --console=plain --warning-mode=all
 ```
 
-Obtain the separate anticheat repository from the project owner and place it in
-the sibling location before running Gradle.
+No second source checkout is required.
 
 The Discord bot is optional for plugin development:
 
@@ -73,7 +73,7 @@ gameplay feature, prefer separate buildable commits.
 Run focused tests while developing. Before pushing:
 
 ```powershell
-gradle clean build --console=plain --warning-mode=all
+.\gradlew.bat clean build --console=plain --warning-mode=all
 cd discord-bot
 npm ci
 npm test
@@ -112,7 +112,7 @@ Build releases only from an up-to-date `main`:
 ```powershell
 git switch main
 git pull --ff-only
-gradle clean build --console=plain --warning-mode=all
+.\gradlew.bat clean build --console=plain --warning-mode=all
 ```
 
 Then:
@@ -121,12 +121,25 @@ Then:
 2. Stop Paper completely.
 3. Remove the previous Annihilation plugin JAR.
 4. Upload the new JAR from `build/libs/`.
-5. Upload the separate anticheat JAR only when that project changed.
-6. Keep PacketEvents installed when the anticheat requires it.
-7. Start Paper normally; do not use `/reload`.
-8. Review startup logs, configuration migration messages, map validation, class
+5. When the anticheat changes, upload its `anticheat-bridge` JAR and the pinned
+   official GrimAC 2.3.73 JAR.
+6. For the pre-1.9 combat deployment, install official OldCombatMechanics
+   2.5.1 and upload `server-config/OldCombatMechanics/config.yml` to
+   `plugins/OldCombatMechanics/config.yml`.
+7. Install official KnockbackSync 1.3.6-dev-b141 and upload
+   `server-config/KnockbackSync/config.yml` to
+   `plugins/KnockbackSync/config.yml`. Do not add a standalone PacketEvents
+   JAR; the selected full KnockbackSync artifact contains its relocated
+   dependency.
+8. Install official WorldEdit 7.3.19 when administrators need the in-game map
+   workshop. The local launcher installs the checksum-pinned Bukkit artifact;
+   hosted servers require the same WorldEdit JAR to be uploaded separately.
+9. Remove the legacy project-anticheat and standalone PacketEvents JARs; the
+   pinned Grim Bukkit artifact contains its own packet library.
+10. Start Paper normally; do not use `/reload`.
+11. Review startup logs, configuration migration messages, map validation, class
    registration, and Discord/anticheat connectivity.
-9. Retain the previous known-good JAR for rollback.
+12. Retain the previous known-good JAR for rollback.
 
 Uploading the Paper plugin JAR does not update the Node Discord bot. Deploy bot
 source separately and restart its Node process when `discord-bot/` changes.
@@ -137,6 +150,10 @@ GitHub commit announcements continue independently through GitHub Actions.
 Tracked files under `src/main/resources` are packaged defaults. Live files under
 `plugins/AnnihilationPlugin` belong to the hosted server and must not be copied
 back into source without review.
+
+Canonical third-party plugin settings under `server-config/` are deployed
+separately from the Annihilation JAR. The local launcher overwrites their live
+counterparts so shared changes are explicit and reviewable.
 
 When adding configuration:
 
@@ -149,6 +166,6 @@ When adding configuration:
 ## Common build problem
 
 If Gradle reports that `dev.annihilation.anticheat:anticheat-api` cannot be
-resolved, confirm that the sibling `AnnihilationAnticheat` repository exists and
-contains its `anticheat-api` included build. Do not replace the dependency with
+resolved, confirm that `anticheat/anticheat-api` exists in the clone and that
+`settings.gradle` still includes `anticheat`. Do not replace the dependency with
 an arbitrary downloaded JAR.

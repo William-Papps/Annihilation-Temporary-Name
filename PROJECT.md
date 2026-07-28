@@ -1,8 +1,33 @@
 # AnnihilationPlugin
 
-## Shadow anticheat correction milestone
+## Anticheat reporting and targeted prevention
 
-The separate `AnnihilationAnticheat` project consumes ordered movement, client attack, digging, and held-slot observations in hard-locked SHADOW mode. It now maturity-gates every check, suppresses experimental staff/Discord alerts by default, captures sanitized calibration traces, maintains bounded player combat history, and uses Paper's version-specific break-progress API for an ordered mining state machine. This plugin publishes class/team/phase/match context, exact accepted player teleports and velocities, and exact infinite-resource replacement actions through the optional typed API. Automatic kicks, bans, setbacks, and punishment commands remain disabled. No check is shadow-validated. See `../AnnihilationAnticheat/CorrectionMilestoneReport.md`, `MovementFalsePositiveAudit.md`, and `KnownLimitations.md` before interpreting evidence.
+The tracked `anticheat/` project now has a production-candidate
+bridge around pinned GrimAC 2.3.73. It observes only Grim's exact `Simulation`,
+`Reach`, and `FastBreak` flags. Movement remains report-only; Reach and
+FastBreak use Grim's compensated packet cancellation when enabled. Every Grim
+command, kick, ban, webhook, proxy alert, and setback remains cancelled. Packet
+modification stays denied for every other check. The former custom PacketEvents
+detector remains as research source but is no longer deployed.
+Real Discord detections begin at `MEDIUM`. Movement additionally has to reach a
+decaying evidence score of 16, roughly four to five closely grouped invalid
+findings,
+which keeps isolated observations in local evidence instead of notifying
+Discord. Discord embeds use plain-language movement, reach, and fast-breaking
+descriptions with only the player, match context, location, severity, evidence
+summary, and shared event ID.
+In-game staff alerts use the same plain-language activity names and state the
+severity directly. Every raw finding is still persisted, while sustained
+findings are combined into a first alert and one grouped summary instead of
+flooding staff chat.
+
+This plugin continues to publish class, team, phase, match, exact accepted
+teleports and velocities, and exact infinite-resource replacement actions
+through the optional typed API. Applicable player-specific actions suppress
+only their matching detection family. There are no kicks, bans, movement
+setbacks, or punishment commands. Private cheat-client and full-match
+calibration remain incomplete; see `anticheat/DeploymentGuide.md`,
+`anticheat/CheckAllowlist.md`, and `anticheat/TestingMatrix.md`.
 
 AnnihilationPlugin is a Paper reimplementation of Shotbow's Annihilation. The project aims to reproduce the current official game and all 40 current classes as closely as Paper permits, while keeping class behavior isolated, configurable, testable, and easy to extend.
 
@@ -28,11 +53,97 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
 - All 40 official classes now have selectable framework implementations: Civilian, Miner, Archer, Warrior, Healer, Handyman, Mercenary, Scout, Alchemist, Acrobat, Lumberjack, Pyro, Thor, Berserker, Assassin, Immobilizer, Swapper, Succubus, Scorpio, Vampire, Dasher, Tinkerer, Transporter, Bard, Defender, Enchanter, Farmer, Builder, Neptune, Spider, Rift Walker, Robin Hood, Tank, Sniper, Ninja, Hunter, Engineer, Bloodmage, Spy, and Wizard. No selectable class ability remains in the embedded legacy handler.
 - None yet satisfies every completion criterion in [ImplementedClasses.md](ImplementedClasses.md); Civilian has the common Nexus Compass behavior for configured targets and Paper-facing interaction coverage, but is awaiting four-team map integration and manual multiplayer verification.
 - Most production logic is held in one `AnnihilationPlugin` class, including game flow, item creation, storage, commands, teams, cosmetics, resource regeneration, and HTTP stat submission.
-- The game currently supports Red and Blue only and one bundled Coastal layout. The first map-definition layer now supplies the verified Coastal identity, world, center, playable bounds, Y=115 build cap, Red/Blue spawns, Nexuses, protection regions, and generated Nexus POIs. Startup installs the immutable template into the dedicated `annihilation_coastal` world, validates every configured team anchor, and warns that Yellow/Green are not yet verified instead of inventing their coordinates. Resource nodes, shops, furnaces, portals, Witch/boss anchors, and the missing teams remain audit backlog.
+- The game currently supports Red and Blue only and uses the owner-supplied Siege 1v1 arena in place of Coastal. The map bundle contains only the two required Anvil regions and verified Red/Blue spawn markers, End Stone Nexuses, protection regions, center/diamond marker, bounds, build cap, and paired boss-portal structures. Startup installs it into `annihilation_siege_1v1`, verifies actual End Stone Nexus blocks and spawn support, and migrates an unchanged Coastal selection after creating a configuration backup. The "Siege 1v1" name is owner-supplied and is not represented as an official Shotbow map revision.
+- The one-click launcher pins OldCombatMechanics 2.5.1 and KnockbackSync 1.3.6-dev-b141, verifies both official artifacts by SHA-256, and deploys matching tracked configuration. OCM owns the base pre-1.9 damage, blocking, and knockback profile; KnockbackSync applies ping-aware vertical synchronization to direct player melee. The selected KnockbackSync build is an upstream alpha explicitly published for Paper 1.21.11, so two-player latency and class-velocity testing remains required. Automatic updates are disabled so reviewed combat behavior cannot silently drift.
 - Operators can grant immediately persisted local kit-purchase currency with `/givexp <player> <amount>` or `/addxp`; other senders are denied by `annihilation.admin.givexp`.
-- The clean build succeeds without compiler warnings on Java 21 against Paper `1.21.11-R0.1-SNAPSHOT`. The current suite has 691 tests across 214 suites: 689 pass and two obsolete Builder Replication Cache scenarios are explicitly skipped because that controller was removed. Stable Paper 1.21.11 build 132 also migrated an existing Transporter default from 5 seconds to 0.4 seconds, registered both XP command labels, loaded Coastal, and initialized the 40-entry registry without plugin errors or exceptions.
-- The July 2026 correction adds held-class-item action-bar/cooldown presentation, unique non-merging class-item identities, Tank-only shields, desired-tool block breaking, locked brewing fuel, pre-Phase-3 diamond suppression, phase timing boss bars, concurrent adult bosses, and recent-player damage attribution for effect deaths.
+- Arena builders can create restart-safe Weapons and Brewing shop signs with
+  `/shopwand <weapons|brewing>`. The sign and wand identities use plugin-owned
+  persistent data rather than visible text. During a running match, team
+  participants can buy the audited stock with physical Gold Ingots; the
+  Phase-5 Netherite Sword consumes Diamonds. Shop inventories use internal
+  holders, hide gated entries until the existing phase state unlocks them, and
+  apply payment plus reward as one simulated storage transaction so a full
+  inventory is never charged.
+- Team base class portals, boss entry portals, boss-world anchors, the
+  match-scoped boss director, boss-specific Legendary pools, team Boss Buff
+  claims, and a generic temporary item stash now have separate production
+  services. Team portals wait for the native Nether-portal warm-up and replace
+  only positively tagged starter items when a class is changed; earned gear,
+  player state, and superior equipped armor remain untouched. Boss encounters
+  support exactly The Wither, Celariel, and Firwen, one active encounter,
+  Phase-4 activation, deterministic damage attribution, exact portal
+  restoration, configurable cooldown/return timings, and safe
+  `CONFIGURATION_BLOCKED` behavior until the isolated boss world, two enabled
+  portal entrances, and required anchors are authored. The Wither is the only
+  Wither placeholder and only its tagged
+  block changes, spawn/projectile explosions, and projectiles lose terrain
+  effects; ordinary server Withers remain untouched. Administrators can use
+  `/bossadmin forcespawn <the_wither|celariel|firwen>` at their current
+  location while an ordinary automatic encounter remains configuration-blocked.
+- Operators configure these features with `/portalwand class <team>`,
+  `/bosswand portal 1`, `/bosswand portal 2`, `/bosswand arena create`, the
+  five boss-world anchor forms of `/bosswand`, and `/bosswand status`.
+  Workshop draft IDs can be supplied to boss-world anchor commands so a clone
+  can own its arena destination before publication. The physical claim star now
+  gives every eligible online
+  teammate one unique, match-bound Boss Buff token; overflow uses `/stash` for
+  three minutes. A token opens the fixed 54-slot Boss Shop and is consumed only
+  after one complete factory-created reward has been inserted and its UUID
+  atomically marked redeemed. `/bossloot` is a fixed read-only 45-slot
+  catalogue, supports the three active-boss filters, and
+  `/bossloot give <player> <legendary-id>` is the factory-backed admin test
+  path. The former arbitrary YAML loot editors and placeholder Boss Buff item
+  have been removed.
+- The boss-item registry contains all 16 normal Boss Shop rewards and all 21
+  requested Legendary items. Equal-weight active pools contain five The Wither
+  items, five Celariel items, and four Firwen items. Six Tarus items and
+  Detonator's Mark from Easter Bunny remain catalogue/admin-test entries only;
+  neither legacy source is a spawnable boss. Item identity, token provenance,
+  and controlled projectiles use persistent data rather than names or
+  materials. Player/item/ability cooldown keys survive hand, slot, copy, and
+  relog changes for the match. Owned potion effects, Wither Shot entities,
+  Reaper fangs, frost snapshots, bow marks, charge/hold sessions, and GUI state
+  all have explicit death, logout, match-end, or disable cleanup.
+- The clean composite build succeeds without compiler warnings on Java 21
+  against Paper `1.21.11-R0.1-SNAPSHOT`. The current plugin suite has 817
+  tests: 815 pass and two obsolete Builder Replication Cache scenarios are
+  explicitly skipped because that controller was removed. The current
+  11,896,954-byte JAR has SHA-256
+  `F97D4292EBEC055E8E5C58E806A9BB980E59718228B12692BBFFABA56303A322`.
+  Every tracked anticheat test and all nine Discord-bot tests also pass.
+- The July 2026 correction adds ability-item-only action-bar presentation with progressive whole-second cooldowns, unique non-merging class-item identities, Tank-only shields, desired-tool block breaking, locked brewing fuel, pre-Phase-3 diamond suppression, phase timing boss bars, concurrent adult bosses, and recent-player damage attribution for effect deaths. Passive equipment, ordinary tools, the Nexus Compass, and starter potions no longer produce class READY/cooldown messages.
 - The follow-up correction makes class selection immediately clean Tinkerer pads and Bard boxes, keeps Spy/Assassin inventories physically intact during viewer-only concealment, repairs repeatable Acrobat recharge, separates Scout casting from its 0.2-second boost cooldown, requires Scout's hook to connect to solid terrain before applying velocity, delays Scorpio pulls by 0.3 seconds, and applies the requested Wizard and Robin Hood timing/mount rules. Existing version-3 configurations migrate only unchanged prior defaults.
+- The latest playtest correction makes any enemy main-hand right-click destroy the full Transporter connection even through a previously cancelled protected-block interaction, allows ordinary `/kill` while only one endpoint exists, guarantees the resulting death removes that endpoint, and charges Enchanting Table uses from the complete displayed pre-enchant level requirement.
+- Scout now uses a configurable owner-calibrated grapple profile with displacement-based horizontal pull, low baseline lift, an additional upward-anchor-only term, retained sprint-jump momentum, and a total-speed clamp. The latest tuning reduces horizontal pull from `0.28` to `0.26` and adds `0.06` lift per block an anchor is above the player. Paper-confirmed terrain pulls no longer depend on a brittle adjacent-full-block scan, while a bounded solid-contact sampler records a touch before the hook visibly settles and still rejects reels that never reach terrain.
+- Successful Scout and Transporter interactions no longer emit redundant action-bar confirmations. Restriction, cooldown, error, command-result, and portal-destruction notifications remain because they communicate actionable state.
+- Scout's Grapple is excluded from held READY/progressive cooldown presentation, and a reel attempted during its near-instant 0.2-second cooldown now fails silently. The five-second combat-lock rejection remains visible because it materially prevents use.
+- The directional Scout build migrated a schema-5 runtime copy to schema 6, verified `0.26` horizontal and `0.06` upward-only bonus values on disk, initialized all 40 classes on isolated Paper 1.21.11 without failure log entries, and shut down cleanly through authenticated RCON.
+- Scout contact now follows collision geometry: full 1×1×1 blocks accept only top/bottom faces, while partial shapes such as fences retain side grappling. Retained movement momentum can no longer oppose the hook's horizontal direction, and directly overhead anchors discard horizontal drift instead of launching the player backward.
+- Paper exposes block collision boxes in block-local coordinates. The Scout adapter now translates them into world coordinates before contact-distance and face checks, repairing the live-server failure that the earlier MockBukkit geometry did not reproduce.
+- Operators can configure the active arena in game with `/annimap`: four numbered safe spawn points per team, dedicated Defender warp spawns, authored Rift Walker enemy-territory landings, and Nexus blocks selected with a tagged stick. Match start and respawn select uniformly from the team's configured spawn points. Red/Blue shorthand commands such as `/setredspawn 2`, `/setreddefspawn`, and `/setredrift` call the same editor. Changes are validated, saved atomically to the active `maps/<id>.yml`, backed up with a ten-version retention limit, and applied immediately without creating a second map store.
+- Operators can now create an entirely void two- or four-team workshop world, clone any registered map into an isolated admin copy, replace a workshop's terrain from a registered template, edit it with WorldEdit, and publish the unloaded world as an operator-owned playable map. Publication strips player data, writes the template/map registry atomically with bounded backups, validates the complete configuration candidate, and never mutates the currently running arena. Moving a Nexus with the selector translates that team's existing protection box with it. Activation is explicit and takes effect only after a clean restart.
+- Portal wands now recognize workshop drafts as first-class edit targets.
+  `/portalwand class <team>` stores the complete connected Nether Portal for
+  that team, while `/bosswand portal <id>` accepts any block inside one valid
+  End Portal Frame ring and stores its exact 3-by-3 interior. Publishing a
+  workshop carries both features into the playable definition and retargets
+  their nested world references without changing the isolated boss dimension.
+- A typed server-wide environment policy disables ordinary Nether and End
+  travel/worlds, all vanilla `minecraft` advancements, fire spread and block
+  burning, and automatic hostile/passive creature spawning. Authored team
+  class portals and active boss-entry portals remain functional because their
+  services consume those exact portal locations before ordinary dimension
+  travel is rejected. Plugin/command/spawn-egg creature creation remains
+  available for bosses, the future Witch feature, and administrator testing.
+  `start.bat` also writes the matching Paper, Bukkit, and Spigot startup
+  settings with a one-file backup.
+- Registered-map cloning now uses the same merged definition as active gameplay, so a legacy operator YAML missing newer Defender or Rift anchors still produces a complete draft. Creation validates the full definition before exposing the draft and cleans partial files/worlds after failure instead of reserving an unusable draft ID.
+- Alternative spawn compatibility now defaults to an empty list rather than old bundled coordinates. An operator-published map can safely reuse `siege-1v1` without inheriting spawn points from the original bundled terrain and disabling the plugin during startup validation.
+- The one-click launcher also installs the official WorldEdit 7.3.19 Bukkit artifact from Modrinth after verifying its exact SHA-256 and plugin identity. This is the newest stable Bukkit release explicitly listing Minecraft 1.21.11 that still targets Java 21; WorldEdit 7.4.4 requires Java 25 and is deliberately rejected. WorldEdit remains an external server dependency rather than a committed JAR or a compile-time dependency of the game plugin.
+- The exact collision-shape build loads all 40 classes on isolated Paper 1.21.11 without failure log entries and shuts down through authenticated RCON with every dimension saved.
+- The regression build migrated a real stale Scout class-file profile to root schema 5/bundle schema 3, loaded all 40 classes on isolated Paper 1.21.11 without Scout configuration warnings or failure log entries, verified the corrected `0.04`/`0.0167`/`0.15` values on disk, and shut down through authenticated RCON with all dimensions saved.
+- A complete private-server Rank Progression subsystem now keeps permanent `long` Rank XP separate from spendable kit XP and Minecraft experience. It provides 22 ordered ranks through Annihilator, `/rank`, offline `/rank <player>`, `/rankadmin`, rank-up events/presentation, schema-3 `rank_xp` persistence, rank-based class access, and match-scoped kill/assist/defence/Nexus/activity/result rewards with repeat and cap protection. The owner-specified ladder is documented separately from official Shotbow account XP.
+- The rank milestone passes the warning-enabled clean composite build and all 730 Java tests, plus all nine Discord-bot tests. An isolated Paper 1.21.11 smoke loaded all 40 classes, reused Siege 1v1, registered `/rank` and `/rankadmin`, migrated a copy of real schema-2 player data, retained its 9,505,015 kit XP while adding 500 Rank XP, then loaded that offline Novice II profile after restart. Every boot saved and shut down cleanly through authenticated RCON with no error, severe, or exception log entries. Live multiplayer reward and presentation scenarios remain.
 
 The authored codebase was read in full before planning. Generated Gradle output, downloaded dependencies, JavaScript dependencies, and secrets were deliberately treated as artifacts rather than authored source.
 

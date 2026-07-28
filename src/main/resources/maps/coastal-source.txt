@@ -1,5 +1,0 @@
-The bundled Coastal template was extracted from the existing `real_world` arena in
-the project owner's Minecraft server on 15 July 2026. Only `level.dat` and the four
-Anvil region files covering the plugin's configured Coastal bounds are packaged.
-Player data, entities, POI data, statistics, session locks, UUIDs, unrelated
-dimensions, and chunks outside the playable rectangle are excluded.

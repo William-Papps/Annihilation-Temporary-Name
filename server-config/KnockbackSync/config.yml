@@ -1,0 +1,93 @@
+#########################################
+#      KnockbackSync Configuration      #
+#########################################
+
+# Matches the pinned 1.3.6-dev-b141 configuration schema.
+config_version: 7
+
+# OldCombatMechanics owns the base pre-1.9 knockback profile. KnockbackSync
+# adjusts applicable player-versus-player vertical velocity for network delay.
+enabled: true
+
+# The launcher pins and verifies the reviewed binary.
+notify_updates: false
+auto_update: false
+
+# Measure combatant latency frequently enough to compensate between hits.
+runnable:
+  enabled: true
+  interval: 5
+  combat_timer: 30
+
+# Ignore a sudden ping change of at least this many milliseconds when selecting
+# the latency sample used by the compensation calculation.
+spike_threshold: 20
+
+# KEEPALIVE is the upstream-recommended high-accuracy strategy.
+ping_strategy: "KEEPALIVE"
+
+# Compensate vertical knockback when the server still sees the victim airborne
+# but the victim's client has already reached the ground.
+enable_offground_synchronization: true
+
+# The pinned build already guards its own setVelocity call on standard Paper.
+prevent_velocity_event_recursion: false
+
+# Preserve Paper's normal player tracking interval. This plugin is responsible
+# for synchronization, not changing entity tracking frequency.
+entity_tick_intervals:
+  player: 2
+
+messages:
+  toggle:
+    global:
+      enable: "&aKnockback synchronization enabled."
+      disable: "&cKnockback synchronization disabled."
+    player:
+      enable: "&aKnockback synchronization enabled for %player%."
+      disable: "&cKnockback synchronization disabled for %player%."
+      ineligible: "&c%player% is not eligible for knockback synchronization."
+      disconnected-while-executing-command: "&c%player% disconnected while the command was running."
+    permission:
+      no_global: "&cYou cannot change the global knockback setting."
+      no_self: "&cYou cannot change your knockback setting."
+      no_other: "&cYou cannot change another player's knockback setting."
+    self:
+      enable: "&aKnockback synchronization enabled."
+      disable: "&cKnockback synchronization disabled."
+    other:
+      enable: "&aKnockback synchronization enabled for %player%."
+      disable: "&cKnockback synchronization disabled for %player%."
+      ineligible: "&c%player% is not eligible for knockback synchronization."
+  server_disabled: "&cKnockback synchronization is disabled on this server."
+  offground:
+    enable: "&aAirborne knockback synchronization enabled."
+    disable: "&cAirborne knockback synchronization disabled."
+  reload:
+    success: "&aKnockback synchronization configuration reloaded."
+  status:
+    global:
+      enabled: "&eKnockback synchronization: &aenabled"
+      disabled: "&eKnockback synchronization: &cdisabled"
+    offground:
+      enabled: "&eAirborne synchronization: &aenabled"
+      disabled: "&eAirborne synchronization: &cdisabled"
+    player:
+      enabled: "&e%player%'s knockback synchronization: &aenabled"
+      disabled: "&e%player%'s knockback synchronization: &cdisabled"
+      global_disabled: "&e%player%'s knockback synchronization: &cdisabled globally"
+    permission:
+      no_self: "&cYou cannot view your knockback synchronization status."
+      no_other: "&cYou cannot view another player's knockback synchronization status."
+  console:
+    must_specify_player: "&cSpecify a player when checking ping from the console."
+  disabled:
+    self: "&cKnockback synchronization is disabled for you."
+    target: "&cKnockback synchronization is disabled for that player."
+  ping:
+    self:
+      unavailable: "Accurate ping unavailable. Estimated ping: &b%ping%&rms."
+      available: "Ping: &b%ping%&rms. Jitter: &b%jitter%&rms. Spike: &b%spike%&r. Compensated: &b%compensated%&rms."
+    other:
+      unavailable: "Accurate ping unavailable. %player%'s estimated ping: &b%ping%&rms."
+      available: "%player%'s ping: &b%ping%&rms. Jitter: &b%jitter%&rms. Spike: &b%spike%&r. Compensated: &b%compensated%&rms."

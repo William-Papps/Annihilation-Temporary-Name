@@ -19,13 +19,21 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/** Migrates the version-four monolithic class tree into independent class files. */
+/** Applies one-time, backed-up migrations to the extracted configuration bundle. */
 final class ConfigurationBundleMigrator {
-    static final int CURRENT_BUNDLE_VERSION = 1;
+    static final int CURRENT_BUNDLE_VERSION = 4;
     private static final String MARKER = ".configuration-bundle-version";
+    private static final String SCOUT_CLASS_PHYSICS = "mechanics.grapple.physics";
+    private static final String SCOUT_ROOT_PHYSICS = "classes.scout.grapple.physics";
+    private static final Map<String, Double> SCOUT_PHYSICS_DEFAULT_MIGRATIONS = Map.of(
+            "horizontal-multiplier", 0.26D,
+            "vertical-difference-multiplier", 0.04D,
+            "distance-vertical-multiplier", 0.0167D,
+            "vertical-boost", 0.15D);
     private static final DateTimeFormatter BACKUP_TIME = DateTimeFormatter
             .ofPattern("uuuuMMdd-HHmmss")
             .withZone(ZoneOffset.UTC);
@@ -55,14 +63,105 @@ final class ConfigurationBundleMigrator {
             YamlConfiguration legacy = new YamlConfiguration();
             legacy.load(config.toFile());
             backupExistingYaml();
-            for (ClassId classId : OfficialClassIds.ALL) {
-                migrateClass(legacy, classId);
+            if (markedVersion < 1) {
+                for (ClassId classId : OfficialClassIds.ALL) {
+                    migrateClass(legacy, classId);
+                }
+            }
+            if (markedVersion < 2) {
+                migrateActiveMap();
+            }
+            if (markedVersion < 3) {
+                migrateScoutPhysics(legacy);
+            }
+            if (markedVersion < 4) {
+                migrateBossPortalIds();
             }
             writeAtomically(marker, Integer.toString(CURRENT_BUNDLE_VERSION) + System.lineSeparator());
         } catch (IOException | InvalidConfigurationException | RuntimeException exception) {
             problems.add(ConfigurationProblem.error("<migration>", "<root>",
-                    "Could not migrate the version-four configuration bundle: " + exception.getMessage()));
+                    "Could not migrate the configuration bundle: " + exception.getMessage()));
         }
+    }
+
+    private void migrateBossPortalIds()
+            throws IOException, InvalidConfigurationException {
+        Path gameplayPath = dataDirectory.resolve("gameplay.yml");
+        if (!Files.isRegularFile(gameplayPath)) {
+            return;
+        }
+        YamlConfiguration gameplay = new YamlConfiguration();
+        gameplay.load(gameplayPath.toFile());
+        List<String> portals = gameplay.getStringList("boss-system.enabled-portal-ids");
+        if (portals.equals(List.of("central"))) {
+            gameplay.set("boss-system.enabled-portal-ids",
+                    List.of("central", "secondary"));
+            saveAtomically(gameplay, gameplayPath);
+        }
+    }
+
+    private void migrateActiveMap() throws IOException, InvalidConfigurationException {
+        Path mapsPath = dataDirectory.resolve("maps.yml");
+        if (Files.isRegularFile(mapsPath)) {
+            YamlConfiguration maps = new YamlConfiguration();
+            maps.load(mapsPath.toFile());
+            if ("coastal".equals(maps.getString("default-map"))) {
+                maps.set("default-map", "siege-1v1");
+            }
+            maps.set("maps.coastal", null);
+            maps.set("maps.siege-1v1.enabled", true);
+            maps.set("maps.siege-1v1.file", "maps/siege-1v1.yml");
+            maps.set("maps.siege-1v1.vote-icon", "minecraft:filled_map");
+            saveAtomically(maps, mapsPath);
+        }
+
+        Path lobbyPath = dataDirectory.resolve("lobby.yml");
+        if (Files.isRegularFile(lobbyPath)) {
+            YamlConfiguration lobby = new YamlConfiguration();
+            lobby.load(lobbyPath.toFile());
+            if ("coastal".equals(lobby.getString("map-voting.default-map"))) {
+                lobby.set("map-voting.default-map", "siege-1v1");
+                saveAtomically(lobby, lobbyPath);
+            }
+        }
+    }
+
+    private void migrateScoutPhysics(YamlConfiguration root)
+            throws IOException, InvalidConfigurationException {
+        Path scoutPath = dataDirectory.resolve("classes/scout.yml");
+        if (!Files.isRegularFile(scoutPath)) {
+            return;
+        }
+        YamlConfiguration scout = new YamlConfiguration();
+        scout.load(scoutPath.toFile());
+        ConfigurationSection physics = scout.getConfigurationSection(SCOUT_CLASS_PHYSICS);
+        if (physics == null) {
+            return;
+        }
+
+        for (String key : physics.getKeys(false)) {
+            Object value = physics.get(key);
+            if (value instanceof Number number
+                    && SCOUT_PHYSICS_DEFAULT_MIGRATIONS.containsKey(key)) {
+                double oldDefault = switch (key) {
+                    case "horizontal-multiplier" -> 0.28D;
+                    case "vertical-difference-multiplier" -> 0.12D;
+                    case "distance-vertical-multiplier" -> 0.05D;
+                    case "vertical-boost" -> 0.45D;
+                    default -> throw new IllegalStateException("Unexpected Scout physics key " + key);
+                };
+                if (Double.compare(number.doubleValue(), oldDefault) == 0) {
+                    value = SCOUT_PHYSICS_DEFAULT_MIGRATIONS.get(key);
+                }
+            }
+            root.set(SCOUT_ROOT_PHYSICS + "." + key, value);
+            physics.set(key, null);
+        }
+        if (physics.getKeys(false).isEmpty()) {
+            scout.set(SCOUT_CLASS_PHYSICS, null);
+        }
+        saveAtomically(root, dataDirectory.resolve("config.yml"));
+        saveAtomically(scout, scoutPath);
     }
 
     private int readMarker(Path marker) throws IOException {
@@ -170,6 +269,17 @@ final class ConfigurationBundleMigrator {
         Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".tmp");
         try {
             Files.writeString(temporary, content, StandardCharsets.UTF_8);
+            moveAtomically(temporary, target);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    private static void saveAtomically(YamlConfiguration configuration, Path target) throws IOException {
+        Files.createDirectories(target.getParent());
+        Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".tmp");
+        try {
+            configuration.save(temporary.toFile());
             moveAtomically(temporary, target);
         } finally {
             Files.deleteIfExists(temporary);

@@ -10,7 +10,8 @@ public record ScoutSettings(
         Duration grappleCooldown,
         Duration combatTagDuration,
         double fallDamageMultiplier,
-        double durabilityLossChance
+        double durabilityLossChance,
+        ScoutPhysicsSettings physics
 ) {
     public static ScoutSettings from(ClassConfig config) {
         ClassConfig checked = Objects.requireNonNull(config, "config");
@@ -27,6 +28,7 @@ public record ScoutSettings(
                         Duration.ZERO,
                         Duration.ofMinutes(5)),
                 checked.decimal("grapple.fall-damage-multiplier", 0.5D, 0.0D, 1.0D),
-                checked.probability("grapple.durability-loss-chance", 0.25D));
+                checked.probability("grapple.durability-loss-chance", 0.25D),
+                ScoutPhysicsSettings.from(checked));
     }
 }

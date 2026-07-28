@@ -1,0 +1,15 @@
+config-version: 2
+mode: SHADOW
+development-mode: true
+packet-mailbox-capacity: 1024
+maximum-drain-per-tick: 512
+replay-recording: true
+privacy:
+  store-ip-addresses: false
+  evidence-retention-hours: 168
+permissions:
+  alerts: annihilationanticheat.alerts
+  verbose: annihilationanticheat.verbose
+  inspect: annihilationanticheat.inspect
+  replay: annihilationanticheat.replay
+  admin: annihilationanticheat.admin

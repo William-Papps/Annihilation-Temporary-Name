@@ -1,0 +1,27 @@
+name: AnnihilationAnticheat
+version: '${version}'
+main: dev.annihilation.anticheat.paper.AnnihilationAnticheatPlugin
+api-version: '1.21.11'
+author: AnnihilationProject
+description: Shadow-mode evidence and staff alert system for Annihilation.
+depend: [packetevents]
+commands:
+  ac:
+    description: Shadow anticheat alerts, evidence inspection, and diagnostics.
+    usage: /ac <alerts|verbose|inspect|evidence|status|profile|replay|checks|health|reload|calibrate|debug>
+permissions:
+  annihilationanticheat.alerts:
+    description: Receive concise shadow-mode anticheat alerts.
+    default: op
+  annihilationanticheat.verbose:
+    description: Toggle detailed evidence explanations below alerts.
+    default: op
+  annihilationanticheat.inspect:
+    description: Inspect retained anticheat evidence and player profiles.
+    default: op
+  annihilationanticheat.replay:
+    description: Resolve locally stored replay references.
+    default: op
+  annihilationanticheat.admin:
+    description: View health and checks and reload shadow-mode configuration.
+    default: op

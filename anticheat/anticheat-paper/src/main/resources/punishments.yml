@@ -1,0 +1,6 @@
+config-version: 1
+enabled: false
+setback: false
+kick: false
+command-dispatch: false
+ban: false

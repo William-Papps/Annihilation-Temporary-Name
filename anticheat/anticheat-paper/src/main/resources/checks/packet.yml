@@ -1,0 +1,4 @@
+config-version: 1
+impossible-packets:
+  enabled: true
+  mode: SHADOW

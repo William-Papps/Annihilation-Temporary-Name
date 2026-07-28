@@ -23,6 +23,14 @@ commands:
   xp:
     description: Show your XP balance.
     usage: /xp
+  rank:
+    description: Show a persistent Rank XP profile.
+    usage: /rank [player]
+    permission: annihilation.command.rank
+  rankadmin:
+    description: Inspect or modify persistent Rank XP.
+    usage: /rankadmin <get|add|remove|set> <player> [amount]
+    permission: annihilation.rank.admin
   givexp:
     description: Grant local kit-purchase XP to a player.
     usage: /givexp <player> <amount>
@@ -53,16 +61,75 @@ commands:
     description: Name the Transporter portal you are standing on.
     usage: /portal <name>
   bossloot:
-    description: Preview boss loot items.
-    usage: /bossloot
+    description: Browse official boss Legendary drops or give one for testing.
+    usage: /bossloot [the_wither|celariel|firwen] | /bossloot give <player> <legendary-item-id>
+  stash:
+    description: Claim temporary inventory-overflow rewards.
+    usage: /stash
+  portalwand:
+    description: Configure team class portals.
+    usage: /portalwand class <team>
+    permission: annihilation.admin.portalwand
+  bosswand:
+    description: Configure boss portals and boss-world anchors.
+    usage: /bosswand <portal|arena|status|bossspawn|playerspawn|spectatorspawn|arena-pos1|arena-pos2>
+    permission: annihilation.admin.boss
+  bossadmin:
+    description: Inspect and control the match boss lifecycle.
+    usage: /bossadmin <status|forcespawn|kill|cooldown|reset|reload>
+    permission: annihilation.admin.boss
   anni:
     description: Validate or atomically reload Annihilation configuration.
     usage: /anni <reload|validate|status>
     permission: annihilation.admin.reload
+  annimap:
+    description: Configure map anchors and manage isolated map workshops.
+    usage: /annimap <setspawn|setdefender|setrift|nexuswand|status|workshop> [arguments]
+    aliases:
+      - mapsetup
+      - nexuswand
+      - setredspawn
+      - setbluespawn
+      - setyellowspawn
+      - setgreenspawn
+      - setreddefspawn
+      - setbluedefspawn
+      - setyellowdefspawn
+      - setgreendefspawn
+      - setredrift
+      - setbluerift
+      - setyellowrift
+      - setgreenrift
+    permission: annihilation.admin.mapsetup
+  shopwand:
+    description: Gives an Annihilation shop sign wand.
+    usage: /shopwand <weapons|brewing>
+    permission: annihilation.admin.shopwand
 permissions:
+  annihilation.command.rank:
+    description: Allows viewing persistent Rank XP profiles.
+    default: true
+  annihilation.rank.admin:
+    description: Allows inspecting and modifying persistent Rank XP.
+    default: op
   annihilation.admin.givexp:
     description: Allows granting local kit-purchase XP.
     default: op
   annihilation.admin.reload:
     description: Allows validating and reloading Annihilation configuration.
+    default: op
+  annihilation.admin.mapsetup:
+    description: Allows persistent in-world map anchor configuration.
+    default: op
+  annihilation.admin.shopwand:
+    description: Allows configuring persistent Weapons and Brewing shop signs.
+    default: op
+  annihilation.admin.portalwand:
+    description: Allows configuring team class portals.
+    default: op
+  annihilation.admin.boss:
+    description: Allows configuring and controlling boss encounters.
+    default: op
+  annihilation.admin.bossloot:
+    description: Allows giving official Legendary items for testing.
     default: op

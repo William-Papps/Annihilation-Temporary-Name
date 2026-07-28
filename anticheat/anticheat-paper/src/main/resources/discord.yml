@@ -1,0 +1,17 @@
+config-version: 1
+discord:
+  enabled: true
+anticheat:
+  enabled: true
+  include-experimental: false
+  channel-id: "1526791242560569357"
+  minimum-severity: HIGH
+mention-role-enabled: false
+mention-role-id: ""
+delivery:
+  queue-size: 256
+  maximum-messages-per-minute: 12
+feed:
+  host: 127.0.0.1
+  port: 8766
+  api-key: "annihilation-local-anticheat-feed"

@@ -276,7 +276,7 @@ public final class PyroClass implements AnnihilationClass {
                 Map.of(),
                 false,
                 Optional.of(new PotionItemData("minecraft:healing")),
-                ClassItemPolicy.standardSoulbound());
+                ClassItemPolicy.utilitySoulbound());
         return ClassLoadout.overlay(common, new ClassLoadout(
                 OfficialClassIds.PYRO,
                 List.of(

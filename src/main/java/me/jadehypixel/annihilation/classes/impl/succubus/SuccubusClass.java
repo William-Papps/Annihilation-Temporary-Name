@@ -244,10 +244,7 @@ public final class SuccubusClass implements AnnihilationClass {
                 "minecraft:red_dye",
                 1,
                 "Life Drain",
-                new ClassItemPolicy(
-                        true,
-                        true,
-                        true,
+                ClassItemPolicy.abilitySoulbound(
                         Set.of(ItemHand.MAIN_HAND, ItemHand.OFF_HAND)));
         return ClassLoadout.overlay(common, new ClassLoadout(
                 OfficialClassIds.SUCCUBUS,

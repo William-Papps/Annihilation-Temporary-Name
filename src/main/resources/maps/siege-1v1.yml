@@ -1,0 +1,48 @@
+# Two-team arena extracted from the supplied Cleanmaps2 build world.
+config-version: 1
+
+id: siege-1v1
+display-name: Siege 1v1
+world:
+  name: annihilation_siege_1v1
+  template: maps/siege-1v1.zip
+center: {x: 2952.5, y: 146.0, z: 4074.5}
+bounds:
+  minimum: {x: 2816, z: 3840}
+  maximum: {x: 3087, z: 4303}
+maximum-build-y: 255
+teams:
+  red:
+    spawn: {x: 2873.5, y: 185.0625, z: 3887.5}
+    additional-spawns: []
+    defender-spawn: {x: 2873.5, y: 185.0625, z: 3887.5}
+    rift-enemy-landing: {x: 2879.5, y: 185.0625, z: 3866.5}
+    nexus: {x: 2871, y: 158, z: 3897}
+    protection:
+      minimum: {x: 2859, y: 130, z: 3885}
+      maximum: {x: 2883, y: 220, z: 3909}
+  blue:
+    spawn: {x: 3031.5, y: 185.0625, z: 4261.5}
+    additional-spawns: []
+    defender-spawn: {x: 3031.5, y: 185.0625, z: 4261.5}
+    rift-enemy-landing: {x: 3028.5, y: 185.0625, z: 4282.5}
+    nexus: {x: 3033, y: 158, z: 4251}
+    protection:
+      minimum: {x: 3021, y: 130, z: 4239}
+      maximum: {x: 3045, y: 220, z: 4263}
+points:
+  boss-arena-spawn: {x: 3006.5, y: 151.0, z: 4074.5}
+  boss-portal:
+    minimum: {x: 2897, y: 151, z: 4073}
+    maximum: {x: 2899, y: 151, z: 4075}
+    active-block: minecraft:purple_stained_glass
+boss-system:
+  portals:
+    central:
+      world:
+        name: annihilation_siege_1v1
+      center: {x: 2898, y: 151, z: 4074}
+    secondary:
+      world:
+        name: annihilation_siege_1v1
+      center: {x: 3006, y: 151, z: 4074}

@@ -1,0 +1,12 @@
+config-version: 2
+packet-dumps: false
+external-telemetry: false
+include-ip-addresses: false
+evidence:
+  directory: evidence
+  queue-capacity: 4096
+  half-life-seconds: 600
+  severity:
+    medium-score: 8.0
+    high-score: 18.0
+    critical-score: 35.0

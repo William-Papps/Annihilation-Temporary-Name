@@ -5,7 +5,10 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,38 +17,38 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GameMapDefinitionTest {
     @Test
-    void coastalContainsOnlyVerifiedTeamsAndCoordinates() {
-        GameMapDefinition coastal = CoastalMapDefinition.create("annihilation_coastal");
+    void siegeContainsTheVerifiedOneVsOneTeamsAndCoordinates() {
+        GameMapDefinition siege = siege();
 
-        assertEquals("coastal", coastal.id());
-        assertEquals("Coastal", coastal.displayName());
-        assertEquals(115, coastal.maximumBuildY());
-        assertEquals(new MapPoint(-1724.5D, 20.0D, 273.5D),
-                coastal.requireTeam(TeamId.RED).spawn());
-        assertEquals(new MapBlockPosition(-1408, 6, 591),
-                coastal.requireTeam(TeamId.BLUE).nexus());
-        assertEquals(Set.of(TeamId.YELLOW, TeamId.GREEN), coastal.missingRequiredTeams());
-        assertFalse(coastal.supportsFourTeamMatch());
-        assertThrows(IllegalStateException.class, () -> coastal.requireTeam(TeamId.YELLOW));
+        assertEquals("siege-1v1", siege.id());
+        assertEquals("Siege 1v1", siege.displayName());
+        assertEquals(255, siege.maximumBuildY());
+        assertEquals(new MapPoint(2873.5D, 185.0625D, 3887.5D),
+                siege.requireTeam(TeamId.RED).spawn());
+        assertEquals(new MapBlockPosition(3033, 158, 4251),
+                siege.requireTeam(TeamId.BLUE).nexus());
+        assertEquals(Set.of(TeamId.YELLOW, TeamId.GREEN), siege.missingRequiredTeams());
+        assertFalse(siege.supportsFourTeamMatch());
+        assertThrows(IllegalStateException.class, () -> siege.requireTeam(TeamId.YELLOW));
     }
 
     @Test
-    void coastalBoundsAndProtectionUseConfiguredRegions() {
-        GameMapDefinition coastal = CoastalMapDefinition.create("annihilation_coastal");
+    void siegeBoundsAndProtectionUseConfiguredRegions() {
+        GameMapDefinition siege = siege();
 
-        assertTrue(coastal.containsPlayable(-1739, -64, 259));
-        assertTrue(coastal.containsPlayable(-1400, 320, 598));
-        assertFalse(coastal.containsPlayable(-1740, 20, 259));
-        assertTrue(coastal.isProtected(-1733, 6, 266));
-        assertTrue(coastal.isProtected(-1408, 6, 591));
-        assertFalse(coastal.isProtected(-1568, 20, 428));
+        assertTrue(siege.containsPlayable(2816, -64, 3840));
+        assertTrue(siege.containsPlayable(3087, 320, 4303));
+        assertFalse(siege.containsPlayable(2815, 185, 3840));
+        assertTrue(siege.isProtected(2871, 158, 3897));
+        assertTrue(siege.isProtected(3033, 158, 4251));
+        assertFalse(siege.isProtected(2952, 146, 4074));
     }
 
     @Test
     void nexusPointsOfInterestAreGeneratedForConfiguredTeams() {
-        GameMapDefinition coastal = CoastalMapDefinition.create("annihilation_coastal");
+        GameMapDefinition siege = siege();
 
-        List<MapPointOfInterest> nexuses = coastal.pointsOfInterest(
+        List<MapPointOfInterest> nexuses = siege.pointsOfInterest(
                 MapPointOfInterestType.NEXUS);
 
         assertEquals(2, nexuses.size());
@@ -79,6 +82,30 @@ class GameMapDefinitionTest {
                 List.of(team(TeamId.RED)), List.of(yellowShop)));
     }
 
+    @Test
+    void teamRandomlySelectsFromAllConfiguredSpawnPoints() {
+        List<MapPoint> spawns = List.of(
+                new MapPoint(1, 64, 1),
+                new MapPoint(2, 64, 2),
+                new MapPoint(3, 64, 3),
+                new MapPoint(4, 64, 4));
+        TeamMapDefinition team = new TeamMapDefinition(
+                TeamId.RED,
+                spawns,
+                spawns.getFirst(),
+                spawns.getFirst(),
+                new MapBlockPosition(0, 5, 0),
+                List.of(MapRegion.verticalColumn(-5, 5, -5, 5)));
+
+        Random random = new Random(42L);
+        Set<MapPoint> selected = IntStream.range(0, 100)
+                .mapToObj(ignored -> team.randomSpawn(random))
+                .collect(Collectors.toSet());
+
+        assertEquals(Set.copyOf(spawns), selected);
+        assertEquals(spawns.getFirst(), team.spawn());
+    }
+
     private static GameMapDefinition definition(
             List<TeamMapDefinition> teams,
             List<MapPointOfInterest> points
@@ -100,5 +127,27 @@ class GameMapDefinitionTest {
                 new MapPoint(0, 10, 0),
                 new MapBlockPosition(0, 5, 0),
                 List.of(MapRegion.verticalColumn(-2, 2, -2, 2)));
+    }
+
+    private static GameMapDefinition siege() {
+        return new GameMapDefinition(
+                "siege-1v1",
+                "Siege 1v1",
+                "annihilation_siege_1v1",
+                new MapPoint(2952.5D, 146.0D, 4074.5D),
+                List.of(MapRegion.verticalColumn(2816, 3087, 3840, 4303)),
+                255,
+                List.of(
+                        new TeamMapDefinition(
+                                TeamId.RED,
+                                new MapPoint(2873.5D, 185.0625D, 3887.5D),
+                                new MapBlockPosition(2871, 158, 3897),
+                                List.of(new MapRegion(2859, 2883, 130, 220, 3885, 3909))),
+                        new TeamMapDefinition(
+                                TeamId.BLUE,
+                                new MapPoint(3031.5D, 185.0625D, 4261.5D),
+                                new MapBlockPosition(3033, 158, 4251),
+                                List.of(new MapRegion(3021, 3045, 130, 220, 4239, 4263)))),
+                List.of());
     }
 }

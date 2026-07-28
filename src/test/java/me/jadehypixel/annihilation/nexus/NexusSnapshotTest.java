@@ -12,6 +12,7 @@ import org.mockbukkit.mockbukkit.world.WorldMock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NexusSnapshotTest {
     private WorldMock world;
@@ -52,5 +53,25 @@ class NexusSnapshotTest {
                 TeamId.RED, nexus, nexus, -1, 75));
         assertThrows(IllegalArgumentException.class, () -> new NexusSnapshot(
                 TeamId.RED, nexus, nexus, 0, 0));
+    }
+
+    @Test
+    void defensivelyCopiesConfiguredRiftLanding() {
+        Location rift = new Location(world, 8.0D, 70.0D, 9.0D);
+        NexusSnapshot snapshot = new NexusSnapshot(
+                TeamId.RED,
+                new Location(world, 1.0D, 2.0D, 3.0D),
+                new Location(world, 4.0D, 5.0D, 6.0D),
+                rift,
+                75,
+                75);
+
+        rift.setX(99.0D);
+        Location returned = snapshot.configuredRiftEnemyLanding().orElseThrow();
+        returned.setX(88.0D);
+
+        assertEquals(8.0D,
+                snapshot.configuredRiftEnemyLanding().orElseThrow().getX());
+        assertTrue(snapshot.configuredRiftEnemyLanding().isPresent());
     }
 }

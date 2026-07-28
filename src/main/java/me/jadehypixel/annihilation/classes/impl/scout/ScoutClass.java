@@ -30,7 +30,6 @@ import org.bukkit.entity.FishHook;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.block.Block;
-import org.bukkit.block.BlockFace;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -44,6 +43,7 @@ import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
 
 import java.time.Duration;
@@ -62,15 +62,7 @@ public final class ScoutClass implements AnnihilationClass {
     private static final String GRAPPLE_COOLDOWN_ID = "grapple";
     private static final String COMBAT_TAG_ID = "grapple_combat_tag";
     private static final int SPEED_REFRESH_TICKS = 20;
-    private static final BlockFace[] GRAPPLE_ANCHOR_FACES = {
-            BlockFace.SELF,
-            BlockFace.NORTH,
-            BlockFace.SOUTH,
-            BlockFace.EAST,
-            BlockFace.WEST,
-            BlockFace.UP,
-            BlockFace.DOWN
-    };
+    private static final double CONTACT_SAMPLE_RADIUS_SQUARED = 0.25D;
 
     private final ClassMetadata metadata = new ClassMetadata(
             OfficialClassIds.SCOUT,
@@ -100,8 +92,17 @@ public final class ScoutClass implements AnnihilationClass {
     private final ClassLoadout loadout = createLoadout();
     private final Map<UUID, GrappleSession> grapples = new HashMap<>();
     private final Map<UUID, SpeedSession> speedSessions = new HashMap<>();
+    private final ScoutCollisionShapeProvider collisionShapes;
     private ClassEnvironment environment;
     private ScoutSettings settings;
+
+    public ScoutClass() {
+        this(ScoutCollisionShapeProvider.paper());
+    }
+
+    ScoutClass(ScoutCollisionShapeProvider collisionShapes) {
+        this.collisionShapes = Objects.requireNonNull(collisionShapes, "collisionShapes");
+    }
 
     @Override
     public ClassMetadata metadata() {
@@ -285,13 +286,16 @@ public final class ScoutClass implements AnnihilationClass {
         if (event.getState() == PlayerFishEvent.State.FISHING) {
             // Casting is always allowed outside the combat/status restrictions. The short
             // grapple cooldown is checked only when the player reels for a boost.
-            if (showUseBlock(player, false)) {
+            if (showUseBlock(player)) {
                 event.setCancelled(true);
                 event.getHook().remove();
                 return;
             }
             clearGrapple(player.getUniqueId(), true);
-            grapples.put(player.getUniqueId(), new GrappleSession(event.getHook()));
+            GrappleSession session = new GrappleSession(event.getHook());
+            grapples.put(player.getUniqueId(), session);
+            session.contactTask = environment.scheduler().runRepeating(
+                    1L, 1L, () -> sampleSolidContact(player.getUniqueId()));
             return;
         }
 
@@ -299,7 +303,7 @@ public final class ScoutClass implements AnnihilationClass {
         if (session == null || !session.hook.getUniqueId().equals(event.getHook().getUniqueId())) {
             return;
         }
-        if (showUseBlock(player, false)) {
+        if (showUseBlock(player)) {
             event.setCancelled(true);
             clearGrapple(player.getUniqueId(), true);
             return;
@@ -311,16 +315,20 @@ public final class ScoutClass implements AnnihilationClass {
             // while Paper still exposes the landed hook location.
             case IN_GROUND -> {
                 event.setCancelled(true);
-                Optional<Location> attachment = solidAttachment(event.getHook());
-                if (attachment.isEmpty()) {
+                session.attachment = nearbyAllowedContact(event.getHook().getLocation())
+                        .orElse(null);
+                if (session.attachment == null) {
                     rejectUnanchoredGrapple(player);
                     return;
                 }
-                session.attachment = attachment.orElseThrow();
                 pullToAttachment(player, session);
             }
             case REEL_IN -> {
                 event.setCancelled(true);
+                if (session.attachment == null) {
+                    nearbyAllowedContact(event.getHook().getLocation()).ifPresent(
+                            attachment -> session.attachment = attachment);
+                }
                 if (session.attachment == null) {
                     rejectUnanchoredGrapple(player);
                     return;
@@ -339,19 +347,63 @@ public final class ScoutClass implements AnnihilationClass {
         }
     }
 
-    private Optional<Location> solidAttachment(FishHook hook) {
-        Location location = hook.getLocation();
-        if (location.getWorld() == null) {
+    private void sampleSolidContact(UUID playerId) {
+        GrappleSession session = grapples.get(playerId);
+        Player player = Bukkit.getPlayer(playerId);
+        if (session == null
+                || player == null
+                || !player.isOnline()
+                || !session.hook.isValid()
+                || session.hook.getWorld() != player.getWorld()
+                || !environment.activeClassGuard().isActive(player, OfficialClassIds.SCOUT)) {
+            clearGrapple(playerId, false);
+            return;
+        }
+        nearbyAllowedContact(session.hook.getLocation()).ifPresent(
+                attachment -> session.attachment = attachment);
+    }
+
+    private Optional<Location> nearbyAllowedContact(Location hookLocation) {
+        if (hookLocation.getWorld() == null) {
             return Optional.empty();
         }
-        Block hookBlock = location.getBlock();
-        for (BlockFace face : GRAPPLE_ANCHOR_FACES) {
-            Block candidate = hookBlock.getRelative(face);
-            if (candidate.getType().isSolid()) {
-                return Optional.of(location.clone());
+        Block origin = hookLocation.getBlock();
+        double nearestDistanceSquared = Double.POSITIVE_INFINITY;
+        boolean nearestAllowed = false;
+        for (int x = -1; x <= 1; x++) {
+            for (int y = -1; y <= 1; y++) {
+                for (int z = -1; z <= 1; z++) {
+                    Block candidate = origin.getRelative(x, y, z);
+                    Collection<BoundingBox> boxes =
+                            collisionShapes.collisionBoxes(candidate);
+                    if (boxes.isEmpty()) {
+                        continue;
+                    }
+                    boolean allowed = ScoutGrappleSurfaceRules.allowsContact(
+                            hookLocation.getX(),
+                            hookLocation.getY(),
+                            hookLocation.getZ(),
+                            boxes);
+                    for (BoundingBox box : boxes) {
+                        double distanceSquared = ScoutGrappleSurfaceRules.distanceSquared(
+                                hookLocation.getX(),
+                                hookLocation.getY(),
+                                hookLocation.getZ(),
+                                box);
+                        if (distanceSquared + 1.0E-7D < nearestDistanceSquared) {
+                            nearestDistanceSquared = distanceSquared;
+                            nearestAllowed = allowed;
+                        } else if (Math.abs(distanceSquared - nearestDistanceSquared)
+                                <= 1.0E-7D) {
+                            nearestAllowed |= allowed;
+                        }
+                    }
+                }
             }
         }
-        return Optional.empty();
+        return nearestAllowed && nearestDistanceSquared <= CONTACT_SAMPLE_RADIUS_SQUARED
+                ? Optional.of(hookLocation.clone())
+                : Optional.empty();
     }
 
     private void rejectUnanchoredGrapple(Player player) {
@@ -360,7 +412,7 @@ public final class ScoutClass implements AnnihilationClass {
                 "Grapple must connect to a solid block.", NamedTextColor.RED));
     }
 
-    private boolean showUseBlock(Player player, boolean includeAbilityCooldown) {
+    private boolean showUseBlock(Player player) {
         CooldownKey combatKey = combatTagKey(player.getUniqueId());
         Optional<ScoutRules.GrappleBlockReason> reason = ScoutRules.grappleBlockReason(
                 player.getFireTicks() > 0,
@@ -378,12 +430,6 @@ public final class ScoutClass implements AnnihilationClass {
             return true;
         }
 
-        CooldownKey grappleKey = grappleCooldownKey(player.getUniqueId());
-        if (includeAbilityCooldown && !environment.cooldowns().isReady(grappleKey)) {
-            environment.cooldownDisplay().show(
-                    player, "Grapple", environment.cooldowns().remaining(grappleKey));
-            return true;
-        }
         return false;
     }
 
@@ -392,8 +438,6 @@ public final class ScoutClass implements AnnihilationClass {
         clearGrapple(player.getUniqueId(), true);
         CooldownKey grappleKey = grappleCooldownKey(player.getUniqueId());
         if (!environment.cooldowns().isReady(grappleKey)) {
-            environment.cooldownDisplay().show(
-                    player, "Grapple", environment.cooldowns().remaining(grappleKey));
             return;
         }
         if (hookLocation == null
@@ -403,28 +447,18 @@ public final class ScoutClass implements AnnihilationClass {
             return;
         }
 
-        Optional<Vector> velocity = ScoutGrapplePhysics.launchVelocity(
+        Vector velocity = ScoutGrapplePhysics.launchVelocity(
                 player.getLocation().toVector(),
                 hookLocation.toVector(),
-                player.getVelocity());
-        if (velocity.isEmpty()) {
-            return;
-        }
+                player.getVelocity(),
+                settings.physics());
 
         environment.cooldowns().start(
                 grappleKey, settings.grappleCooldown());
         damageGrapple(player);
-        environment.scheduler().runLater(0, () -> {
-            if (!player.isOnline()
-                    || player.isDead()
-                    || !environment.activeClassGuard().isActive(player, OfficialClassIds.SCOUT)) {
-                return;
-            }
-            player.setFallDistance(0.0F);
-            player.setVelocity(velocity.get());
-            player.playSound(player.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 0.9F, 0.8F);
-            player.sendActionBar(Component.text("Grapple!", NamedTextColor.GREEN));
-        });
+        player.setFallDistance(0.0F);
+        player.setVelocity(velocity);
+        player.playSound(player.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 0.9F, 0.8F);
     }
 
     private void damageGrapple(Player player) {
@@ -501,7 +535,13 @@ public final class ScoutClass implements AnnihilationClass {
 
     private void clearGrapple(UUID playerId, boolean removeHook) {
         GrappleSession session = grapples.remove(playerId);
-        if (session != null && removeHook && session.hook.isValid()) {
+        if (session == null) {
+            return;
+        }
+        if (session.contactTask != null && !session.contactTask.isCancelled()) {
+            session.contactTask.cancel();
+        }
+        if (removeHook && session.hook.isValid()) {
             session.hook.remove();
         }
     }
@@ -535,7 +575,7 @@ public final class ScoutClass implements AnnihilationClass {
                 "minecraft:fishing_rod",
                 1,
                 "Grapple",
-                ClassItemPolicy.standardSoulbound());
+                ClassItemPolicy.utilitySoulbound());
         return ClassLoadout.overlay(
                 ClassLoadout.overlay(common, new ClassLoadout(
                         OfficialClassIds.SCOUT,
@@ -590,6 +630,7 @@ public final class ScoutClass implements AnnihilationClass {
     private static final class GrappleSession {
         private final FishHook hook;
         private Location attachment;
+        private ScheduledTask contactTask;
 
         private GrappleSession(FishHook hook) {
             this.hook = Objects.requireNonNull(hook, "hook");

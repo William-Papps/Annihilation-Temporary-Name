@@ -16,7 +16,8 @@ or after merging a milestone.
   the owner
 - Local `/devlog` tools: require `DEVLOG_CHANNEL_ID` in the untracked bot
   `.env`
-- Anticheat: separate sibling project and separate deployment artifact
+- Anticheat: tracked under `anticheat/`; the Grim reporting/targeted-prevention
+  bridge is the deployment artifact
 
 ## Current ownership
 
@@ -24,13 +25,123 @@ or after merging a milestone.
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
-| Map package/import/validation | Unassigned | Planned | Coordinate manifest types with lobby/match owner |
-| Isolated boss arena and portals | Unassigned | Planned | Begin after match/world lifecycle boundaries exist |
+| Map package/import/validation | `codex/playtest-regressions` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, and legacy-map clone recovery implemented; repaired clone entry and WorldEdit flow require live confirmation | Coordinate map schema additions with lobby/match owner |
+| Isolated boss arena, portals, rewards, and stash | `codex/boss-loot-items` | Boss-loot milestone complete: fixed boss identities, typed 37-item registry, one-choice Boss Buff shop, fixed Legendary pools/catalogue, and executable item abilities; live multiplayer verification pending | Extend through `BossFactory`, `BossItemRuntime`, and registry definitions; final boss AI/maps remain deliberately deferred |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
-| Separate anticheat project | Unassigned in this repository | External | Coordinate through its own repository/branch |
+| Class-item cooldown presentation | `codex/class-item-cooldown-ui` | Ability-only READY state and whole-second countdown implemented across held and rejected-activation feedback; live client check pending | Merge without changing kit mechanics or item identities |
+| Transporter/enchanting playtest fixes | `codex/transporter-enchanting-fixes` | Enemy right-click destruction, redundant incomplete-death cleanup, and full displayed-level enchanting charge implemented; live client check pending | Based on the cooldown-UI branch; merge after that dependency or merge this branch as the combined head |
+| Scout grapple calibration | `codex/scout-grapple-physics` | Owner-calibrated configurable physics and reliable terrain-contact recognition implemented; live movement tuning pending | Based on the Transporter/enchanting branch; use this branch as the combined integration head |
+| Rank progression | `codex/rank-progression` | Separate lifetime Rank XP, match reward sessions, commands, events and schema-3 persistence implemented; clean build and isolated two-boot Paper smoke pass, multiplayer reward verification pending | Based on Scout combined head; high-conflict plugin bootstrap/lifecycle hooks are narrow and documented |
+| Playtest regressions and active-map setup | `codex/playtest-regressions` | Scout collision-coordinate repair plus persistent team spawn/Defender/Rift/Nexus editor passes clean build and isolated Paper validation; live grapple/map-edit playtest pending | Based on Rank Progression; use as the latest combined integration head |
+| Workshop portal and boss-arena authoring | `codex/two-boss-portals` | Team class portals, the standard `central`/`secondary` 3-by-3 boss-entry rings, and map-owned boss-world anchors can be authored in workshops and retarget safely during publication; focused tests pass, live workshop/P4 verification pending | Extends the established map target provider and portal services; coordinate further map schema changes with the map owner |
+| Server environment restrictions | `codex/server-environment-rules` | Nether/End, vanilla advancements, fire spread, and automatic creature spawns are disabled while authored class/boss portals and explicit boss spawns remain available; live server verification pending | Extend `WorldEnvironmentPolicy`; do not add parallel global event handlers |
+| Physical Weapons/Brewing shops | `codex/playtest-regressions` | Persistent PDC signs, admin wands, exact GUI catalogs, phase gates, and atomic physical-currency transactions implemented; live sign/template and multiplayer click verification pending | Reward-provider seams isolate future Team Door, Delaying Block, and private Brewing Stand mechanics |
+| Grim anticheat bridge | `codex/anticheat-mvp` | Reporting and targeted Reach/FastBreak prevention implemented; live calibration pending | Source travels with the shared repository; do not deploy its legacy Paper jar |
+| Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
 ## Recently completed
 
+- Added one typed environment policy for disabled Nether/End dimensions,
+  vanilla advancements, fire spread, and natural hostile/passive spawning.
+  Portal exceptions are location-specific, explicit creature sources remain
+  available, and the launcher applies the matching Paper startup settings.
+- Made `/portalwand class <team>` and `/bosswand portal <id>` workshop-aware.
+  Class wands store one bounded connected Nether Portal, boss wands detect the
+  center from any block in a valid 3-by-3 interior, and publication retargets
+  those draft-world references to the installed playable world without
+  changing the isolated boss dimension.
+- Replaced Firwen/Snowy/Wither with exactly The Wither, Celariel, and Firwen;
+  added exact placeholder factories and a current-location admin force-spawn
+  path that retains match and one-active-boss guarantees.
+- Added the typed 16-item Boss Shop and 21-item Legendary registry, unique
+  atomic Boss Buff tokens, fixed active pools, inactive Tarus/Easter Bunny
+  catalogue entries, secure `/bossloot`, factory-backed admin giving, and
+  separated executable item handlers.
+- The warning-free clean composite build passes 817 plugin tests (815
+  passing, two intentional Builder skips) and every tracked anticheat test.
+  The resulting 11,896,954-byte JAR has SHA-256
+  `F97D4292EBEC055E8E5C58E806A9BB980E59718228B12692BBFFABA56303A322`.
+  Discord was unchanged in this milestone and its tests were not rerun.
+- Added class portals, exact-restoring boss portals, map-owned boss-world
+  anchors, the Firwen/Snowy/Wither single-encounter director, deterministic
+  damage rewards, the atomic team claim star, and generic restart-safe
+  `/stash`.
+- Operators must create or install the boss world as `annihilation_boss` (or
+  change `gameplay.yml`), configure the four required boss-world anchors plus
+  optional spectator spawn, configure both enabled `central` and `secondary`
+  frame rings, and configure each team class portal. Missing configuration
+  deliberately leaves boss state at `CONFIGURATION_BLOCKED`.
+- Legendary pools are fixed to The Wither (five), Celariel (five), and Firwen
+  (four). The catalogue also registers six inactive Tarus items and
+  Detonator's Mark without making either legacy source spawnable.
+- The warning-enabled clean composite build produced the plugin JAR; 793 of
+  795 plugin tests pass with two intentional Builder skips, and all 62
+  anticheat tests pass. Live Nether warm-up, End-portal rendering, Wither
+  combat, simultaneous team claims, and supplied-world coordinates remain
+  manual checks.
+- The next safe boss implementation point is custom AI, second phases, final
+  arena maps, and queue behavior behind `BossFactory`; loot no longer depends
+  on a mutable provider repository. Official Nexus healing and level-30 XP
+  still conflict with the owner-directed no-vanilla-drop staging rule and must
+  not be guessed.
+- Added `/shopwand <weapons|brewing>`, persistent waxed PDC sign identities,
+  holder-secured fixed-layout GUIs, exact Gold/Diamond storage transactions,
+  Phase-4 Blaze Powder, Phase-5 Netherite Sword, and localized placeholder
+  reward providers for Team Door and Delaying Block.
+- Added an independent lifetime Rank XP ledger, 22-rank registry, match-scoped
+  anti-farm/contribution/cap accounting, `/rank`, `/rankadmin`, promotion
+  events/presentation, and backward-compatible zero-default persistence without
+  changing kit XP or Minecraft experience.
+- Repaired registered-map workshop cloning when an older on-disk map lacks
+  newer merged Defender/Rift anchors. Drafts now decode completely before
+  registration and failed creation removes partial metadata/world state.
+- Extended each team map definition to four numbered spawn points. Existing
+  single-spawn maps remain compatible, administrators author slots in game,
+  and match start/respawn choose independently and uniformly from the
+  configured points.
+- Corrected a live startup failure after an operator-published replacement
+  reused the `siege-1v1` ID. Missing alternative spawns now merge with an empty
+  schema list instead of the original map's coordinates, so startup validation
+  cannot generate distant chunks and disable the lobby/game plugin.
+- Replaced Scout's prototype curve with a configurable owner-calibrated
+  displacement/lift/momentum/clamp profile, trusted server-confirmed terrain
+  contact, and a stationary-solid fallback for valid `REEL_IN` variants.
+- Made enemy right-clicks destroy Transporter connections even through denied
+  protected-block interactions, backed incomplete-death cleanup with the class
+  lifecycle, and corrected full-cost enchanting to use the pre-enchant level.
+- Restricted held-item READY/cooldown output to explicitly marked ability
+  controllers, excluded passive gear and common utility items, and changed the
+  progressive and rejected-activation countdowns to one shared whole-second
+  ceiling rule.
+- Replaced the bundled Coastal selection with the owner-supplied Siege 1v1
+  arena, including verified spawn/Nexus/center anchors, bounded two-region
+  packaging, map-generic bootstrap validation, boss-pad configuration, and
+  backed-up live configuration migration.
+- Added checksum-pinned OldCombatMechanics 2.5.1 deployment and the supplied
+  pre-1.9 combat configuration to the one-click launcher without committing a
+  third-party JAR.
+- Added checksum-pinned KnockbackSync 1.3.6-dev-b141 deployment and a matching
+  schema-7 ping-compensation configuration after upstream published an
+  explicit Paper 1.21.11 build. OCM retains the base legacy vector and
+  KnockbackSync owns latency-aware vertical correction.
+- Replaced the inactive custom anticheat deployment with a GrimAC 2.3.73 bridge
+  that observes only movement simulation, reach, and fast-break signals.
+- Added global flag cancellation, no-setback/no-packet-modification permissions,
+  bounded evidence storage, staff alerts, an authenticated Discord feed, and
+  player-specific Annihilation trusted-action suppression.
+- Reduced Discord anticheat noise: real detections now begin at MEDIUM,
+  movement additionally requires decaying evidence score 16, and compact embeds
+  explain who did what and where in plain language.
+- Grouped sustained findings in staff/Discord notifications while retaining
+  every raw evidence record, and enabled Grim's compensated Reach/FastBreak
+  packet cancellation without enabling commands, kicks, bans, or setbacks.
+- Updated the local launcher to checksum-pin Grim, deploy only the bridge, and
+  remove the obsolete standalone PacketEvents jar.
+- Consolidated the anticheat source, tests, documentation, Gradle wrapper, and
+  one-click launcher into this shared repository.
+- Fixed the first consolidated deployment regression: legacy SHADOW config is
+  backed up and migrated, and the game now remains enabled when the optional
+  anticheat bridge is unavailable.
 - Initialized and published the repository.
 - Created `main` and the isolated `codex/gameplay-systems` working branch.
 - Excluded private bot state, dependencies, generated output, and unrelated
@@ -49,14 +160,105 @@ or after merging a milestone.
 
 On 24 July 2026:
 
-- `gradle clean build --console=plain --warning-mode=all` succeeded from a
+- `.\gradlew.bat clean build --console=plain --warning-mode=all` succeeded from a
   cleaned plugin workspace.
-- `npm ci` and all four Discord notification tests succeeded.
+- `npm ci` and all nine Discord notification tests succeeded after the
+  plain-language anticheat feed update; dependency audit reported zero
+  vulnerabilities.
+- The targeted-prevention update passed all 18 bridge tests across 10 suites
+  and the complete 53-task clean Gradle build.
+- An isolated Paper 1.21.11 server loaded GrimAC 2.3.73, the bridge, and the
+  game plugin together, reported the three-check allowlist and detection-only
+  safety state, and shut down cleanly with exit code 0.
+- The exact live legacy anticheat config was reproduced in isolation; migration,
+  bridge startup, game startup, and clean shutdown all passed. A separate
+  no-anticheat startup also passed without API class-loading errors.
+- The Siege/legacy-combat milestone passed the complete 53-task clean Gradle
+  build (690 passing tests, two intentional skips), all nine Discord tests, and
+  an isolated Paper 1.21.11 boot. Siege installed and validated, all 40 class
+  entries initialized, OldCombatMechanics 2.5.1 loaded without rewriting its
+  schema-73 configuration, and the server stopped cleanly.
+- On 25 July 2026, the combined OCM/KnockbackSync deployment passed another
+  complete 53-task clean Gradle build and isolated Paper 1.21.11 boot.
+  KnockbackSync 1.3.6-dev-b141 and OCM 2.5.1 each loaded their relocated
+  PacketEvents 2.13.0 runtime, Siege and all 40 classes initialized, neither
+  configuration was rewritten or backed up, no error/exception was logged,
+  and every world saved during clean shutdown.
 - `npm audit --audit-level=low` reported zero vulnerabilities after the
   dependency refresh.
 - Local Markdown links and the tracked-file credential scan passed.
 - Only the intentionally ignored `discord-bot/.env` and anticheat feed cursor
   remained as local runtime state after final cleanup.
+- On 25 July 2026, the playtest-regression branch passed all 734 plugin tests
+  (732 passing, two intentional skips), all tracked anticheat tests, and all
+  nine Discord tests. The exact 11,527,271-byte plugin JAR with SHA-256
+  `52159EF3D3CED9BB9AEDFFB2644039CC8DC1D175473CF88AFAA1150D2D0785EF`
+  migrated stale per-class Scout physics to root schema 5/bundle schema 3,
+  loaded all 40 classes on isolated Paper 1.21.11 with no failure log entries,
+  and shut down through authenticated RCON with all dimensions saved.
+- The follow-up directional Scout calibration passes 737 plugin tests (735
+  passing, two intentional skips), all tracked anticheat tests, and all nine
+  Discord tests. The exact 11,527,631-byte JAR with SHA-256
+  `E44F09D0C633B6E5858CF3CB5675476337C8FA4D3F4B4B13B3FBD89C1FDFFD32`
+  migrated root configuration from schema 5 to 6, loaded all 40 classes without
+  failure log entries, verified the new physics values, and shut down through
+  authenticated RCON with all dimensions saved.
+- The Scout surface/momentum correction passes 744 plugin tests across 225
+  suites (742 passing, two intentional skips), all tracked anticheat tests, and
+  the already-run nine Discord tests. The exact 11,530,833-byte JAR with SHA-256
+  `FAB83EE6EC3F2045A5BC7B094243E0ACE90B7D962A21E51763A941765912981D`
+  loaded all 40 classes on isolated Paper 1.21.11 without failure log entries
+  and shut down through authenticated RCON with all dimensions saved.
+- The live Scout regression was traced to Paper block-local collision boxes
+  being compared with world hook coordinates. The platform adapter now
+  translates them, with a non-zero-coordinate regression test.
+- `/annimap` and its team shorthand aliases now persist active-map spawn,
+  Defender Warp, Rift enemy-land, and wand-selected Nexus anchors into the
+  canonical map YAML. Writes are atomic, retain ten timestamped backups, roll
+  back on bundle validation failure, and refresh the current typed map settings.
+- The warning-enabled clean composite build passes 751 plugin tests across 229
+  suites (749 passing, two intentional Builder skips), all tracked anticheat
+  modules, and nine Discord tests. The exact 11,553,620-byte JAR with SHA-256
+  `41AFB20E5C89F5F8ADC37023A4956A3FD434ABC97017EA5131B7630B4DC12C56`
+  loaded all 40 classes on isolated Paper 1.21.11, exposed `/annimap` and every
+  alias through Paper help, and shut down through authenticated RCON without
+  error, severe, or exception log entries. The smoke instance's Stats API bind
+  warning was expected because the live developer server already owned its
+  configured port.
+- On 27 July 2026, the map-workshop milestone passed the complete 53-task
+  warning-enabled build: 755 plugin tests across 231 suites (753 passing and
+  the two intentional Builder skips), every tracked anticheat module, and all
+  nine Discord tests. The final exact 11,611,507-byte game JAR with SHA-256
+  `6FA59B18875CD121BECA48AC6DCD37D3B2801C69D85C3A99207480F582F8D436`
+  adds focused administrator-state restoration coverage and a separate atomic
+  publication/rollback owner. Its direct
+  pre-restoration build loaded beside official WorldEdit 7.3.19 on isolated
+  Paper 1.21.11, initialized all 40 classes, reached ready, and shut down
+  through authenticated RCON without error or severe log entries. An initial
+  smoke correctly rejected
+  WorldEdit 7.4.4 because it targets Java 25; the deployed/launcher pin is the
+  final Java-21-compatible 7.3.x release explicitly listing Minecraft 1.21.11.
+- The legacy-map clone, four-spawn, and same-ID publication corrections pass
+  their focused map,
+  editor, configuration, and workshop regressions plus the complete 53-task
+  warning-enabled build. The root plugin suite has 759 tests across 231 suites
+  (757 passing and two intentional Builder skips); every tracked anticheat
+  test also passes. The resulting 11,618,002-byte JAR
+  has SHA-256
+  `32A92E2DD7DBA74AF506865DF9B1B8DE2B94B78F528B25BE8C09194F7B2D6B5B`.
+  The existing live `siege-source` draft metadata was repaired in place;
+  successful player teleport and the full WorldEdit copy/paste flow still need
+  live confirmation.
+- On 28 July 2026, the physical sign-shop milestone passed its focused catalog,
+  transaction, GUI, PDC, sign, phase, and interaction tests plus the complete
+  53-task warning-enabled composite build. The root plugin suite has 780 tests
+  across 238 suites (778 passing and the two intentional Builder skips), and
+  every tracked anticheat module passes. The resulting 11,650,806-byte JAR has
+  SHA-256
+  `A8E2456514A824D412DA2402E2352358B8A2287214BCA7D3BF417CA85138F61E`.
+  A live Paper pass still needs to confirm sign waxing, restart/chunk
+  persistence, template publication, GUI presentation, and rapid
+  multi-player purchases.
 
 ## Next agreed objective
 
@@ -66,7 +268,8 @@ infrastructure:
 1. Persistent Annihilation lobby and game selector.
 2. Match-specific voting lobbies and explicit match lifecycle.
 3. Versioned map packages with validation and safe-location resolution.
-4. Coastal migration into the map package format.
+4. A verified four-team map package alongside the intentionally two-team Siege
+   1v1 package.
 5. Runtime world instances.
 6. Phase 4 portals into isolated queued boss arenas.
 
@@ -76,11 +279,14 @@ rewrite match lifecycle, map schema, and boss-world orchestration.
 ## Known collaboration constraints
 
 - `AnnihilationPlugin.java` is large and conflict-prone.
-- The Gradle build requires the sibling `AnnihilationAnticheat` repository.
-- The plugin and anticheat produce separate JARs.
+- The root Gradle build validates the game plugin and every tracked anticheat
+  module.
+- The game and bridge produce separate local JARs. GrimAC is downloaded
+  separately from its official release and must not be committed.
 - Discord bot changes require a separate Node deployment/restart; GitHub commit
   announcements do not.
-- Live server configuration and player data are not stored in Git.
+- Canonical third-party plugin configuration is tracked under `server-config/`;
+  generated plugin state and player data remain untracked.
 - Existing class behavior should remain untouched during the non-class
   infrastructure milestone.
 

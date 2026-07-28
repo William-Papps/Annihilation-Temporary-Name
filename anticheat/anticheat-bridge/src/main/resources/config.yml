@@ -1,0 +1,54 @@
+config-version: 2
+automatic-punishments: false
+flag-queue-capacity: 1024
+maximum-drain-per-tick: 256
+
+allowlist:
+  - Simulation
+  - Reach
+  - FastBreak
+
+evidence:
+  per-player-capacity: 256
+  persistence-queue-capacity: 4096
+  retention-hours: 168
+  half-life-seconds: 600
+  medium-score: 8.0
+  high-score: 18.0
+  critical-score: 35.0
+
+staff-alerts:
+  enabled: true
+  minimum-severity: LOW
+  # Every raw flag is stored; chat receives one alert plus a grouped summary.
+  duplicate-window-millis: 10000
+  per-player-cooldown-millis: 10000
+  per-check-cooldown-millis: 15000
+  verbose-default: false
+
+discord:
+  enabled: false
+  channel-id: ""
+  minimum-severity: MEDIUM
+  # Simulation must also reach this decaying evidence score before Discord delivery.
+  movement-minimum-score: 16.0
+  queue-capacity: 256
+  maximum-messages-per-minute: 12
+  mention-role-enabled: false
+  mention-role-id: ""
+  feed:
+    host: 127.0.0.1
+    port: 8766
+    secret-environment: ANNIHILATION_AC_FEED_KEY
+    secret-file: feed-secret.key
+
+prevention:
+  # Uses Grim's compensated packet cancellation. It never kicks or bans.
+  reach: true
+  fast-break: true
+
+permissions:
+  alerts: annihilationanticheat.alerts
+  verbose: annihilationanticheat.verbose
+  inspect: annihilationanticheat.inspect
+  admin: annihilationanticheat.admin

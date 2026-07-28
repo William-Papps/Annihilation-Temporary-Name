@@ -1,0 +1,9 @@
+config-version: 2
+supported-version: '1.21.11'
+movement-prediction:
+  enabled: true
+  mode: SHADOW
+invalid-ground:
+  # A ground claim is not independently actionable until shape transitions are trace-validated.
+  enabled: false
+  mode: SHADOW

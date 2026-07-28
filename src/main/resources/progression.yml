@@ -16,3 +16,47 @@ rewards:
     diamond: 15
     emerald: 17
 default-class-purchase-xp: 15000
+
+# Permanent progression. This ledger is never spent and is independent from kit XP.
+rank-xp:
+  enabled: true
+
+  rewards:
+    player-kill: 18
+    assist: 8
+    defensive-kill-bonus: 7
+    nexus-damage-per-health: 3
+    nexus-damage-match-cap: 90
+    enemy-nexus-destroyed-team: 25
+    enemy-nexus-final-hit: 25
+    match-completion: 25
+    match-win: 100
+    match-loss: 40
+    active-minute: 2
+    active-minute-match-cap: 50
+
+  limits:
+    maximum-per-match: 750
+    minimum-match-playtime-seconds: 300
+    assist-window-seconds: 10
+    minimum-assist-damage-percent: 20
+    respawn-protection-seconds: 15
+    repeated-kill-window-seconds: 600
+    repeated-kill-scales: [1.0, 1.0, 0.5, 0.5, 0.0]
+    # Used only because the current project has no dedicated AFK service.
+    active-timeout-seconds: 60
+    minimum-match-active-percent: 50
+
+  logging:
+    suspicious-award-threshold: 250
+
+  presentation:
+    rank-up-sound: minecraft:ui_toast_challenge_complete
+    rank-up-sound-volume: 1.0
+    rank-up-sound-pitch: 1.0
+    rank-up-title: true
+    global-announcements:
+      master: true
+      grandmaster: true
+      ascendant: true
+      annihilator: true

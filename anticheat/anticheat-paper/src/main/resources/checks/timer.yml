@@ -1,0 +1,6 @@
+config-version: 2
+timer:
+  # Arrival-rate timing is retained for calibration only until client-tick reconstruction is validated.
+  enabled: false
+  mode: SHADOW
+  minimum-window-seconds: 5

@@ -184,6 +184,38 @@ class TransporterBukkitTest {
     }
 
     @Test
+    void enemyRightClickDestroysConnectionEvenWhenInteractionWasCancelled() {
+        Block first = placePortal(0);
+        Block second = placePortal(10);
+        PlayerInteractEvent interaction = new PlayerInteractEvent(
+                enemy,
+                Action.RIGHT_CLICK_BLOCK,
+                new ItemStack(Material.STICK),
+                first,
+                BlockFace.UP,
+                EquipmentSlot.HAND);
+        interaction.setCancelled(true);
+
+        server.getPluginManager().callEvent(interaction);
+
+        assertEquals(Event.Result.DENY, interaction.useInteractedBlock());
+        assertEquals(Material.STONE, first.getType());
+        assertEquals(Material.STONE, second.getType());
+        assertEquals(0, transporter.pairCount());
+    }
+
+    @Test
+    void deathLifecycleAlsoRemovesIncompleteConnection() {
+        Block incomplete = placePortal(0);
+
+        framework.players().deactivate(
+                owner.getUniqueId(), UnequipReason.DEATH);
+
+        assertEquals(Material.STONE, incomplete.getType());
+        assertEquals(0, transporter.pairCount());
+    }
+
+    @Test
     void thirdPlacementCyclesOldestEndpointAndKeepsOnePair() {
         Block first = placePortal(0);
         Block second = placePortal(10);
@@ -211,7 +243,7 @@ class TransporterBukkitTest {
     }
 
     @Test
-    void portalCommandNamesOwnedEndpointAndIncompletePortalBlocksKill() {
+    void portalCommandNamesOwnedEndpointAndNeverInterceptsKill() {
         Block first = placePortal(0);
         owner.teleport(first.getLocation().clone().add(0.5D, 1.0D, 0.5D));
         assertEquals(first.getX(), owner.getLocation().getBlockX());
@@ -223,7 +255,7 @@ class TransporterBukkitTest {
                 owner, "portal", new String[]{"Mid", "Route"}));
         assertEquals("Mid Route",
                 transporter.portalNameAt(first.getLocation()).orElseThrow());
-        assertTrue(framework.dispatchClassCommand(
+        assertFalse(framework.dispatchClassCommand(
                 owner, "kill", new String[0]));
 
         placePortal(10);

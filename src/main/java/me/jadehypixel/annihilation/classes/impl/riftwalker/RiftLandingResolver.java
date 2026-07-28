@@ -47,10 +47,14 @@ interface RiftLandingResolver {
             int horizontalSearch,
             int verticalSearch
     ) {
-        Location projected;
-        try {
-            projected = projectedEnemyLand(snapshot, distance);
-        } catch (IllegalArgumentException invalidMapData) {
+        Location projected = snapshot.configuredRiftEnemyLanding().orElseGet(() -> {
+            try {
+                return projectedEnemyLand(snapshot, distance);
+            } catch (IllegalArgumentException invalidMapData) {
+                return null;
+            }
+        });
+        if (projected == null) {
             return Optional.empty();
         }
         World world = projected.getWorld();

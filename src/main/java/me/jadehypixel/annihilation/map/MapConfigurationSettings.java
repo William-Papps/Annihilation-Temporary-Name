@@ -18,7 +18,8 @@ public record MapConfigurationSettings(
         String votingWorld,
         List<MapPoint> lobbySpawns,
         MapPoint votingSpawn,
-        MapPoint bossArenaSpawn) {
+        MapPoint bossArenaSpawn,
+        MapPortalDefinition bossPortal) {
 
     public MapConfigurationSettings {
         Objects.requireNonNull(activeMap, "activeMap");
@@ -31,6 +32,7 @@ public record MapConfigurationSettings(
         }
         Objects.requireNonNull(votingSpawn, "votingSpawn");
         Objects.requireNonNull(bossArenaSpawn, "bossArenaSpawn");
+        Objects.requireNonNull(bossPortal, "bossPortal");
     }
 
     public static MapConfigurationSettings from(ConfigurationSnapshot snapshot) {
@@ -68,7 +70,8 @@ public record MapConfigurationSettings(
                 lobby.text("worlds.voting"),
                 lobbySpawns,
                 point(lobby, "spawns.voting"),
-                point(map, "points.boss-arena-spawn"));
+                point(map, "points.boss-arena-spawn"),
+                portal(map, "points.boss-portal"));
     }
 
     private static List<TeamMapDefinition> teams(ConfigurationDocument map) {
@@ -88,6 +91,20 @@ public record MapConfigurationSettings(
             }
             String prefix = "teams." + id + ".";
             MapPoint spawn = point(map, prefix + "spawn");
+            List<MapPoint> spawns = new ArrayList<>();
+            spawns.add(spawn);
+            map.value(prefix + "additional-spawns").ifPresent(configuredSpawns ->
+                    spawns.addAll(pointList(
+                            configuredSpawns,
+                            map.spec().path() + ":" + prefix
+                                    + "additional-spawns")));
+            if (spawns.size() > 4) {
+                throw new IllegalArgumentException(
+                        map.spec().path() + ":" + prefix
+                                + "additional-spawns may contain at most three points");
+            }
+            MapPoint defenderSpawn = point(map, prefix + "defender-spawn");
+            MapPoint riftEnemyLanding = point(map, prefix + "rift-enemy-landing");
             MapBlockPosition nexus = blockPoint(map, prefix + "nexus");
             String protection = prefix + "protection.";
             MapRegion region = new MapRegion(
@@ -97,7 +114,13 @@ public record MapConfigurationSettings(
                     integer(map, protection + "maximum.y"),
                     integer(map, protection + "minimum.z"),
                     integer(map, protection + "maximum.z"));
-            teams.add(new TeamMapDefinition(team, spawn, nexus, List.of(region)));
+            teams.add(new TeamMapDefinition(
+                    team,
+                    spawns,
+                    defenderSpawn,
+                    riftEnemyLanding,
+                    nexus,
+                    List.of(region)));
         }
         return teams;
     }
@@ -116,6 +139,20 @@ public record MapConfigurationSettings(
                 integer(document, path + ".z"));
     }
 
+    private static MapPortalDefinition portal(ConfigurationDocument document, String path) {
+        String minimum = path + ".minimum.";
+        String maximum = path + ".maximum.";
+        return new MapPortalDefinition(
+                new MapRegion(
+                        integer(document, minimum + "x"),
+                        integer(document, maximum + "x"),
+                        integer(document, minimum + "y"),
+                        integer(document, maximum + "y"),
+                        integer(document, minimum + "z"),
+                        integer(document, maximum + "z")),
+                document.text(path + ".active-block"));
+    }
+
     private static int integer(ConfigurationDocument document, String path) {
         return document.integer(path);
     }
@@ -125,6 +162,17 @@ public record MapConfigurationSettings(
             throw new IllegalArgumentException(context + " entries must be coordinate sections");
         }
         return new MapPoint(number(point, "x", context), number(point, "y", context), number(point, "z", context));
+    }
+
+    private static List<MapPoint> pointList(Object value, String context) {
+        if (!(value instanceof List<?> points)) {
+            throw new IllegalArgumentException(context + " must be a list");
+        }
+        List<MapPoint> parsed = new ArrayList<>();
+        for (int index = 0; index < points.size(); index++) {
+            parsed.add(pointMap(points.get(index), context + "[" + index + "]"));
+        }
+        return parsed;
     }
 
     private static double number(Map<?, ?> values, String key, String context) {

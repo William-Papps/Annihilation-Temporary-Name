@@ -6,7 +6,7 @@ This document is the required pre-implementation audit for the modular configura
 
 Audit date: 2026-07-15  
 Plugin version: `0.1.0`  
-Current configuration schema: `config-version: 4`
+Current legacy root configuration schema: `config-version: 6`
 
 The audit covered all 350 production Java files, 209 test Java files, `plugin.yml`, `config.yml`, the bundled Coastal map template, and the existing project documentation. Generated build output and binary contents were inventoried but are not authored configuration sources.
 
@@ -125,7 +125,8 @@ An empty message value disables that emission. A missing message key uses the bu
 | Player quitting an active team can end/reset the round | quit handling in `AnnihilationPlugin` | No | `gameplay.yml logout.round-policy` | Enum; document destructive policy | Next match |
 | Respawn is applied on the next tick with no configurable delay | death/respawn handling | No | `gameplay.yml respawn.delay-seconds: 0` | Non-negative | Live |
 | Players reset to survival; lobby/voting flight allowed; Acrobat exception | `AnnihilationPlugin:4789-4798` | No | `lobby.yml flight`, `gameplay.yml player-mode` | Enum/boolean | New transition |
-| Daylight cycle off, time 6000, natural mobs/patrols/traders/wardens off | `AnnihilationPlugin:4752-4777` | No | `gameplay.yml worlds.*.game-rules`, `fixed-time: 6000` | Known game rules; time `0..23999` | Restart/new world |
+| Daylight cycle off, time 6000, natural mobs/patrols/traders/wardens off | `GlobalGameplaySettings`, `WorldEnvironmentPolicy` | Yes | `gameplay.yml worlds.*.game-rules`, `fixed-time: 6000`, `worlds.environment.*` | Typed booleans; time `0..23999` | Environment rules live; dimensions restart |
+| Nether/End loading and travel, vanilla advancements, and fire spread disabled | `WorldEnvironmentPolicy`, `Start-Annihilation.ps1` | Yes | `gameplay.yml worlds.environment.*`; matching Paper/Bukkit/Spigot startup keys | Typed booleans; authored portal exceptions only | Runtime rules live; dimension loading restart |
 | Weather cycles only in arena; lobby/voting are clear | same | No | `gameplay.yml weather.*` | Durations non-negative | Live/new world |
 | Lobby/voting item and mob entities are removed | `AnnihilationPlugin:4735-4749` | No | `lobby.yml cleanup.entity-types` | Registry keys | New cleanup |
 
@@ -198,6 +199,7 @@ Phase ids, display names, duration, feature flags, Nexus multiplier, announcemen
 | Current behavior/default | Location | Configurable now | Proposed key | Validation | Reload |
 |---|---|---:|---|---|---|
 | Kill 5 XP, bow kill 12, Nexus hit 10, destroy 50, win 50 | `AnnihilationPlugin:203-207` | No | `progression.yml rewards.*` | Non-negative integer | Live |
+| Lifetime Rank XP rewards, repeat scaling, assist/activity eligibility, Nexus/overall caps and promotion presentation | `rank/*`, authoritative match/Nexus/death hooks | Yes | `progression.yml rank-xp.*` | Typed non-negative rewards, percentages, durations, scales, sound key | Live presentation; policy next match |
 | Standard purchasable class price 15,000 XP; rank unlocks embedded in metadata | class constructors/`LegacyClassCatalog` | No | `classes/<class>.yml unlock` | Typed unlock expression | Live/new purchase |
 | Stats fields and menu layout are embedded | player data and `openStatsGui` | No | `progression.yml statistics.*`, `menus/stats.yml` | Known statistic ids | Live/new view |
 | Cosmetics contain only fixed default/lightning, thunder, two message variants | enums/menu/event methods | No | `menus/cosmetics.yml`, `messages.yml cosmetics.*`, typed cosmetics catalog | Unique ids/valid effects | Live |
@@ -395,7 +397,7 @@ Required new coverage:
 - MiniMessage parsing and placeholder whitelists reject injection/unknown tokens.
 - Item/menu factories produce exact default materials, slots, names, lore, enchants, policies and actions.
 - Each class typed configuration reproduces current defaults and rejects invalid values.
-- Migration backs up old files, migrates `config-version: 4` monolithic class values into per-class files, preserves customized values and is idempotent.
+- Migration backs up old files, migrates legacy monolithic class values into per-class files, upgrades the root schema through `config-version: 6`, preserves customized values and is idempotent.
 - A full clean Gradle build remains green after every migration stage.
 
 Migration design:
@@ -437,4 +439,3 @@ Migration design:
 - Default configuration reproduces the current plugin's behavior and presentation.
 - `ConfigurationGuide.md`, `PROJECT.md` and `Architecture.md` explain ownership, validation, reload and migration.
 - Clean build and complete test suite pass.
-

@@ -13,11 +13,11 @@ import me.jadehypixel.annihilation.classes.item.ClassLoadout;
 import me.jadehypixel.annihilation.classes.item.CommonLoadoutFactory;
 import me.jadehypixel.annihilation.classes.item.InventoryPosition;
 import me.jadehypixel.annihilation.classes.item.LoadoutEntry;
+import me.jadehypixel.annihilation.classes.lifecycle.ClassPlayerContext;
+import me.jadehypixel.annihilation.classes.lifecycle.UnequipReason;
 import me.jadehypixel.annihilation.classes.object.TerrainMutationProtection;
 import me.jadehypixel.annihilation.classes.unlock.XpPurchase;
 import me.jadehypixel.annihilation.resource.ResourceRegenerationAware;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Listener;
@@ -101,7 +101,7 @@ public final class TransporterClass implements AnnihilationClass,
 
     @Override
     public Set<String> classCommands() {
-        return Set.of("portal", "kill");
+        return Set.of("portal");
     }
 
     @Override
@@ -116,12 +116,6 @@ public final class TransporterClass implements AnnihilationClass,
         if (commandName.equals("portal")) {
             return portals.namePortal(player, arguments);
         }
-        if (commandName.equals("kill") && portals.blocksSelfKill(player)) {
-            player.sendMessage(Component.text(
-                    "You cannot use /kill while setting the second portal endpoint.",
-                    NamedTextColor.RED));
-            return true;
-        }
         return false;
     }
 
@@ -135,6 +129,13 @@ public final class TransporterClass implements AnnihilationClass,
     @Override
     public boolean isProtected(Location location) {
         return portals != null && portals.hasEndpointAt(location);
+    }
+
+    @Override
+    public void onUnequip(ClassPlayerContext context, UnequipReason reason) {
+        if (portals != null && reason == UnequipReason.DEATH) {
+            portals.onOwnerDeath(context.playerId());
+        }
     }
 
     @Override
