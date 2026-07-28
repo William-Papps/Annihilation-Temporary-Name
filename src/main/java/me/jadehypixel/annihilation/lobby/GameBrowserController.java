@@ -1,6 +1,5 @@
 package me.jadehypixel.annihilation.lobby;
 
-import me.jadehypixel.annihilation.game.instance.GameInstance;
 import me.jadehypixel.annihilation.presentation.MenuDefinition;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -25,7 +24,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -38,8 +36,8 @@ public final class GameBrowserController implements Listener {
     private final Supplier<MenuDefinition> menuDefinition;
     private final Predicate<Player> visibilityBypass;
     private final Function<UUID, String> playerName;
-    private final BiConsumer<Player, GameInstance> votingSelection;
-    private final BiConsumer<Player, GameInstance> gameSelection;
+    private final BiConsumer<Player, GameBrowserEntry> votingSelection;
+    private final BiConsumer<Player, GameBrowserEntry> gameSelection;
     private final NamespacedKey actionKey;
     private final NamespacedKey gameIdKey;
 
@@ -49,8 +47,8 @@ public final class GameBrowserController implements Listener {
             Supplier<MenuDefinition> menuDefinition,
             Predicate<Player> visibilityBypass,
             Function<UUID, String> playerName,
-            BiConsumer<Player, GameInstance> votingSelection,
-            BiConsumer<Player, GameInstance> gameSelection
+            BiConsumer<Player, GameBrowserEntry> votingSelection,
+            BiConsumer<Player, GameBrowserEntry> gameSelection
     ) {
         JavaPlugin checkedPlugin = Objects.requireNonNull(plugin, "plugin");
         this.directory = Objects.requireNonNull(directory, "directory");
@@ -123,15 +121,10 @@ public final class GameBrowserController implements Listener {
                     NamedTextColor.RED));
             return;
         }
-        Optional<GameInstance> current = directory.find(expected.gameId());
-        if (current.isEmpty()) {
-            player.closeInventory();
-            return;
-        }
         player.closeInventory();
         switch (expected.action()) {
-            case JOIN_VOTING -> votingSelection.accept(player, current.get());
-            case JOIN_GAME -> gameSelection.accept(player, current.get());
+            case JOIN_VOTING -> votingSelection.accept(player, expected);
+            case JOIN_GAME -> gameSelection.accept(player, expected);
         }
     }
 

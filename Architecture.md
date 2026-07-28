@@ -76,6 +76,30 @@ sidebars reuse the same settings through the existing scoreboard adapter.
 Scoreboards are refreshed by meaningful existing events rather than a timer.
 The address is never inferred from a bind or backend address.
 
+## Public routing and admission boundary
+
+`PlayerRoutingService` is the explicit context ledger for main lobby, Public
+voting, late-join staging, active play and spectating. `PublicVotingService`
+owns the single next-game ballot unlocked at Public Phase 3; the browser reads
+that session through an immutable external-entry projection, so map voting and
+active-game staging never share state.
+
+`PublicGameJoinService` owns late-join team/class staging and one-use admission.
+It withholds the class loadout until both selections validate. Ordinary
+admission closes after Phase 2, permission-adapted admission closes after
+Phase 3, and an already-queued team choice may be fulfilled later.
+
+`TeamAdmissionPolicy` calculates capacity, living-team eligibility and the
+configured team-size window. It never chooses a team. `TeamQueueService` owns
+FIFO entries by voting/game scope and chosen team. A choice that would put its
+team more than two players ahead waits; it is not rejected or moved to the
+other team. Voting queues migrate with their promoted session, while lobby
+exit, disconnect and terminal cleanup remove stale entries.
+
+`SpawnProtectionService` is a separate timed combat guard. Match start,
+late-entry and respawn grant it; attacking or leaving the configured own-base
+protection region revokes it. It does not replace progression anti-farming.
+
 ## Portal, boss, reward, and stash boundary
 
 The boss milestone adds connected services without introducing a second match,

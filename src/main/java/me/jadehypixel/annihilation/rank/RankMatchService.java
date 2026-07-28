@@ -84,6 +84,27 @@ public final class RankMatchService {
         return matchId != null;
     }
 
+    public boolean joinMatch(UUID playerId, TeamId team, Instant now) {
+        UUID checkedPlayer = Objects.requireNonNull(playerId, "playerId");
+        TeamId checkedTeam = Objects.requireNonNull(team, "team");
+        if (!enabled()) {
+            return false;
+        }
+        Session existing = sessions.get(checkedPlayer);
+        if (existing != null) {
+            return existing.team == checkedTeam;
+        }
+        long timestamp = millis(now);
+        sessions.put(
+                checkedPlayer,
+                new Session(
+                        checkedTeam,
+                        timestamp,
+                        rankXp.getRankForXp(rankXp.getRankXp(checkedPlayer)),
+                        timestamp + settings.respawnProtection().toMillis()));
+        return true;
+    }
+
     public Optional<String> matchId() {
         return Optional.ofNullable(matchId);
     }

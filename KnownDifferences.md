@@ -15,9 +15,18 @@
   still represents existing Public totals. Separate Public/Hosted session and
   player statistics belong to Milestone 8; Hosted play remains inaccessible
   until that reward/statistics path is safe.
+- Milestone 4 supports one concurrent next-game voting session, not a second
+  active match. Ordinary late joining closes after Phase 2 and the permission
+  adapter `annihilation.public.latejoin.phase3` closes after Phase 3. Reconnect
+  reservation, priority ordering, queue-size limits and combat-logout recovery
+  remain Milestone 5 work.
 
 ## Project-owner gameplay overrides (15 July 2026)
 
+- Team choice is never forcibly redirected. Either team may lead by at most
+  two players; further choices for that team wait in FIFO order. This explicit
+  owner rule supersedes the audited historical official maximum imbalance of
+  four and its historical priority tiers.
 - Acrobat Double Jump is 8 seconds; Assassin Leap is 24 seconds; Bard song switching is 12 seconds; Transporter travel remains 0.4 seconds.
 - Robin Hood Steed movement speed is `0.20`; Shotbow does not publish the exact attribute value.
 - Ore enchanting XP is half the prior local progression table, rounded down.

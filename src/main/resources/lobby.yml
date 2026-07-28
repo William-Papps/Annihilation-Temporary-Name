@@ -16,7 +16,7 @@ start:
   minimum-per-team: 1
   countdown-seconds: 5
 queue:
-  enabled: false
+  enabled: true
 map-voting:
   enabled: true
   default-map: siege-1v1

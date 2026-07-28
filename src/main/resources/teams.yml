@@ -3,7 +3,9 @@ config-version: 1
 
 balance:
   enabled: true
-  maximum-size-difference: 1
+  # Players retain their chosen team. Choices beyond this window wait in that
+  # team's FIFO queue instead of being forced onto another team.
+  maximum-size-difference: 2
 teams:
   red:
     enabled: true

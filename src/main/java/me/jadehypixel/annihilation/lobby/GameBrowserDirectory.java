@@ -14,18 +14,35 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /** Produces viewer-filtered browser snapshots from the authoritative registry. */
 public final class GameBrowserDirectory {
     private final GameInstanceManager games;
     private final MapTemplateRegistry maps;
+    private final Supplier<List<GameBrowserEntry>> externalEntries;
+    private final Predicate<GameBrowserEntry> externalCurrent;
 
     public GameBrowserDirectory(
             GameInstanceManager games,
             MapTemplateRegistry maps
     ) {
+        this(games, maps, List::of, ignored -> false);
+    }
+
+    public GameBrowserDirectory(
+            GameInstanceManager games,
+            MapTemplateRegistry maps,
+            Supplier<List<GameBrowserEntry>> externalEntries,
+            Predicate<GameBrowserEntry> externalCurrent
+    ) {
         this.games = Objects.requireNonNull(games, "games");
         this.maps = Objects.requireNonNull(maps, "maps");
+        this.externalEntries = Objects.requireNonNull(
+                externalEntries, "externalEntries");
+        this.externalCurrent = Objects.requireNonNull(
+                externalCurrent, "externalCurrent");
     }
 
     public List<GameBrowserEntry> entriesFor(UUID viewerId, boolean bypass) {
@@ -37,6 +54,7 @@ public final class GameBrowserDirectory {
             }
             entry(game).ifPresent(entries::add);
         }
+        entries.addAll(externalEntries.get());
         entries.sort(Comparator
                 .comparing(GameBrowserEntry::type)
                 .thenComparing(GameBrowserEntry::gameDisplayId));
@@ -50,7 +68,7 @@ public final class GameBrowserDirectory {
     ) {
         GameBrowserEntry checkedExpected = Objects.requireNonNull(
                 expected, "expected");
-        return games.find(checkedExpected.gameId())
+        boolean registeredGameMatches = games.find(checkedExpected.gameId())
                 .filter(game -> game.canView(
                         Objects.requireNonNull(viewerId, "viewerId"), bypass))
                 .flatMap(this::entry)
@@ -60,6 +78,7 @@ public final class GameBrowserDirectory {
                                 && current.lifecycle()
                                 == checkedExpected.lifecycle())
                 .isPresent();
+        return registeredGameMatches || externalCurrent.test(checkedExpected);
     }
 
     public Optional<GameInstance> find(UUID gameId) {

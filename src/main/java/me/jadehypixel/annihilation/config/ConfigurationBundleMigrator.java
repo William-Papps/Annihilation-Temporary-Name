@@ -25,7 +25,7 @@ import java.util.Objects;
 
 /** Applies one-time, backed-up migrations to the extracted configuration bundle. */
 final class ConfigurationBundleMigrator {
-    static final int CURRENT_BUNDLE_VERSION = 4;
+    static final int CURRENT_BUNDLE_VERSION = 5;
     private static final String MARKER = ".configuration-bundle-version";
     private static final String SCOUT_CLASS_PHYSICS = "mechanics.grapple.physics";
     private static final String SCOUT_ROOT_PHYSICS = "classes.scout.grapple.physics";
@@ -77,6 +77,9 @@ final class ConfigurationBundleMigrator {
             if (markedVersion < 4) {
                 migrateBossPortalIds();
             }
+            if (markedVersion < 5) {
+                migrateTeamQueueWindow();
+            }
             writeAtomically(marker, Integer.toString(CURRENT_BUNDLE_VERSION) + System.lineSeparator());
         } catch (IOException | InvalidConfigurationException | RuntimeException exception) {
             problems.add(ConfigurationProblem.error("<migration>", "<root>",
@@ -97,6 +100,26 @@ final class ConfigurationBundleMigrator {
             gameplay.set("boss-system.enabled-portal-ids",
                     List.of("central", "secondary"));
             saveAtomically(gameplay, gameplayPath);
+        }
+    }
+
+    private void migrateTeamQueueWindow()
+            throws IOException, InvalidConfigurationException {
+        Path teamsPath = dataDirectory.resolve("teams.yml");
+        if (Files.isRegularFile(teamsPath)) {
+            YamlConfiguration teams = new YamlConfiguration();
+            teams.load(teamsPath.toFile());
+            teams.set("balance.enabled", true);
+            teams.set("balance.maximum-size-difference", 2);
+            saveAtomically(teams, teamsPath);
+        }
+
+        Path lobbyPath = dataDirectory.resolve("lobby.yml");
+        if (Files.isRegularFile(lobbyPath)) {
+            YamlConfiguration lobby = new YamlConfiguration();
+            lobby.load(lobbyPath.toFile());
+            lobby.set("queue.enabled", true);
+            saveAtomically(lobby, lobbyPath);
         }
     }
 

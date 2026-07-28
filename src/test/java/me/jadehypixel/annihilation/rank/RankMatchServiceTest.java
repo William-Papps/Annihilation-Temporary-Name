@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RankMatchServiceTest {
@@ -147,6 +148,28 @@ class RankMatchServiceTest {
 
         assertEquals(0L, rankXp.getRankXp(killer));
         assertTrue(matches.snapshot(killer).orElseThrow().matchCompletionProcessed());
+    }
+
+    @Test
+    void lateParticipantReceivesOneMatchSessionWithTheirChosenTeam() {
+        start(defaultSettings());
+        UUID latePlayer = UUID.randomUUID();
+
+        assertTrue(matches.joinMatch(
+                latePlayer, TeamId.BLUE, START.plusSeconds(60)));
+        assertTrue(matches.joinMatch(
+                latePlayer, TeamId.BLUE, START.plusSeconds(61)));
+        assertFalse(matches.joinMatch(
+                latePlayer, TeamId.RED, START.plusSeconds(62)));
+        assertTrue(matches.snapshot(latePlayer).isPresent());
+
+        matches.processDeath(
+                killer,
+                latePlayer,
+                false,
+                false,
+                START.plusSeconds(76));
+        assertEquals(18L, rankXp.getRankXp(killer));
     }
 
     private void start(RankProgressionSettings settings) {

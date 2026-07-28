@@ -209,7 +209,7 @@ class ConfigurationManagerTest {
                 manager.active().require("lobby.yml").text("map-voting.default-map"));
         assertTrue(Files.isRegularFile(directory.resolve("maps/siege-1v1.yml")));
         assertTrue(Files.readString(directory.resolve(".configuration-bundle-version"))
-                .trim().equals("4"));
+                .trim().equals("5"));
     }
 
     @Test
@@ -262,6 +262,42 @@ class ConfigurationManagerTest {
                 List.of("central", "secondary"),
                 manager.active().require("gameplay.yml")
                         .list("boss-system.enabled-portal-ids"));
+    }
+
+    @Test
+    void migratesTeamSelectionToTheTwoPlayerQueueWindow() throws Exception {
+        ConfigurationManager initial = new ConfigurationManager(
+                directory, getClass().getClassLoader(),
+                Logger.getAnonymousLogger());
+        assertTrue(initial.initialize().successful());
+        Files.writeString(
+                directory.resolve(".configuration-bundle-version"),
+                "4\n",
+                StandardCharsets.UTF_8);
+        Path teamsPath = directory.resolve("teams.yml");
+        String teams = Files.readString(teamsPath, StandardCharsets.UTF_8)
+                .replace(
+                        "maximum-size-difference: 2",
+                        "maximum-size-difference: 1");
+        Files.writeString(teamsPath, teams, StandardCharsets.UTF_8);
+        Path lobbyPath = directory.resolve("lobby.yml");
+        String lobby = Files.readString(lobbyPath, StandardCharsets.UTF_8)
+                .replace("queue:\n  enabled: true",
+                        "queue:\n  enabled: false");
+        Files.writeString(lobbyPath, lobby, StandardCharsets.UTF_8);
+
+        ConfigurationManager migrated = new ConfigurationManager(
+                directory, getClass().getClassLoader(),
+                Logger.getAnonymousLogger());
+        ConfigurationReloadResult result = migrated.initialize();
+
+        assertTrue(result.successful(), () -> result.problems().toString());
+        assertEquals(
+                2,
+                migrated.active().require("teams.yml")
+                        .integer("balance.maximum-size-difference"));
+        assertTrue(migrated.active().require("lobby.yml")
+                .bool("queue.enabled"));
     }
 
     @Test

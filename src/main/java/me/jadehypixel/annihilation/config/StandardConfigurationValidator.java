@@ -4,6 +4,7 @@ import me.jadehypixel.annihilation.classes.ClassId;
 import me.jadehypixel.annihilation.classes.OfficialClassIds;
 import me.jadehypixel.annihilation.game.GlobalGameplaySettings;
 import me.jadehypixel.annihilation.game.WorldEnvironmentSettings;
+import me.jadehypixel.annihilation.game.routing.PublicGameRoutingSettings;
 import me.jadehypixel.annihilation.map.MapConfigurationSettings;
 import me.jadehypixel.annihilation.presentation.ServerPresentationSettings;
 import me.jadehypixel.annihilation.rank.RankProgressionSettings;
@@ -66,6 +67,15 @@ final class StandardConfigurationValidator implements ConfigurationValidator {
                     "config.yml",
                     "server",
                     "Server presentation settings are inconsistent: "
+                            + exception.getMessage()));
+        }
+        try {
+            PublicGameRoutingSettings.from(candidate);
+        } catch (IllegalArgumentException exception) {
+            problems.add(ConfigurationProblem.error(
+                    "<bundle>",
+                    "public-games",
+                    "Public routing settings are inconsistent: "
                             + exception.getMessage()));
         }
         try {

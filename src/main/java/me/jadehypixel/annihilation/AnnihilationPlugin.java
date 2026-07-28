@@ -89,9 +89,19 @@ import me.jadehypixel.annihilation.game.instance.GameInstanceManager;
 import me.jadehypixel.annihilation.game.instance.GameLifecycleState;
 import me.jadehypixel.annihilation.game.instance.GameRewardPolicy;
 import me.jadehypixel.annihilation.game.instance.GameTaskScope;
+import me.jadehypixel.annihilation.game.routing.PlayerContext;
+import me.jadehypixel.annihilation.game.routing.PlayerRoute;
+import me.jadehypixel.annihilation.game.routing.PlayerRoutingService;
+import me.jadehypixel.annihilation.game.routing.PublicGameJoinService;
+import me.jadehypixel.annihilation.game.routing.PublicGameRoutingSettings;
+import me.jadehypixel.annihilation.game.routing.PublicVotingService;
+import me.jadehypixel.annihilation.game.routing.SpawnProtectionService;
+import me.jadehypixel.annihilation.game.routing.TeamAdmissionPolicy;
+import me.jadehypixel.annihilation.game.routing.TeamQueueService;
 import me.jadehypixel.annihilation.combat.PlayerDamageSourceResolver;
 import me.jadehypixel.annihilation.lobby.GameBrowserController;
 import me.jadehypixel.annihilation.lobby.GameBrowserDirectory;
+import me.jadehypixel.annihilation.lobby.GameBrowserEntry;
 import me.jadehypixel.annihilation.lobby.LobbyNavigationItems;
 import me.jadehypixel.annihilation.lobby.LobbyItemProtectionListener;
 import me.jadehypixel.annihilation.lobby.LobbyScoreboardRenderer;
@@ -159,6 +169,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -233,6 +244,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.entity.Player;
@@ -340,10 +352,22 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private volatile ThemeService themeService;
     private volatile MenuDefinitionService menuDefinitionService;
     private volatile ServerPresentationSettings serverPresentationSettings;
+    private volatile PublicGameRoutingSettings publicRoutingSettings;
     private LobbyNavigationItems lobbyNavigationItems;
     private GameBrowserDirectory gameBrowserDirectory;
     private GameBrowserController gameBrowserController;
     private LobbyScoreboardRenderer lobbyScoreboardRenderer;
+    private final PlayerRoutingService playerRoutes =
+            new PlayerRoutingService();
+    private final PublicVotingService publicVoting =
+            new PublicVotingService();
+    private final SpawnProtectionService spawnProtection =
+            new SpawnProtectionService();
+    private final TeamQueueService teamQueues =
+            new TeamQueueService();
+    private PublicGameJoinService publicJoins;
+    private TeamAdmissionPolicy teamAdmission;
+    private boolean processingTeamQueues;
     private boolean runtimeInitialized;
     private GlobalGameplaySettings gameplaySettings;
     private WorldEnvironmentSettings worldEnvironmentSettings;
@@ -532,6 +556,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         getLogger().info("Class framework initialized with "
                 + classFramework.registry().size() + " class entries.");
         createPublicGameInstance();
+        publicJoins = new PublicGameJoinService(
+                gameInstances, publicRoutingSettings);
+        teamAdmission = new TeamAdmissionPolicy(
+                publicRoutingSettings.teamBalanceEnabled(),
+                publicRoutingSettings.maximumTeamSizeDifference());
         loadPlayerData();
         selectedClasses.forEach((uuid, classId) -> classFramework.players().select(uuid, classId));
         ensureWorldLoaded(mapSettings.lobbyWorld());
@@ -762,6 +791,13 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         themeService = new ThemeService(snapshot);
         menuDefinitionService = new MenuDefinitionService(snapshot);
         serverPresentationSettings = ServerPresentationSettings.from(snapshot);
+        publicRoutingSettings = PublicGameRoutingSettings.from(snapshot);
+        if (publicJoins != null) {
+            publicJoins.replaceSettings(publicRoutingSettings);
+            teamAdmission = new TeamAdmissionPolicy(
+                    publicRoutingSettings.teamBalanceEnabled(),
+                    publicRoutingSettings.maximumTeamSizeDifference());
+        }
         rankSettings = RankProgressionSettings.from(snapshot);
         worldEnvironmentSettings = WorldEnvironmentSettings.from(snapshot);
         if (worldEnvironmentPolicy != null) {
@@ -936,6 +972,14 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
     private void closeGameInfrastructure() {
         RuntimeException failure = null;
+        if (publicJoins != null) {
+            publicJoins.clear();
+            publicJoins = null;
+        }
+        publicVoting.clear();
+        teamQueues.clear();
+        spawnProtection.clear();
+        playerRoutes.clearAll();
         for (GameInstance game : gameInstances.games()) {
             try {
                 game.close();
@@ -1053,7 +1097,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
     private void initializeLobbyPresentation() {
         gameBrowserDirectory = new GameBrowserDirectory(
-                gameInstances, mapTemplates);
+                gameInstances,
+                mapTemplates,
+                this::nextVotingBrowserEntries,
+                this::isCurrentNextVotingEntry);
         gameBrowserController = new GameBrowserController(
                 this,
                 gameBrowserDirectory,
@@ -1084,11 +1131,24 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
     private void selectVotingFromBrowser(
             Player player,
-            GameInstance selected
+            GameBrowserEntry selected
     ) {
-        if (publicGame == null || !publicGame.id().equals(selected.id())
-                || (selected.lifecycle() != GameLifecycleState.LOBBY
-                && selected.lifecycle() != GameLifecycleState.COUNTDOWN)) {
+        Optional<PublicVotingService.Snapshot> nextVoting =
+                publicVoting.current();
+        if (nextVoting.isPresent()
+                && nextVoting.orElseThrow().id().equals(selected.gameId())) {
+            joinNextPublicVoting(player, nextVoting.orElseThrow());
+            return;
+        }
+        Optional<GameInstance> selectedGame =
+                gameInstances.find(selected.gameId());
+        if (publicGame == null
+                || selectedGame.isEmpty()
+                || !publicGame.id().equals(selected.gameId())
+                || (selectedGame.orElseThrow().lifecycle()
+                != GameLifecycleState.LOBBY
+                && selectedGame.orElseThrow().lifecycle()
+                != GameLifecycleState.COUNTDOWN)) {
             player.sendMessage(Component.text(
                     "That voting lobby is no longer available.",
                     NamedTextColor.RED));
@@ -1099,18 +1159,131 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
     private void selectGameFromBrowser(
             Player player,
-            GameInstance selected
+            GameBrowserEntry selected
     ) {
-        if (selected.category() == GameCategory.PUBLIC
-                && selected.lifecycle() == GameLifecycleState.RUNNING) {
+        Optional<GameInstance> selectedGame =
+                gameInstances.find(selected.gameId());
+        if (selectedGame.isEmpty()) {
             player.sendMessage(Component.text(
-                    "This game has already started.",
-                    NamedTextColor.YELLOW));
+                    "That game is no longer available.",
+                    NamedTextColor.RED));
+            return;
+        }
+        GameInstance game = selectedGame.orElseThrow();
+        if (game.category() == GameCategory.PUBLIC
+                && game.lifecycle() == GameLifecycleState.RUNNING) {
+            beginPublicLateJoin(player, game);
             return;
         }
         player.sendMessage(Component.text(
                 "That game is not currently joinable.",
                 NamedTextColor.RED));
+    }
+
+    private List<GameBrowserEntry> nextVotingBrowserEntries() {
+        return publicVoting.current().stream().map(voting ->
+                new GameBrowserEntry(
+                        GameBrowserEntry.Type.VOTING,
+                        voting.id(),
+                        "next-public-voting",
+                        mapTemplates.require(
+                                voting.mapTemplateId()).displayName(),
+                        GameCategory.PUBLIC,
+                        GameLifecycleState.LOBBY,
+                        me.jadehypixel.annihilation.game.instance.GameVisibility.PUBLIC,
+                        Optional.empty(),
+                        voting.participants().size(),
+                        "Voting open",
+                        GameBrowserEntry.Action.JOIN_VOTING))
+                .toList();
+    }
+
+    private boolean isCurrentNextVotingEntry(GameBrowserEntry entry) {
+        return entry.type() == GameBrowserEntry.Type.VOTING
+                && entry.action() == GameBrowserEntry.Action.JOIN_VOTING
+                && publicVoting.matches(entry.gameId());
+    }
+
+    private void joinNextPublicVoting(
+            Player player,
+            PublicVotingService.Snapshot voting
+    ) {
+        Optional<GameInstance> owner = gameInstances.findByPlayer(
+                player.getUniqueId());
+        if (owner.isPresent()) {
+            player.sendMessage(Component.text(
+                    "Leave your current game before joining the next vote.",
+                    NamedTextColor.RED));
+            return;
+        }
+        if (!publicVoting.contains(player.getUniqueId())
+                && voting.participants().size()
+                >= publicRoutingSettings.maximumParticipants()) {
+            player.sendMessage(Component.text(
+                    "That voting lobby is full.",
+                    NamedTextColor.RED));
+            return;
+        }
+        if (!publicVoting.join(voting.id(), player.getUniqueId())) {
+            player.sendMessage(Component.text(
+                    "That voting lobby is no longer available.",
+                    NamedTextColor.RED));
+            return;
+        }
+        playerRoutes.transition(
+                player.getUniqueId(),
+                PlayerRoute.targeted(
+                        PlayerContext.PUBLIC_VOTING, voting.id()));
+        teleport(player, votingSpawn());
+        giveLobbyItems(player);
+        player.sendMessage(Component.text(
+                "Joined voting for the next Public game.",
+                NamedTextColor.GREEN));
+        updateSidebar();
+    }
+
+    private void beginPublicLateJoin(Player player, GameInstance game) {
+        GamePhase phase = game.phases().current()
+                .orElse(GamePhase.PHASE_1);
+        PublicGameJoinService.BeginResult result = publicJoins.begin(
+                player.getUniqueId(),
+                game,
+                phase,
+                player.hasPermission(
+                        "annihilation.public.latejoin.phase3"));
+        if (result == PublicGameJoinService.BeginResult.STARTED
+                || result == PublicGameJoinService.BeginResult.ALREADY_STAGING) {
+            playerRoutes.transition(
+                    player.getUniqueId(),
+                    PlayerRoute.targeted(
+                            PlayerContext.GAME_STAGING, game.id()));
+            teleport(player, votingSpawn());
+            giveLobbyItems(player);
+            openTeamGui(player);
+            player.sendMessage(Component.text(
+                    "Choose a team and kit before entering the match.",
+                    NamedTextColor.GREEN));
+            updateSidebar();
+            return;
+        }
+        String message = switch (result) {
+            case ALREADY_IN_GAME ->
+                    "You already belong to an active game.";
+            case ALREADY_PARTICIPATED ->
+                    "You already entered this match. Rejoin restoration is not available yet.";
+            case LATE_JOINING_DISABLED ->
+                    "Late joining is disabled.";
+            case PHASE_LOCKED ->
+                    "New players cannot enter during this phase.";
+            case GAME_FULL ->
+                    "That game is full.";
+            case GAME_UNAVAILABLE ->
+                    "That game is no longer available.";
+            case STARTED, ALREADY_STAGING ->
+                    throw new IllegalStateException(
+                            "Handled staging result " + result);
+        };
+        player.sendMessage(Component.text(message, NamedTextColor.RED));
     }
 
     private boolean handleBossLoot(Player player) {
@@ -1152,29 +1325,51 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return true;
         }
 
-        if (roundState() == RoundState.RUNNING || roundState() == RoundState.ENDING) {
-            player.sendMessage(Component.text("A game is already running.", NamedTextColor.RED));
-            return true;
-        }
-
         String choice = args[0].toLowerCase(Locale.ROOT);
-        if (choice.equals("red")) {
-            joinTeam(player, RED_TEAM, NamedTextColor.RED, "You joined Red Team.");
+        TeamId requested = switch (choice) {
+            case "red" -> TeamId.RED;
+            case "blue" -> TeamId.BLUE;
+            default -> null;
+        };
+        if (requested == null) {
+            player.sendMessage(Component.text(
+                    "Use /join red or /join blue.",
+                    NamedTextColor.YELLOW));
             return true;
         }
-
-        if (choice.equals("blue")) {
-            joinTeam(player, BLUE_TEAM, NamedTextColor.BLUE, "You joined Blue Team.");
+        if (roundState() == RoundState.ENDING) {
+            player.sendMessage(Component.text(
+                    "That game is ending.", NamedTextColor.RED));
             return true;
         }
-
-        player.sendMessage(Component.text("Use /join red or /join blue.", NamedTextColor.YELLOW));
+        if (roundState() == RoundState.RUNNING) {
+            if (publicJoins.staging(player.getUniqueId())) {
+                selectLateJoinTeam(player, requested);
+            } else if (publicVoting.contains(player.getUniqueId())) {
+                selectNextVotingTeam(player, requested);
+            } else {
+                player.sendMessage(Component.text(
+                        "Select the running game in /games before choosing a team.",
+                        NamedTextColor.RED));
+            }
+            return true;
+        }
+        selectPregameTeam(player, requested);
         return true;
     }
 
     private boolean handleLobby(Player player) {
+        Set<UUID> queueScopes = teamQueues.position(player.getUniqueId())
+                .map(position -> Set.of(position.scopeId()))
+                .orElse(Set.of());
+        teamQueues.remove(player.getUniqueId());
+        publicJoins.cancel(player.getUniqueId());
+        publicVoting.leave(player.getUniqueId());
+        spawnProtection.revoke(player.getUniqueId());
         removeFromTeams(player);
         mapVotes.remove(player.getUniqueId());
+        playerRoutes.transition(
+                player.getUniqueId(), PlayerRoute.mainLobby());
         teleport(player, lobbySpawn());
         giveLobbyItems(player);
         player.sendMessage(Component.text("You returned to the lobby.", NamedTextColor.GRAY));
@@ -1183,6 +1378,12 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         if (roundState() == RoundState.COUNTDOWN) {
             checkCountdownTeams();
         }
+        queueScopes.forEach(this::processTeamQueues);
+        if (publicGame != null) {
+            processTeamQueues(publicGame.id());
+        }
+        publicVoting.current().ifPresent(voting ->
+                processTeamQueues(voting.id()));
         return true;
     }
 
@@ -1228,17 +1429,53 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         return true;
     }
 
-    private void joinTeam(Player player, String teamName, NamedTextColor color, String message) {
-        removeFromTeams(player);
+    private void selectPregameTeam(Player player, TeamId requested) {
+        Optional<TeamId> current = publicGame.teams()
+                .teamOf(player.getUniqueId());
+        TeamAdmissionPolicy.Decision decision = teamAdmission.evaluate(
+                requested,
+                current,
+                publicGame.teams().teamSizes(),
+                publicGame.teams().configuredTeams(),
+                publicGame.participants().size(),
+                publicRoutingSettings.maximumParticipants());
+        if (!decision.accepted()) {
+            if (decision.denial()
+                    == TeamAdmissionPolicy.Denial.TEAM_QUEUE_REQUIRED
+                    && publicRoutingSettings.teamQueueEnabled()) {
+                queueTeamSelection(player, publicGame.id(), requested);
+                return;
+            }
+            sendTeamAdmissionDenied(player, decision.denial());
+            return;
+        }
+        assignPregameTeam(player, requested);
+        processTeamQueues(publicGame.id());
+    }
 
-        Team team = ensureTeam(teamName, teamName.equals(RED_TEAM) ? "Red" : "Blue", color);
+    private void assignPregameTeam(Player player, TeamId requested) {
+        teamQueues.remove(player.getUniqueId());
+        String teamName = scoreboardTeamName(requested);
+        NamedTextColor color = teamColor(requested);
+        removeBukkitTeamEntries(player);
+        Team team = ensureTeam(
+                teamName, displayTeamName(requested), color);
         team.addEntry(player.getName());
         gameInstances.assignParticipant(
                 publicGame.id(),
                 player.getUniqueId(),
-                teamName.equals(RED_TEAM) ? TeamId.RED : TeamId.BLUE);
+                requested);
 
+        playerRoutes.transition(
+                player.getUniqueId(),
+                PlayerRoute.targeted(
+                        PlayerContext.PUBLIC_VOTING, publicGame.id()));
+        if (!mapSettings.votingWorld().equals(
+                player.getWorld().getName())) {
+            teleport(player, votingSpawn());
+        }
         giveLobbyItems(player);
+        String message = "You joined " + displayTeamName(requested) + " Team.";
         player.sendMessage(Component.text(message, color));
         player.sendActionBar(Component.text(message.replace(".", ""), color));
         updateSidebar();
@@ -1247,6 +1484,396 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         } else {
             checkStartCondition();
         }
+    }
+
+    private void selectLateJoinTeam(Player player, TeamId requested) {
+        PublicGameJoinService.Session session = publicJoins
+                .session(player.getUniqueId()).orElse(null);
+        if (session == null || publicGame == null
+                || !publicGame.id().equals(session.gameId())) {
+            player.sendMessage(Component.text(
+                    "Your staging session is no longer available.",
+                    NamedTextColor.RED));
+            return;
+        }
+        Map<TeamId, Integer> sizes = new EnumMap<>(
+                publicGame.teams().teamSizes());
+        publicJoins.stagedTeamSizes(publicGame.id()).forEach(
+                (team, count) -> sizes.merge(team, count, Integer::sum));
+        TeamAdmissionPolicy.Decision decision = teamAdmission.evaluate(
+                requested,
+                session.team(),
+                sizes,
+                alivePublicTeams(),
+                Math.max(
+                        0,
+                        publicGame.participants().size() - 1),
+                publicRoutingSettings.maximumParticipants());
+        if (!decision.accepted()) {
+            if (decision.denial()
+                    == TeamAdmissionPolicy.Denial.TEAM_QUEUE_REQUIRED
+                    && publicRoutingSettings.teamQueueEnabled()) {
+                queueTeamSelection(player, publicGame.id(), requested);
+                return;
+            }
+            sendTeamAdmissionDenied(player, decision.denial());
+            return;
+        }
+        teamQueues.remove(player.getUniqueId());
+        if (publicJoins.selectTeam(
+                player.getUniqueId(),
+                requested) != PublicGameJoinService.SelectionResult.SELECTED) {
+            player.sendMessage(Component.text(
+                    "That game is no longer available.",
+                    NamedTextColor.RED));
+            return;
+        }
+        player.sendMessage(Component.text(
+                "Selected " + displayTeamName(requested)
+                        + " Team. Now choose a kit.",
+                teamColor(requested)));
+        if (!completeLateJoin(player)) {
+            openKitGui(player);
+        }
+        processTeamQueues(publicGame.id());
+    }
+
+    private void selectNextVotingTeam(Player player, TeamId requested) {
+        TeamAdmissionPolicy.Decision decision = teamAdmission.evaluate(
+                requested,
+                publicVoting.selectedTeam(player.getUniqueId()),
+                publicVoting.teamSizes(),
+                Set.of(TeamId.RED, TeamId.BLUE),
+                publicVoting.current()
+                        .map(voting -> Math.max(
+                                0, voting.participants().size() - 1))
+                        .orElse(0),
+                publicRoutingSettings.maximumParticipants());
+        if (!decision.accepted()) {
+            if (decision.denial()
+                    == TeamAdmissionPolicy.Denial.TEAM_QUEUE_REQUIRED
+                    && publicRoutingSettings.teamQueueEnabled()) {
+                publicVoting.current().ifPresent(voting ->
+                        queueTeamSelection(
+                                player, voting.id(), requested));
+                return;
+            }
+            sendTeamAdmissionDenied(player, decision.denial());
+            return;
+        }
+        teamQueues.remove(player.getUniqueId());
+        if (!publicVoting.selectTeam(player.getUniqueId(), requested)) {
+            player.sendMessage(Component.text(
+                    "That voting lobby is no longer available.",
+                    NamedTextColor.RED));
+            return;
+        }
+        player.sendMessage(Component.text(
+                "Selected " + displayTeamName(requested)
+                        + " Team for the next game.",
+                teamColor(requested)));
+        openKitGui(player);
+        updateSidebar();
+        publicVoting.current().ifPresent(voting ->
+                processTeamQueues(voting.id()));
+    }
+
+    private boolean completeLateJoin(Player player) {
+        PublicGameJoinService.Session session = publicJoins
+                .session(player.getUniqueId()).orElse(null);
+        if (session == null || !session.ready()) {
+            return false;
+        }
+        TeamId requested = session.team().orElseThrow();
+        Map<TeamId, Integer> sizes = new EnumMap<>(
+                publicGame.teams().teamSizes());
+        publicJoins.stagedTeamSizes(publicGame.id()).forEach(
+                (team, count) -> sizes.merge(team, count, Integer::sum));
+        TeamAdmissionPolicy.Decision decision = teamAdmission.evaluate(
+                requested,
+                session.team(),
+                sizes,
+                alivePublicTeams(),
+                Math.max(
+                        0,
+                        publicGame.participants().size() - 1),
+                publicRoutingSettings.maximumParticipants());
+        if (!decision.accepted()) {
+            sendTeamAdmissionDenied(player, decision.denial());
+            openTeamGui(player);
+            return false;
+        }
+        Optional<PublicGameJoinService.CompletedJoin> completed =
+                publicJoins.complete(player.getUniqueId());
+        if (completed.isEmpty()) {
+            player.sendMessage(Component.text(
+                    "That game is no longer available.",
+                    NamedTextColor.RED));
+            return false;
+        }
+        PublicGameJoinService.CompletedJoin join = completed.orElseThrow();
+        removeBukkitTeamEntries(player);
+        Team team = ensureTeam(
+                scoreboardTeamName(join.team()),
+                displayTeamName(join.team()),
+                teamColor(join.team()));
+        team.addEntry(player.getName());
+        playerRoutes.transition(
+                player.getUniqueId(),
+                PlayerRoute.targeted(
+                        PlayerContext.ACTIVE_GAME, join.gameId()));
+        teleport(player, teamSpawn(join.team()));
+        applyKit(player);
+        spawnProtection.grant(
+                player.getUniqueId(),
+                publicRoutingSettings.spawnProtection());
+        if (rankMatches != null
+                && publicGame.rewardPolicy().awardsRankXp()) {
+            rankMatches.joinMatch(
+                    player.getUniqueId(), join.team(), Instant.now());
+        }
+        player.closeInventory();
+        player.sendMessage(Component.text(
+                "Entered the match as "
+                        + displayTeamName(join.team()) + " "
+                        + classFramework.registry().require(join.classId())
+                        .metadata().displayName() + ".",
+                teamColor(join.team())));
+        updateSidebar();
+        return true;
+    }
+
+    private Set<TeamId> alivePublicTeams() {
+        if (publicGame == null) {
+            return Set.of();
+        }
+        Set<TeamId> alive = new HashSet<>();
+        publicGame.nexuses().snapshot().forEach((team, nexus) -> {
+            if (!nexus.destroyed()) {
+                alive.add(team);
+            }
+        });
+        return Set.copyOf(alive);
+    }
+
+    private void queueTeamSelection(
+            Player player,
+            UUID scopeId,
+            TeamId requested
+    ) {
+        TeamQueueService.QueuePosition queued = teamQueues.enqueue(
+                scopeId, player.getUniqueId(), requested);
+        String teamName = displayTeamName(requested);
+        player.sendMessage(Component.text(
+                teamName + " Team is currently two players ahead. "
+                        + "You are #" + queued.position()
+                        + " in the " + teamName + " queue.",
+                teamColor(requested)));
+        player.sendActionBar(Component.text(
+                teamName + " queue: #" + queued.position(),
+                teamColor(requested)));
+        updateSidebar();
+    }
+
+    /**
+     * Admits FIFO queue heads whenever their chosen team falls within the
+     * configured two-player window. Selection remains entirely player-owned.
+     */
+    private void processTeamQueues(UUID scopeId) {
+        if (processingTeamQueues || scopeId == null) {
+            return;
+        }
+        processingTeamQueues = true;
+        try {
+            boolean progressed;
+            do {
+                progressed = false;
+                for (TeamId team : List.of(TeamId.RED, TeamId.BLUE)) {
+                    Optional<TeamQueueService.QueuedPlayer> next =
+                            teamQueues.peek(scopeId, team);
+                    if (next.isEmpty()) {
+                        continue;
+                    }
+                    TeamQueueService.QueuedPlayer queued =
+                            next.orElseThrow();
+                    Player player = Bukkit.getPlayer(queued.playerId());
+                    if (player == null || !player.isOnline()) {
+                        teamQueues.admit(queued);
+                        progressed = true;
+                        continue;
+                    }
+                    QueueAdmission admission = evaluateQueuedAdmission(
+                            scopeId, queued);
+                    if (admission == QueueAdmission.WAIT) {
+                        continue;
+                    }
+                    teamQueues.admit(queued);
+                    progressed = true;
+                    if (admission == QueueAdmission.INVALID) {
+                        player.sendMessage(Component.text(
+                                "Your team queue entry is no longer valid.",
+                                NamedTextColor.RED));
+                        continue;
+                    }
+                    admitQueuedPlayer(scopeId, player, team);
+                }
+            } while (progressed);
+        } finally {
+            processingTeamQueues = false;
+        }
+    }
+
+    private QueueAdmission evaluateQueuedAdmission(
+            UUID scopeId,
+            TeamQueueService.QueuedPlayer queued
+    ) {
+        TeamAdmissionPolicy.Decision decision;
+        if (publicVoting.matches(scopeId)) {
+            decision = teamAdmission.evaluate(
+                    queued.team(),
+                    publicVoting.selectedTeam(queued.playerId()),
+                    publicVoting.teamSizes(),
+                    Set.of(TeamId.RED, TeamId.BLUE),
+                    publicVoting.current()
+                            .map(voting -> Math.max(
+                                    0,
+                                    voting.participants().size() - 1))
+                            .orElse(0),
+                    publicRoutingSettings.maximumParticipants());
+        } else if (publicGame != null
+                && publicGame.id().equals(scopeId)) {
+            if (publicGame.lifecycle() == GameLifecycleState.RUNNING) {
+                Map<TeamId, Integer> sizes = new EnumMap<>(
+                        publicGame.teams().teamSizes());
+                publicJoins.stagedTeamSizes(scopeId).forEach(
+                        (team, count) ->
+                                sizes.merge(team, count, Integer::sum));
+                decision = teamAdmission.evaluate(
+                        queued.team(),
+                        publicJoins.session(queued.playerId())
+                                .flatMap(PublicGameJoinService.Session::team),
+                        sizes,
+                        alivePublicTeams(),
+                        Math.max(
+                                0,
+                                publicGame.participants().size()
+                                        - (publicJoins.session(
+                                        queued.playerId()).isPresent()
+                                        ? 1 : 0)),
+                        publicRoutingSettings.maximumParticipants());
+            } else if (publicGame.lifecycle()
+                    == GameLifecycleState.LOBBY
+                    || publicGame.lifecycle()
+                    == GameLifecycleState.COUNTDOWN) {
+                decision = teamAdmission.evaluate(
+                        queued.team(),
+                        publicGame.teams().teamOf(queued.playerId()),
+                        publicGame.teams().teamSizes(),
+                        publicGame.teams().configuredTeams(),
+                        publicGame.participants().size(),
+                        publicRoutingSettings.maximumParticipants());
+            } else {
+                return QueueAdmission.INVALID;
+            }
+        } else {
+            return QueueAdmission.INVALID;
+        }
+        if (decision.accepted()) {
+            return QueueAdmission.ADMIT;
+        }
+        return decision.denial()
+                == TeamAdmissionPolicy.Denial.TEAM_QUEUE_REQUIRED
+                || decision.denial()
+                == TeamAdmissionPolicy.Denial.GAME_FULL
+                ? QueueAdmission.WAIT
+                : QueueAdmission.INVALID;
+    }
+
+    private void admitQueuedPlayer(
+            UUID scopeId,
+            Player player,
+            TeamId team
+    ) {
+        if (publicVoting.matches(scopeId)) {
+            if (publicVoting.selectTeam(player.getUniqueId(), team)) {
+                player.sendMessage(Component.text(
+                        "A place opened on " + displayTeamName(team)
+                                + " Team for the next game.",
+                        teamColor(team)));
+                openKitGui(player);
+                updateSidebar();
+            }
+            return;
+        }
+        if (publicGame == null || !publicGame.id().equals(scopeId)) {
+            return;
+        }
+        if (publicGame.lifecycle() == GameLifecycleState.RUNNING) {
+            PublicGameJoinService.BeginResult begin =
+                    publicJoins.beginQueued(player.getUniqueId(), publicGame);
+            if (begin == PublicGameJoinService.BeginResult.STARTED
+                    || begin
+                    == PublicGameJoinService.BeginResult.ALREADY_STAGING) {
+                playerRoutes.transition(
+                        player.getUniqueId(),
+                        PlayerRoute.targeted(
+                                PlayerContext.GAME_STAGING, scopeId));
+                teleport(player, votingSpawn());
+                giveLobbyItems(player);
+                selectLateJoinTeam(player, team);
+            }
+            return;
+        }
+        selectPregameTeam(player, team);
+    }
+
+    private enum QueueAdmission {
+        ADMIT,
+        WAIT,
+        INVALID
+    }
+
+    private void sendTeamAdmissionDenied(
+            Player player,
+            TeamAdmissionPolicy.Denial denial
+    ) {
+        String message = switch (denial) {
+            case GAME_FULL -> "That game is full.";
+            case TEAM_ELIMINATED ->
+                    "That team's Nexus has been destroyed.";
+            case TEAM_QUEUE_REQUIRED ->
+                    "That team has reached its current size limit.";
+            case NONE -> throw new IllegalArgumentException(
+                    "NONE is not a denied admission");
+        };
+        player.sendMessage(Component.text(message, NamedTextColor.RED));
+    }
+
+    private static String scoreboardTeamName(TeamId team) {
+        return switch (Objects.requireNonNull(team, "team")) {
+            case RED -> RED_TEAM;
+            case BLUE -> BLUE_TEAM;
+            case YELLOW, GREEN -> throw new IllegalArgumentException(
+                    "The current Public map supports Red and Blue only");
+        };
+    }
+
+    private static String displayTeamName(TeamId team) {
+        return switch (Objects.requireNonNull(team, "team")) {
+            case RED -> "Red";
+            case BLUE -> "Blue";
+            case YELLOW -> "Yellow";
+            case GREEN -> "Green";
+        };
+    }
+
+    private static NamedTextColor teamColor(TeamId team) {
+        return switch (Objects.requireNonNull(team, "team")) {
+            case RED -> NamedTextColor.RED;
+            case BLUE -> NamedTextColor.BLUE;
+            case YELLOW -> NamedTextColor.YELLOW;
+            case GREEN -> NamedTextColor.GREEN;
+        };
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -2283,6 +2910,15 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 return;
             }
             if (areEnemyPluginTeams(attacker, victim)) {
+                if (spawnProtection.protectedNow(
+                        victim.getUniqueId())) {
+                    event.setCancelled(true);
+                    attacker.sendActionBar(Component.text(
+                            "That player still has spawn protection.",
+                            NamedTextColor.YELLOW));
+                    return;
+                }
+                spawnProtection.revoke(attacker.getUniqueId());
                 long grappleBlockedUntil = System.currentTimeMillis() + gameplaySettings.combatTag().toMillis();
                 combatTaggedUntil.put(victim.getUniqueId(), grappleBlockedUntil);
                 combatTaggedUntil.put(attacker.getUniqueId(), grappleBlockedUntil);
@@ -2308,6 +2944,31 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             Bukkit.getScheduler().runTask(this, () -> updateNexusBossBar(event.getEntity()));
         }
 
+    }
+
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+    public void onPlayerMove(PlayerMoveEvent event) {
+        if (!event.hasChangedBlock()
+                || !spawnProtection.protectedNow(
+                event.getPlayer().getUniqueId())) {
+            return;
+        }
+        Player player = event.getPlayer();
+        Optional<TeamId> team = getFrameworkTeam(
+                player.getUniqueId());
+        Location destination = event.getTo();
+        if (team.isEmpty()
+                || !isArenaWorld(destination)
+                || !mapSettings.activeMap().requireTeam(
+                team.orElseThrow()).isProtected(
+                destination.getBlockX(),
+                destination.getBlockY(),
+                destination.getBlockZ())) {
+            spawnProtection.revoke(player.getUniqueId());
+            player.sendActionBar(Component.text(
+                    "Spawn protection ended.",
+                    NamedTextColor.GRAY));
+        }
     }
 
     @EventHandler
@@ -2347,17 +3008,32 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             phaseBossBar.addPlayer(player);
         }
         if (!isOnTeam(player, RED_TEAM) && !isOnTeam(player, BLUE_TEAM)) {
+            playerRoutes.transition(
+                    player.getUniqueId(), PlayerRoute.mainLobby());
             teleport(player, lobbySpawn());
             giveLobbyItems(player);
+        } else if (publicGame != null) {
+            playerRoutes.transition(
+                    player.getUniqueId(),
+                    PlayerRoute.targeted(
+                            PlayerContext.ACTIVE_GAME,
+                            publicGame.id()));
         }
         updateSidebar();
     }
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
+        UUID playerId = event.getPlayer().getUniqueId();
         if (classFramework != null) {
-            classFramework.players().deactivate(event.getPlayer().getUniqueId(), UnequipReason.DISCONNECT);
+            classFramework.players().deactivate(
+                    playerId, UnequipReason.DISCONNECT);
         }
+        publicJoins.cancel(playerId);
+        publicVoting.leave(playerId);
+        teamQueues.remove(playerId);
+        spawnProtection.revoke(playerId);
+        playerRoutes.clear(playerId);
         boolean wasOnTeam = isOnTeam(event.getPlayer(), RED_TEAM) || isOnTeam(event.getPlayer(), BLUE_TEAM);
         if (roundState() == RoundState.RUNNING && wasOnTeam && isArenaWorld(event.getPlayer().getLocation())) {
             saveArenaExpSnapshot(event.getPlayer());
@@ -2373,6 +3049,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             } else if (roundState() == RoundState.COUNTDOWN) {
                 checkCountdownTeams();
             }
+            if (publicGame != null) {
+                processTeamQueues(publicGame.id());
+            }
+            publicVoting.current().ifPresent(voting ->
+                    processTeamQueues(voting.id()));
             updateSidebar();
         });
     }
@@ -2520,10 +3201,20 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
         if (roundState() == RoundState.RUNNING && isOnTeam(player, RED_TEAM)) {
             location = redSpawn();
-            Bukkit.getScheduler().runTask(this, () -> applyKit(player));
+            Bukkit.getScheduler().runTask(this, () -> {
+                applyKit(player);
+                spawnProtection.grant(
+                        player.getUniqueId(),
+                        publicRoutingSettings.spawnProtection());
+            });
         } else if (roundState() == RoundState.RUNNING && isOnTeam(player, BLUE_TEAM)) {
             location = blueSpawn();
-            Bukkit.getScheduler().runTask(this, () -> applyKit(player));
+            Bukkit.getScheduler().runTask(this, () -> {
+                applyKit(player);
+                spawnProtection.grant(
+                        player.getUniqueId(),
+                        publicRoutingSettings.spawnProtection());
+            });
         } else {
             Bukkit.getScheduler().runTask(this, () -> giveLobbyItems(player));
         }
@@ -2556,13 +3247,17 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private void removeFromTeams(Player player) {
+        removeBukkitTeamEntries(player);
+        gameInstances.releasePlayer(player.getUniqueId());
+    }
+
+    private void removeBukkitTeamEntries(Player player) {
         Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
         for (Team team : scoreboard.getTeams()) {
             if (team.hasEntry(player.getName())) {
                 team.removeEntry(player.getName());
             }
         }
-        gameInstances.releasePlayer(player.getUniqueId());
     }
 
     private boolean isOnTeam(Player player, String teamName) {
@@ -2610,6 +3305,42 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             player.sendMessage(Component.text(
                     metadata.displayName() + " requires " + metadata.unlockRequirement().description() + ".",
                     NamedTextColor.RED));
+            return;
+        }
+
+        if (publicJoins != null
+                && publicJoins.staging(player.getUniqueId())) {
+            selectedClasses.put(player.getUniqueId(), classId);
+            classFramework.players().select(
+                    player.getUniqueId(), classId);
+            savePlayerData();
+            if (publicJoins.selectClass(
+                    player.getUniqueId(),
+                    classId) != PublicGameJoinService.SelectionResult.SELECTED) {
+                player.sendMessage(Component.text(
+                        "That game is no longer available.",
+                        NamedTextColor.RED));
+                return;
+            }
+            player.sendMessage(Component.text(
+                    "Selected kit: " + metadata.displayName(),
+                    getClassColor(classId)));
+            if (!completeLateJoin(player)) {
+                openTeamGui(player);
+            }
+            return;
+        }
+
+        if (roundState() == RoundState.RUNNING
+                && publicVoting.contains(player.getUniqueId())) {
+            selectedClasses.put(player.getUniqueId(), classId);
+            classFramework.players().select(
+                    player.getUniqueId(), classId);
+            savePlayerData();
+            player.sendMessage(Component.text(
+                    "Selected " + metadata.displayName()
+                            + " for the next game.",
+                    getClassColor(classId)));
             return;
         }
 
@@ -4286,6 +5017,13 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         if (publicGame == null) {
             return;
         }
+        UUID completedGameId = publicGame.id();
+        Optional<PublicVotingService.Snapshot> nextVoting =
+                publicVoting.takeForPromotion(completedGameId);
+        teamQueues.clearScope(completedGameId);
+        if (publicJoins != null) {
+            publicJoins.clearGame(completedGameId);
+        }
         Instant now = Instant.now();
         if (!publicGame.lifecycle().terminal()) {
             if (publicGame.lifecycle() != GameLifecycleState.ENDING) {
@@ -4293,12 +5031,39 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             }
             publicGame.transitionTo(GameLifecycleState.ENDED, now);
         }
-        UUID completedGameId = publicGame.id();
         gameProvisioner.destroy(completedGameId);
         publicGame = null;
         if (runtimeInitialized) {
             createPublicGameInstance();
+            nextVoting.ifPresent(this::promotePublicVoting);
         }
+    }
+
+    private void promotePublicVoting(
+            PublicVotingService.Snapshot voting
+    ) {
+        teamQueues.moveScope(voting.id(), publicGame.id());
+        mapVotes.clear();
+        mapVotes.putAll(voting.votes());
+        for (UUID participantId : voting.participants()) {
+            Player player = Bukkit.getPlayer(participantId);
+            if (player == null || !player.isOnline()) {
+                continue;
+            }
+            playerRoutes.transition(
+                    participantId,
+                    PlayerRoute.targeted(
+                            PlayerContext.PUBLIC_VOTING,
+                            publicGame.id()));
+            teleport(player, votingSpawn());
+            giveLobbyItems(player);
+            TeamId preferredTeam = voting.teams().get(participantId);
+            if (preferredTeam != null) {
+                assignPregameTeam(player, preferredTeam);
+            }
+        }
+        processTeamQueues(publicGame.id());
+        updateSidebar();
     }
 
     private void transitionPublicGame(GameLifecycleState lifecycle) {
@@ -4467,6 +5232,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
         for (Player player : Bukkit.getOnlinePlayers()) {
             removeFromTeams(player);
+            spawnProtection.revoke(player.getUniqueId());
+            playerRoutes.transition(
+                    player.getUniqueId(), PlayerRoute.mainLobby());
             teleport(player, lobbySpawn());
             giveLobbyItems(player);
         }
@@ -4517,6 +5285,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             removeFromTeams(player);
+            spawnProtection.revoke(player.getUniqueId());
+            playerRoutes.transition(
+                    player.getUniqueId(), PlayerRoute.mainLobby());
             teleport(player, lobbySpawn());
             giveLobbyItems(player);
         }
@@ -4617,15 +5388,33 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             }
         }
 
+        publicJoins.markCurrentParticipants(publicGame);
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (isOnTeam(player, RED_TEAM)) {
                 teleport(player, redSpawn());
                 applyKit(player);
+                playerRoutes.transition(
+                        player.getUniqueId(),
+                        PlayerRoute.targeted(
+                                PlayerContext.ACTIVE_GAME,
+                                publicGame.id()));
+                spawnProtection.grant(
+                        player.getUniqueId(),
+                        publicRoutingSettings.spawnProtection());
             } else if (isOnTeam(player, BLUE_TEAM)) {
                 teleport(player, blueSpawn());
                 applyKit(player);
+                playerRoutes.transition(
+                        player.getUniqueId(),
+                        PlayerRoute.targeted(
+                                PlayerContext.ACTIVE_GAME,
+                                publicGame.id()));
+                spawnProtection.grant(
+                        player.getUniqueId(),
+                        publicRoutingSettings.spawnProtection());
             }
         }
+        processTeamQueues(publicGame.id());
 
         Bukkit.broadcast(Component.text("Game started on " + selectedMap + "!", NamedTextColor.GREEN));
         showTitleToAll(Component.text("Game Started", NamedTextColor.GREEN),
@@ -4664,6 +5453,12 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             }
             if (phase == GamePhase.PHASE_3) {
                 restorePhaseLockedDiamonds();
+                if (publicVoting.openAtPhaseThree(
+                        publicGame, phase)) {
+                    Bukkit.broadcast(Component.text(
+                            "Voting for the next Public game is now open. Use /games to join.",
+                            NamedTextColor.GREEN));
+                }
             }
             if (phase == GamePhase.PHASE_5) {
                 if (phaseTask != null) {
@@ -5215,9 +6010,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         obj.getScore(SIDEBAR_KEYS[2]).customName(
                 Component.text(mapSettings.activeMap().displayName() + ": ", NamedTextColor.WHITE)
                         .append(Component.text(
-                                getMapVoteCount(mapSettings.activeMap().displayName()), NamedTextColor.GREEN))
+                                getMapVoteCount(mapSettings.activeMap().id()), NamedTextColor.GREEN))
                         .append(Component.text(
-                                getMapVoteCount(mapSettings.activeMap().displayName()) == 1 ? " vote" : " votes",
+                                getMapVoteCount(mapSettings.activeMap().id()) == 1 ? " vote" : " votes",
                                 NamedTextColor.GRAY)));
         obj.getScore(SIDEBAR_KEYS[3]).customName(Component.text(" "));
         obj.getScore(SIDEBAR_KEYS[4]).customName(
@@ -5257,6 +6052,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private int votingPlayerCount() {
+        Optional<PublicVotingService.Snapshot> next =
+                publicVoting.current();
+        if (next.isPresent()) {
+            return next.orElseThrow().participants().size();
+        }
         World votingWorld = Bukkit.getWorld(mapSettings.votingWorld());
         return votingWorld == null ? 0 : votingWorld.getPlayers().size();
     }
@@ -5432,7 +6232,15 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
         player.getInventory().setItem(0, lobbyItem(Material.FEATHER, "Choose Class", NamedTextColor.YELLOW));
         player.getInventory().setItem(1, lobbyItem(Material.NETHER_STAR, "Choose Team", NamedTextColor.WHITE));
-        player.getInventory().setItem(2, lobbyItem(Material.FILLED_MAP, "Vote Map", NamedTextColor.GREEN));
+        if (publicJoins == null
+                || !publicJoins.staging(player.getUniqueId())) {
+            player.getInventory().setItem(
+                    2,
+                    lobbyItem(
+                            Material.FILLED_MAP,
+                            "Vote Map",
+                            NamedTextColor.GREEN));
+        }
     }
 
     private ItemStack lobbyItem(Material material, String name, NamedTextColor color) {
@@ -5476,6 +6284,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
 
+        playerRoutes.transition(
+                player.getUniqueId(),
+                PlayerRoute.targeted(
+                        PlayerContext.PUBLIC_VOTING,
+                        publicGame.id()));
         teleport(player, votingSpawn());
         giveLobbyItems(player);
         player.sendMessage(Component.text("Joined Annihilation Lobby 1.", NamedTextColor.GREEN));
@@ -5498,6 +6311,12 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private void openMapVoteGui(Player player) {
+        if (publicJoins.staging(player.getUniqueId())) {
+            player.sendMessage(Component.text(
+                    "Late-join staging cannot change the map vote.",
+                    NamedTextColor.RED));
+            return;
+        }
         MenuDefinition menu = menuDefinitionService.require("map-vote");
         Inventory inventory = Bukkit.createInventory(
                 new MapVoteGuiHolder(), menu.size(), menu.title());
@@ -5505,7 +6324,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 Material.FILLED_MAP,
                 mapSettings.activeMap().displayName(),
                 NamedTextColor.GREEN,
-                getMapVoteCount(mapSettings.activeMap().displayName()) + " votes",
+                getMapVoteCount(mapSettings.activeMap().id()) + " votes",
                 NamedTextColor.GRAY));
         player.openInventory(inventory);
     }
@@ -5515,7 +6334,20 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
 
-        mapVotes.put(player.getUniqueId(), mapSettings.activeMap().displayName());
+        if (publicJoins.staging(player.getUniqueId())) {
+            player.closeInventory();
+            player.sendMessage(Component.text(
+                    "Late-join staging cannot change the map vote.",
+                    NamedTextColor.RED));
+            return;
+        }
+        if (!publicVoting.vote(
+                player.getUniqueId(),
+                mapSettings.activeMap().id())) {
+            mapVotes.put(
+                    player.getUniqueId(),
+                    mapSettings.activeMap().id());
+        }
         player.closeInventory();
         player.sendMessage(Component.text(
                 "Voted for " + mapSettings.activeMap().displayName() + ".", NamedTextColor.GREEN));
@@ -5528,10 +6360,13 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         return mapSettings.activeMap().displayName();
     }
 
-    private int getMapVoteCount(String mapName) {
+    private int getMapVoteCount(String mapId) {
+        if (publicVoting.current().isPresent()) {
+            return publicVoting.voteCount(mapId);
+        }
         int count = 0;
         for (String vote : mapVotes.values()) {
-            if (mapName.equals(vote)) {
+            if (mapId.equals(vote)) {
                 count++;
             }
         }

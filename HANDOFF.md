@@ -25,7 +25,7 @@ or after merging a milestone.
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
-| Multi-game instance migration | `codex/multi-game-m1` | Milestones 1–3 implemented: instance/category/reward ownership, immutable map registry and disposable worlds, protected lobby navigation, secure registry browser, explicit public identity and lobby/voting/game scoreboards; clean composite build passed with 861 executed plugin tests plus 2 existing Builder skips, 62 anticheat tests and 9 Discord tests | Continue with Milestone 4 Public voting/routing only after this branch is merged; Hosted creation remains Milestone 6 and rejoin remains Milestone 5 |
+| Multi-game instance migration | `codex/multi-game-m1` | Milestones 1–4 implemented: isolated instances/worlds, protected lobby/browser presentation, Phase-3 next voting, explicit routing, staged late joining, chosen-team +2 FIFO queues, rank entry, and spawn protection; clean composite build passes 881 plugin tests with 2 existing skips, 62 anticheat tests, and 9 Discord tests | Continue with Milestone 5 reconnect restoration and abandonment after merge; Hosted creation remains Milestone 6 |
 | Map package/import/validation | `codex/map-protection-boxes` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, legacy-map clone recovery, and named map-wide full-height protection footprints implemented; live map-edit/protection playtest pending | Coordinate map schema additions with lobby/match owner |
 | Isolated boss arena, portals, rewards, and stash | `codex/boss-loot-items` | Boss-loot milestone complete: fixed boss identities, typed 37-item registry, one-choice Boss Buff shop, fixed Legendary pools/catalogue, and executable item abilities; live multiplayer verification pending | Extend through `BossFactory`, `BossItemRuntime`, and registry definitions; final boss AI/maps remain deliberately deferred |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
@@ -45,6 +45,16 @@ or after merging a milestone.
 
 ## Recently completed
 
+- Added Milestone 4 Public routing: Phase 3 opens exactly one next-game voting
+  session; running games accept phase-aware staged team/class selection; one
+  completed admission grants a loadout and joins the Public rank session.
+  Five-second spawn protection ends on attack or leaving the own-base region.
+  Team selection never redirects players: either team may lead by two and
+  further selections wait in that chosen team's FIFO queue. The configuration
+  migrator updates existing `teams.yml` and `lobby.yml` installations. The
+  warning-enabled clean composite build passes 881 plugin tests with two
+  existing Builder skips and all 62 anticheat tests; all nine Discord tests
+  also pass.
 - Added the immutable map-template registry, unique per-match archive clones,
   server-thread load/unload ownership, runtime map/portal retargeting,
   unload-before-delete cleanup and transactional instance registration.

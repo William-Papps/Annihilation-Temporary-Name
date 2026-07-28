@@ -61,8 +61,8 @@ World names and host presence never determine the category.
    failure rollback.
 3. **Main lobby (implemented):** protected PDC navigation items, game browser,
    lobby scoreboard and configured display address.
-4. **Public routing:** Phase-3 next-vote opening, late join, staging, team and
-   kit selection.
+4. **Public routing (implemented):** Phase-3 next-vote opening, late join,
+   staging, chosen-team queues, team/kit selection and spawn protection.
 5. **Rejoin:** one-use state snapshots, safe restoration and zero-player
    abandonment grace.
 6. **Hosted creation:** draft wizard, limits, visibility, instance whitelist
@@ -146,6 +146,32 @@ registry summary: active Public status, voting population, publicly joinable
 Hosted count, online population and the public address. Existing meaningful
 lifecycle, phase, team, join/quit, vote and configuration events rebuild the
 sidebar; there is no per-tick scoreboard task.
+
+## Milestone 4 Public routing
+
+`PlayerRoutingService` records an explicit main-lobby, current-voting,
+late-staging, active-game, or spectator context with an optional target ID.
+`PublicVotingService` permits exactly one next-Public ballot and opens it once
+when the active Public match reaches Phase 3. Its participants, votes and team
+choices are separate from active-game late staging, then promote into the
+replacement Public instance without exposing a second gameplay runtime.
+
+`PublicGameJoinService` owns one-use staging sessions. Ordinary players may
+start through Phase 2; the optional
+`annihilation.public.latejoin.phase3` adapter permits Phase 3. A committed team
+queue entry may be admitted later. A player receives no class loadout and no
+active-match route until both a valid living team and an accessible class have
+been selected.
+
+Team choice is not replaced with forced balancing. `TeamAdmissionPolicy`
+allows either chosen team until it would become more than two players larger
+than the other. `TeamQueueService` then retains that exact choice in a
+scope-local FIFO queue. Leaving removes the entry and next-vote queues migrate
+to the replacement game. The window and queue toggle are typed configuration.
+
+`SpawnProtectionService` supplies five seconds of PvP immunity for match start,
+late entry and respawn. It ends early when the protected player attacks or
+leaves their own configured base-protection region.
 
 ## Milestone 1 compatibility adapter
 

@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -82,5 +84,39 @@ class GameBrowserDirectoryTest {
 
         assertEquals(1, new GameBrowserDirectory(
                 games, LobbyTestFixtures.maps()).joinableHostedGameCount());
+    }
+
+    @Test
+    void includesAndRevalidatesTheConcurrentNextVotingSession() {
+        GameInstanceManager games = new GameInstanceManager();
+        UUID votingId = UUID.randomUUID();
+        GameBrowserEntry voting = new GameBrowserEntry(
+                GameBrowserEntry.Type.VOTING,
+                votingId,
+                "next-public-voting",
+                "Siege 1v1",
+                me.jadehypixel.annihilation.game.instance.GameCategory.PUBLIC,
+                GameLifecycleState.LOBBY,
+                GameVisibility.PUBLIC,
+                Optional.empty(),
+                3,
+                "Voting open",
+                GameBrowserEntry.Action.JOIN_VOTING);
+        AtomicBoolean current = new AtomicBoolean(true);
+        GameBrowserDirectory directory = new GameBrowserDirectory(
+                games,
+                LobbyTestFixtures.maps(),
+                () -> List.of(voting),
+                ignored -> current.get());
+
+        assertEquals(
+                List.of(voting),
+                directory.entriesFor(UUID.randomUUID(), false));
+        assertTrue(directory.isCurrent(
+                voting, UUID.randomUUID(), false));
+
+        current.set(false);
+        assertFalse(directory.isCurrent(
+                voting, UUID.randomUUID(), false));
     }
 }

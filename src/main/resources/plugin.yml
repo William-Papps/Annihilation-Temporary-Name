@@ -131,6 +131,9 @@ permissions:
   annihilation.hosted.whitelist.bypass:
     description: Allows administrators to see whitelisted Hosted games.
     default: op
+  annihilation.public.latejoin.phase3:
+    description: Adapts Shotbow active-premium admission through Phase 3.
+    default: false
   annihilation.command.rank:
     description: Allows viewing persistent Rank XP profiles.
     default: true
