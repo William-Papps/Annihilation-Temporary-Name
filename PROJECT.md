@@ -56,18 +56,14 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
 - The game currently supports Red and Blue only and uses the owner-supplied Siege 1v1 arena in place of Coastal. The map bundle contains only the two required Anvil regions and verified Red/Blue spawn markers, End Stone Nexuses, protection regions, center/diamond marker, bounds, build cap, and paired boss-portal structures. Startup installs it into `annihilation_siege_1v1`, verifies actual End Stone Nexus blocks and spawn support, and migrates an unchanged Coastal selection after creating a configuration backup. The "Siege 1v1" name is owner-supplied and is not represented as an official Shotbow map revision.
 - The one-click launcher pins OldCombatMechanics 2.5.1 and KnockbackSync 1.3.6-dev-b141, verifies both official artifacts by SHA-256, and deploys matching tracked configuration. OCM owns the base pre-1.9 damage, blocking, and knockback profile; KnockbackSync applies ping-aware vertical synchronization to direct player melee. The selected KnockbackSync build is an upstream alpha explicitly published for Paper 1.21.11, so two-player latency and class-velocity testing remains required. Automatic updates are disabled so reviewed combat behavior cannot silently drift.
 - Operators can grant immediately persisted local kit-purchase currency with `/givexp <player> <amount>` or `/addxp`; other senders are denied by `annihilation.admin.givexp`.
-- The local server lobby world has been replaced with the owner-supplied
-  downloaded lobby build. The tracked default `lobby.yml` still loads the world
-  folder as `lobby`, but its lobby spawn points now target that build's
-  `level.dat` spawn at `-3.5,29.0,-66.5`. The world folder itself remains
-  runtime server data and is not committed.
-- The owner-supplied voting lobby build is staged as a pending local
-  replacement for the runtime `voting` world because the current Paper process
-  has that world locked. The launcher now applies directories under
-  `pending-world-replacements/<world>` before Paper starts, and the tracked
-  voting spawn now targets the visible custom lobby build's `level.dat` spawn
-  at `-3.5,29.0,-66.5`. Runtime world folders and pending world contents remain
-  outside git.
+- The local `lobby` and `voting` worlds now come from the owner's distinct
+  `MainLobby` and `VotingLobby` saves. Their configured teleport points use the
+  saved player positions at `-6574.319359,63.0,-6579.127957` and
+  `-5490.760414,75.0,4925.518297`, respectively, so the two stages no longer
+  share terrain or coordinates. Imported player/session data and unused
+  Nether/End dimension data are excluded. Runtime world folders remain outside
+  git; the displaced local worlds are retained in a timestamped recovery
+  backup.
 - Operators can now author lobby placement in game with `/annilobby`.
   `/annilobby setspawn lobby [1|2|3|4]` stores one of the four randomized main
   lobby spawn slots, `/annilobby setspawn voting` stores the voting lobby
