@@ -15,6 +15,8 @@ $CacheDirectory = Join-Path $ServerRoot 'cache\launcher'
 $PendingWorldReplacementDirectory = Join-Path $ServerRoot 'pending-world-replacements'
 $PaperJar = Join-Path $ServerRoot 'paper.jar'
 $EulaFile = Join-Path $ServerRoot 'eula.txt'
+$ServerIconSource = Join-Path $PluginProject 'server-config\server-icon.png'
+$ServerIconTarget = Join-Path $ServerRoot 'server-icon.png'
 $GrimVersion = '2.3.73'
 $GrimFileName = 'grimac-bukkit-2.3.73.jar'
 $GrimDownloadUrl = 'https://cdn.modrinth.com/data/LJNGWSvH/versions/1FIGlM6Q/grimac-bukkit-2.3.73.jar'
@@ -142,6 +144,39 @@ function Copy-Atomically {
     $temporary = $Destination + '.new'
     [System.IO.File]::Copy($Source, $temporary, $true)
     Move-Item -LiteralPath $temporary -Destination $Destination -Force
+}
+
+function Install-ServerIcon {
+    if (-not (Test-Path -LiteralPath $ServerIconSource -PathType Leaf)) {
+        throw "Tracked server icon was not found: $ServerIconSource"
+    }
+
+    $stream = [System.IO.File]::OpenRead($ServerIconSource)
+    $reader = [System.IO.BinaryReader]::new($stream)
+    try {
+        $header = $reader.ReadBytes(24)
+    } finally {
+        $reader.Dispose()
+        $stream.Dispose()
+    }
+
+    $signature = [System.BitConverter]::ToString($header, 0, [Math]::Min(8, $header.Length))
+    if ($header.Length -ne 24 -or
+        $signature -ne '89-50-4E-47-0D-0A-1A-0A' -or
+        [System.Text.Encoding]::ASCII.GetString($header, 12, 4) -ne 'IHDR') {
+        throw "Tracked server icon is not a valid PNG: $ServerIconSource"
+    }
+
+    $width = [System.Net.IPAddress]::NetworkToHostOrder(
+        [System.BitConverter]::ToInt32($header, 16))
+    $height = [System.Net.IPAddress]::NetworkToHostOrder(
+        [System.BitConverter]::ToInt32($header, 20))
+    if ($width -ne 64 -or $height -ne 64) {
+        throw "Minecraft server-icon.png must be 64x64; found ${width}x${height}."
+    }
+
+    Copy-Atomically -Source $ServerIconSource -Destination $ServerIconTarget
+    Write-Host 'Deployed the 64x64 multiplayer server icon.'
 }
 
 function Remove-OldPluginCopies {
@@ -539,6 +574,7 @@ try {
     $anticheatTarget = Join-Path $PluginsDirectory ([System.IO.Path]::GetFileName($anticheatJar))
     Copy-Atomically -Source $gameJar -Destination $gameTarget
     Copy-Atomically -Source $anticheatJar -Destination $anticheatTarget
+    Install-ServerIcon
     Remove-OldPluginCopies -Patterns @('AnnihilationPlugin-*.jar', 'AnnihilationAnticheat-*.jar') -Keep @($gameTarget, $anticheatTarget)
     Write-Host "Deployed $([System.IO.Path]::GetFileName($gameTarget))."
     Write-Host "Deployed $([System.IO.Path]::GetFileName($anticheatTarget))."

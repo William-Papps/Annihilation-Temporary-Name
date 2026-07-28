@@ -5,6 +5,13 @@ plugins. These files are the shared source of truth for third-party plugin
 behavior; editing a generated file under the live server's `plugins/` directory
 will be overwritten the next time the launcher runs.
 
+## Multiplayer server icon
+
+`server-icon.png` is the canonical 64-by-64 PNG displayed beside the server in
+Minecraft's multiplayer menu. The launcher validates its PNG header and exact
+dimensions before atomically copying it to the Paper server root. This keeps
+local and hosted/manual builds on the same visual identity.
+
 ## OldCombatMechanics
 
 The supplied `OldCombatMechanics/config.yml` enables the `old` modeset by

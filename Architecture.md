@@ -118,6 +118,12 @@ namespace-wide vanilla advancement switch. The launcher retains a sidecar
 backup before changing each file; the plugin listener remains authoritative on
 hosted servers where only the JAR is deployed.
 
+The launcher also owns the multiplayer-list presentation asset. It validates
+that `server-config/server-icon.png` has a PNG signature, an `IHDR` header, and
+exactly 64-by-64 dimensions before atomically deploying it as the Paper-root
+`server-icon.png`. Invalid or accidentally replaced icon assets fail deployment
+before Paper starts.
+
 Before starting Paper, the launcher also applies one-shot local world
 replacements staged under `pending-world-replacements/<world-name>`. It runs
 only after confirming the configured server port is not already listening,

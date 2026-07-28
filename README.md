@@ -30,8 +30,8 @@ without redesigning class behavior.
 Generated build output, dependencies, IDE state, logs, private environment
 files, and unrelated projects are deliberately excluded.
 
-Tracked third-party server-plugin settings live under `server-config/`; the
-third-party JARs themselves remain external dependencies.
+Tracked server presentation and third-party plugin settings live under
+`server-config/`; the third-party JARs themselves remain external dependencies.
 
 ## Prerequisites
 
