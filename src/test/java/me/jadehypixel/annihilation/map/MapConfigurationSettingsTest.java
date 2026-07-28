@@ -102,4 +102,24 @@ class MapConfigurationSettingsTest {
         assertEquals(List.of(new MapRegion(2940, 2942, 140, 142, 4060, 4062)),
                 map.protectedRegions());
     }
+
+    @Test
+    void runtimeRetargetPreservesLobbyAndTemplateCoordinates() {
+        ConfigurationManager manager = new ConfigurationManager(
+                directory, getClass().getClassLoader(), Logger.getAnonymousLogger());
+        assertTrue(manager.initialize().successful());
+        MapConfigurationSettings source =
+                MapConfigurationSettings.from(manager.active());
+
+        MapConfigurationSettings runtime =
+                source.inActiveWorld("anni_siege-1v1_0123456789ab");
+
+        assertEquals(source.lobbyWorld(), runtime.lobbyWorld());
+        assertEquals(source.votingWorld(), runtime.votingWorld());
+        assertEquals("annihilation_siege_1v1",
+                source.activeMap().worldName());
+        assertEquals("anni_siege-1v1_0123456789ab",
+                runtime.activeMap().worldName());
+        assertEquals(source.activeMap().center(), runtime.activeMap().center());
+    }
 }

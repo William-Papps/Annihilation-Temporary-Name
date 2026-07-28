@@ -95,10 +95,12 @@ import me.jadehypixel.annihilation.nexus.NexusRepairResult;
 import me.jadehypixel.annihilation.nexus.NexusHealthService;
 import me.jadehypixel.annihilation.nexus.NexusSnapshot;
 import me.jadehypixel.annihilation.movement.MovementStatusService;
-import me.jadehypixel.annihilation.map.GameMapBootstrap;
+import me.jadehypixel.annihilation.map.GameWorldManager;
+import me.jadehypixel.annihilation.map.GameInstanceProvisioner;
 import me.jadehypixel.annihilation.map.MapConfigurationSettings;
 import me.jadehypixel.annihilation.map.MapBlockPosition;
 import me.jadehypixel.annihilation.map.MapPoint;
+import me.jadehypixel.annihilation.map.MapTemplateRegistry;
 import me.jadehypixel.annihilation.map.setup.MapSetupCommand;
 import me.jadehypixel.annihilation.map.workshop.MapWorkshopCommand;
 import me.jadehypixel.annihilation.map.workshop.MapWorkshopService;
@@ -333,6 +335,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private WorldEnvironmentSettings worldEnvironmentSettings;
     private WorldEnvironmentPolicy worldEnvironmentPolicy;
     private MapConfigurationSettings mapSettings;
+    private MapTemplateRegistry mapTemplates;
+    private GameWorldManager gameWorlds;
+    private GameInstanceProvisioner gameProvisioner;
     private MapWorkshopService mapWorkshops;
     private String anticheatMatchId = "waiting";
     private RankProgressionSettings rankSettings;
@@ -343,6 +348,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private BossSystemSettings bossSystemSettings;
     private BossItemSettings bossItemSettings;
     private MapFeatureStore mapFeatureStore;
+    private MapFeatureStore.Snapshot sourceMapFeatures;
     private MapFeatureStore.Snapshot mapFeatures;
     private ItemStashService itemStash;
     private StashGuiController stashGui;
@@ -378,6 +384,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         worldEnvironmentSettings =
                 WorldEnvironmentSettings.from(configurationManager.active());
         mapSettings = MapConfigurationSettings.from(configurationManager.active());
+        mapTemplates = MapTemplateRegistry.from(configurationManager.active());
+        gameWorlds = new GameWorldManager(this, mapTemplates, this::lobbySpawn);
+        gameProvisioner = new GameInstanceProvisioner(gameInstances, gameWorlds);
         bossSystemSettings = BossSystemSettings.from(configurationManager.active());
         bossItemSettings = BossItemSettings.from(configurationManager.active());
         String activeMapFile = configurationManager.active().require("maps.yml")
@@ -385,13 +394,14 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         mapFeatureStore = new MapFeatureStore(
                 getDataFolder().toPath(), activeMapFile, mapSettings.activeMap().id());
         try {
-            mapFeatures = mapFeatureStore.load(bossSystemSettings.worldName());
+            sourceMapFeatures = mapFeatureStore.load(bossSystemSettings.worldName());
         } catch (RuntimeException exception) {
             getLogger().log(java.util.logging.Level.SEVERE,
                     "Map portal/boss feature metadata is invalid; those systems are blocked.",
                     exception);
-            mapFeatures = MapFeatureStore.empty(bossSystemSettings.worldName());
+            sourceMapFeatures = MapFeatureStore.empty(bossSystemSettings.worldName());
         }
+        mapFeatures = sourceMapFeatures;
         itemStash = new ItemStashService(
                 getDataFolder().toPath(), bossSystemSettings.stashExpiry(), getLogger());
         itemStash.load();
@@ -409,11 +419,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 rankSummaryPresenter::send,
                 playerId -> Optional.ofNullable(Bukkit.getPlayer(playerId)).ifPresent(player ->
                         messageService.send(player, "rank.match-cap")));
-        GameMapBootstrap.Result arena = GameMapBootstrap.load(
-                this, mapSettings.activeMap(), mapSettings.templateResource());
-        getLogger().info(mapSettings.activeMap().displayName() + " arena ready in world '"
-                + arena.world().getName()
-                + "' (template " + arena.installResult().name().toLowerCase(Locale.ROOT) + ").");
         if (!mapSettings.activeMap().supportsFourTeamMatch()) {
             getLogger().warning("Map definition '" + mapSettings.activeMap().id()
                     + "' is not ready for four-team matches; missing verified teams: "
@@ -669,7 +674,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 this,
                 configurationManager,
                 () -> mapSettings,
-                activated -> mapSettings = activated,
+                activated -> mapSettings = forCurrentArena(activated),
                 mapWorkshops,
                 mapWorkshopCommand);
         getCommand("annimap").setExecutor(mapSetupCommand);
@@ -679,7 +684,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 configurationManager,
                 () -> mapSettings,
                 activated -> {
-                    mapSettings = activated;
+                    mapSettings = forCurrentArena(activated);
                     ensureWorldLoaded(mapSettings.lobbyWorld());
                     ensureWorldLoaded(mapSettings.votingWorld());
                     configureWorldRules();
@@ -742,16 +747,35 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private void applyMapFeatures(MapFeatureStore.Snapshot snapshot) {
-        mapFeatures = Objects.requireNonNull(snapshot, "snapshot");
+        sourceMapFeatures = Objects.requireNonNull(snapshot, "snapshot");
+        mapFeatures = publicGame == null
+                ? sourceMapFeatures
+                : sourceMapFeatures.inArenaWorld(publicGame.worldId());
         if (classPortals != null) {
-            classPortals.replacePortals(snapshot.classPortals());
+            classPortals.replacePortals(mapFeatures.classPortals());
         }
         if (configuredBossPortals != null) {
-            configuredBossPortals.replaceConfigured(snapshot.bossPortals());
+            configuredBossPortals.replaceConfigured(mapFeatures.bossPortals());
         }
         if (bossLifecycle != null) {
-            bossLifecycle.replaceConfiguration(bossSystemSettings, snapshot.bossWorld());
+            bossLifecycle.replaceConfiguration(
+                    bossSystemSettings, mapFeatures.bossWorld());
         }
+    }
+
+    private MapConfigurationSettings forCurrentArena(
+            MapConfigurationSettings activated
+    ) {
+        MapConfigurationSettings checked = Objects.requireNonNull(
+                activated, "activated");
+        if (publicGame == null) {
+            return checked;
+        }
+        if (!publicGame.mapTemplateId().equals(checked.activeMap().id())) {
+            throw new IllegalStateException(
+                    "Changing the active map template requires a match restart");
+        }
+        return checked.inActiveWorld(publicGame.worldId());
     }
 
     private void reloadBossConfiguration() {
@@ -820,8 +844,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             configurationManager = null;
             messageService = null;
             themeService = null;
-            gameInstances.close();
-            publicGame = null;
+            closeGameInfrastructure();
             return;
         }
         runtimeInitialized = false;
@@ -876,14 +899,57 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             stashGui.close();
         }
         endRoundToLobby(false);
-        gameInstances.close();
-        publicGame = null;
+        closeGameInfrastructure();
         bossLifecycle = null;
         configurationManager = null;
         messageService = null;
         themeService = null;
         menuDefinitionService = null;
         savePlayerData();
+    }
+
+    private void closeGameInfrastructure() {
+        RuntimeException failure = null;
+        for (GameInstance game : gameInstances.games()) {
+            try {
+                game.close();
+            } catch (RuntimeException error) {
+                if (failure == null) {
+                    failure = error;
+                } else {
+                    failure.addSuppressed(error);
+                }
+            }
+        }
+        if (gameWorlds != null) {
+            try {
+                gameWorlds.close();
+            } catch (RuntimeException error) {
+                if (failure == null) {
+                    failure = error;
+                } else {
+                    failure.addSuppressed(error);
+                }
+            }
+        }
+        try {
+            gameInstances.close();
+        } catch (RuntimeException error) {
+            if (failure == null) {
+                failure = error;
+            } else {
+                failure.addSuppressed(error);
+            }
+        }
+        gameWorlds = null;
+        gameProvisioner = null;
+        publicGame = null;
+        if (failure != null) {
+            getLogger().log(
+                    java.util.logging.Level.SEVERE,
+                    "One or more disposable game worlds could not be cleaned safely.",
+                    failure);
+        }
     }
 
     @Override
@@ -4103,16 +4169,36 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             throw new IllegalStateException("The Public game instance is already registered");
         }
         UUID gameId = UUID.randomUUID();
-        publicGame = gameInstances.register(GameInstance.builder(GameCategory.PUBLIC)
+        String mapTemplateId = mapTemplates.defaultMapId();
+        String worldId = GameWorldManager.worldIdFor(mapTemplateId, gameId);
+        GameInstance candidate = GameInstance.builder(GameCategory.PUBLIC)
                 .id(gameId)
                 .displayId("annihilation-" + gameId.toString().substring(0, 12))
-                .mapTemplateId(mapSettings.activeMap().id())
-                .worldId(mapSettings.activeMap().worldName())
+                .mapTemplateId(mapTemplateId)
+                .worldId(worldId)
                 .phases(classFramework.phases())
                 .configuredTeams(Set.of(TeamId.RED, TeamId.BLUE))
                 .startingNexusHealth(gameplaySettings.maximumNexusHealth())
                 .lifecycle(GameLifecycleState.LOBBY)
-                .build());
+                .build();
+        World arena = gameProvisioner.provision(candidate);
+        try {
+            publicGame = candidate;
+            mapSettings = mapSettings.inActiveWorld(worldId);
+            applyMapFeatures(sourceMapFeatures);
+            configureWorldRules(arena, gameplaySettings.arenaWeatherCycle());
+            getLogger().info(mapSettings.activeMap().displayName()
+                    + " Public instance ready in disposable world '"
+                    + worldId + "'.");
+        } catch (RuntimeException failure) {
+            publicGame = null;
+            try {
+                gameProvisioner.destroy(candidate.id());
+            } catch (RuntimeException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
+        }
     }
 
     private void completePublicGameAndPrepareNext() {
@@ -4126,7 +4212,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             }
             publicGame.transitionTo(GameLifecycleState.ENDED, now);
         }
-        gameInstances.remove(publicGame.id());
+        UUID completedGameId = publicGame.id();
+        gameProvisioner.destroy(completedGameId);
         publicGame = null;
         if (runtimeInitialized) {
             createPublicGameInstance();

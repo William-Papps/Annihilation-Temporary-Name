@@ -276,6 +276,37 @@ public final class MapFeatureStore {
             bossPortals = Map.copyOf(bossPortals);
             Objects.requireNonNull(bossWorld, "bossWorld");
         }
+
+        public Snapshot inArenaWorld(String runtimeWorldName) {
+            String checkedWorld = Objects.requireNonNull(
+                    runtimeWorldName, "runtimeWorldName").trim();
+            if (checkedWorld.isEmpty()) {
+                throw new IllegalArgumentException("Runtime arena world cannot be blank");
+            }
+            EnumMap<TeamId, BlockBox> retargetedClassPortals =
+                    new EnumMap<>(TeamId.class);
+            classPortals.forEach((team, box) -> retargetedClassPortals.put(
+                    team,
+                    new BlockBox(
+                            checkedWorld,
+                            box.minimumX(),
+                            box.maximumX(),
+                            box.minimumY(),
+                            box.maximumY(),
+                            box.minimumZ(),
+                            box.maximumZ())));
+            Map<String, BossPortalAnchor> retargetedBossPortals =
+                    new LinkedHashMap<>();
+            bossPortals.forEach((id, anchor) -> retargetedBossPortals.put(
+                    id,
+                    new BossPortalAnchor(
+                            anchor.id(),
+                            checkedWorld,
+                            anchor.x(),
+                            anchor.y(),
+                            anchor.z())));
+            return new Snapshot(retargetedClassPortals, retargetedBossPortals, bossWorld);
+        }
     }
 
     public enum BossWorldPosition {

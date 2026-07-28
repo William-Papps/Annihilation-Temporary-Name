@@ -178,6 +178,23 @@ public final class GameMapDefinition {
         return missingRequiredTeams().isEmpty();
     }
 
+    /**
+     * Returns the same immutable map coordinates addressed to a disposable
+     * runtime world. The template definition itself remains unchanged.
+     */
+    public GameMapDefinition inWorld(String runtimeWorldName) {
+        return new GameMapDefinition(
+                id,
+                displayName,
+                runtimeWorldName,
+                center,
+                playableRegions,
+                protectedRegions,
+                maximumBuildY,
+                List.copyOf(teams.values()),
+                pointsOfInterest);
+    }
+
     private static String normalizeId(String value) {
         String normalized = requireText(value, "id").toLowerCase(Locale.ROOT);
         if (!normalized.matches("[a-z0-9_-]+")) {

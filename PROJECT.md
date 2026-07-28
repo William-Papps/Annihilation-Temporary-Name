@@ -49,19 +49,23 @@ The research snapshot was taken on 14–15 July 2026. The primary references are
 The existing plugin is a playable prototype, not yet an accurate Shotbow implementation.
 
 - The multi-game migration now has an audited architecture contract and its
-  first foundation milestone. Every registered match carries an explicit
+  first two milestones. Every registered match carries an explicit
   Public/Hosted category; the registry enforces unique IDs, mutable worlds and
   player ownership; phases, teams, Nexus health, kit rules, modifier choices
   and task scopes are isolated. The existing playable match is registered as a
-  Public instance, and its match reward paths consult a central category
-  policy. Hosted instances are intentionally not player-accessible until
-  disposable world/runtime ownership is implemented in Milestone 2.
+  Public instance, its match reward paths consult a central category policy,
+  and its arena is a unique disposable clone of an immutable registered map
+  template. Creation is transactional, load/validation failures roll back,
+  completed worlds unload before bounded deletion, and map/class-portal/boss-
+  portal coordinates retarget in memory without modifying the source template.
+  Hosted instances are intentionally not player-accessible until later
+  runtime, routing, browser and host-control milestones.
 - The repository now has a clean shared-development baseline: generated output, dependencies, private environment state, IDE files, and unrelated projects are excluded; `README.md` is the entry point; `AGENTS.md` defines mandatory agent boundaries; `DEVELOPMENT.md` defines setup/testing/releases; `HANDOFF.md` records subsystem ownership; and pull requests use a validation/deployment checklist.
 - GitHub pushes on any development branch can now publish one plain-language Discord embed per commit through the shared bot identity. The notification contains its branch, author, clickable commit, change size, and changed files; commit bodies provide the explanation and a tested changed-area summary is used as fallback. Administrator-only `/devlog status`, `/devlog test`, and `/devlog announce` commands support configuration checks and manual notices without weakening `/stats`.
 - All 40 official classes now have selectable framework implementations: Civilian, Miner, Archer, Warrior, Healer, Handyman, Mercenary, Scout, Alchemist, Acrobat, Lumberjack, Pyro, Thor, Berserker, Assassin, Immobilizer, Swapper, Succubus, Scorpio, Vampire, Dasher, Tinkerer, Transporter, Bard, Defender, Enchanter, Farmer, Builder, Neptune, Spider, Rift Walker, Robin Hood, Tank, Sniper, Ninja, Hunter, Engineer, Bloodmage, Spy, and Wizard. No selectable class ability remains in the embedded legacy handler.
 - None yet satisfies every completion criterion in [ImplementedClasses.md](ImplementedClasses.md); Civilian has the common Nexus Compass behavior for configured targets and Paper-facing interaction coverage, but is awaiting four-team map integration and manual multiplayer verification.
 - Most production logic is held in one `AnnihilationPlugin` class, including game flow, item creation, storage, commands, teams, cosmetics, resource regeneration, and HTTP stat submission.
-- The game currently supports Red and Blue only and uses the owner-supplied Siege 1v1 arena in place of Coastal. The map bundle contains only the two required Anvil regions and verified Red/Blue spawn markers, End Stone Nexuses, protection regions, center/diamond marker, bounds, build cap, and paired boss-portal structures. Startup installs it into `annihilation_siege_1v1`, verifies actual End Stone Nexus blocks and spawn support, and migrates an unchanged Coastal selection after creating a configuration backup. The "Siege 1v1" name is owner-supplied and is not represented as an official Shotbow map revision.
+- The game currently supports Red and Blue only and uses the owner-supplied Siege 1v1 arena in place of Coastal. The map bundle contains only the two required Anvil regions and verified Red/Blue spawn markers, End Stone Nexuses, protection regions, center/diamond marker, bounds, build cap, and paired boss-portal structures. `annihilation_siege_1v1` is now the canonical template identity; each match installs and validates a unique `anni_siege-1v1_<game>` runtime clone and deletes it at completion. The "Siege 1v1" name is owner-supplied and is not represented as an official Shotbow map revision.
 - The one-click launcher pins OldCombatMechanics 2.5.1 and KnockbackSync 1.3.6-dev-b141, verifies both official artifacts by SHA-256, and deploys matching tracked configuration. OCM owns the base pre-1.9 damage, blocking, and knockback profile; KnockbackSync applies ping-aware vertical synchronization to direct player melee. The selected KnockbackSync build is an upstream alpha explicitly published for Paper 1.21.11, so two-player latency and class-velocity testing remains required. Automatic updates are disabled so reviewed combat behavior cannot silently drift.
 - Operators can grant immediately persisted local kit-purchase currency with `/givexp <player> <amount>` or `/addxp`; other senders are denied by `annihilation.admin.givexp`.
 - The supplied angel-and-apples artwork is installed as the multiplayer-list
@@ -136,11 +140,11 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   Reaper fangs, frost snapshots, bow marks, charge/hold sessions, and GUI state
   all have explicit death, logout, match-end, or disable cleanup.
 - The clean composite build succeeds without compiler warnings on Java 21
-  against Paper `1.21.11-R0.1-SNAPSHOT`. The current plugin suite has 839
-  tests: 837 pass and two obsolete Builder Replication Cache scenarios are
+  against Paper `1.21.11-R0.1-SNAPSHOT`. The current plugin suite has 850
+  tests: 848 pass and two obsolete Builder Replication Cache scenarios are
   explicitly skipped because that controller was removed. The current
-  11,970,921-byte JAR has SHA-256
-  `51D6A97B97945F1AB9CEA00359BF3F729636170EB103453A2E1F1953A557749E`.
+  11,991,569-byte JAR has SHA-256
+  `C561F8EB691FB85275F0B72F11F5B0D1688276CC93F955D0C95FBB2148BDAA0F`.
   Every tracked anticheat test and all nine Discord-bot tests also pass.
 - The July 2026 correction adds ability-item-only action-bar presentation with progressive whole-second cooldowns, unique non-merging class-item identities, Tank-only shields, desired-tool block breaking, locked brewing fuel, pre-Phase-3 diamond suppression, phase timing boss bars, concurrent adult bosses, and recent-player damage attribution for effect deaths. Passive equipment, ordinary tools, the Nexus Compass, and starter potions no longer produce class READY/cooldown messages.
 - The follow-up correction makes class selection immediately clean Tinkerer pads and Bard boxes, keeps Spy/Assassin inventories physically intact during viewer-only concealment, repairs repeatable Acrobat recharge, separates Scout casting from its 0.2-second boost cooldown, requires Scout's hook to connect to solid terrain before applying velocity, delays Scorpio pulls by 0.3 seconds, and applies the requested Wizard and Robin Hood timing/mount rules. Existing version-3 configurations migrate only unchanged prior defaults.

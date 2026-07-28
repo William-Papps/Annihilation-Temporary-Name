@@ -519,6 +519,24 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
 - **Vampire:** life-transfer/Absorption/lethal ordering, exact day/night boundary, Blood Sense terrain/empty-use and private-Glowing restoration, Dispatch rear angle/offset/safe landing/view/failed-use and movement rules, disc identity, Bat flags, vanished Spy integration, and presentation/live behavior.
 - **Wizard:** cast range, ray endpoint and fluid/entity/block collision ordering; exact Whirlwind horizontal/vertical velocity, collision, zero-distance direction, and hit presentation; Inferno fire-block lifetime/support/environment/restoration policy; named Wither amplifier; menu/default/cycle/icon and sound/particle presentation; concurrent potion/fire/fall-immunity ownership; native Arcane armor, invulnerability-frame, kill-credit, and death-message behavior; and live multiplayer timing are not fully published or verified.
 
+## Multi-game migration staging
+
+- Milestone 2 treats the registered map archive as immutable and creates a
+  unique `anni_<map>_<game>` folder for every match. The original configured
+  `world.name` remains template metadata and is not a persistent playable
+  world after this milestone.
+- A graceful game end or plugin shutdown unloads and deletes the disposable
+  clone. If Paper refuses to unload, deletion is deliberately refused and the
+  failure is logged rather than risking deletion of a loaded world. Automated
+  recovery of orphan folders after a process crash is not implemented because
+  no trusted provenance marker existed in older runtime folders.
+- Portal and map coordinates are retargeted to the disposable arena in memory.
+  Operator edits still belong in a workshop/canonical map definition; terrain
+  edits made directly inside a live match clone are intentionally discarded.
+- The world layer can own multiple isolated clones, but Hosted games are not
+  exposed yet. Separate class framework/runtime bundles, player context
+  routing and browser/host controls remain later milestones.
+
 ## Standalone-server compatibility decisions still required
 
 These are not missing class mechanics, but Shotbow services do not exist in this repository:

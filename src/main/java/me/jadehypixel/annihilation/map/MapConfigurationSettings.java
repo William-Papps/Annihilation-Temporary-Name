@@ -43,22 +43,7 @@ public record MapConfigurationSettings(
         ConfigurationDocument map = snapshot.require(mapFile);
         ConfigurationDocument lobby = snapshot.require("lobby.yml");
 
-        MapPoint center = point(map, "center");
-        int minimumX = integer(map, "bounds.minimum.x");
-        int maximumX = integer(map, "bounds.maximum.x");
-        int minimumZ = integer(map, "bounds.minimum.z");
-        int maximumZ = integer(map, "bounds.maximum.z");
-        List<TeamMapDefinition> teams = teams(map);
-        GameMapDefinition definition = new GameMapDefinition(
-                map.text("id"),
-                map.text("display-name"),
-                map.text("world.name"),
-                center,
-                List.of(MapRegion.verticalColumn(minimumX, maximumX, minimumZ, maximumZ)),
-                protectedRegions(map),
-                map.integer("maximum-build-y"),
-                teams,
-                List.of());
+        GameMapDefinition definition = mapDefinition(map);
 
         List<MapPoint> lobbySpawns = new ArrayList<>();
         for (Object value : lobby.list("spawns.lobby")) {
@@ -73,6 +58,38 @@ public record MapConfigurationSettings(
                 point(lobby, "spawns.voting"),
                 point(map, "points.boss-arena-spawn"),
                 portal(map, "points.boss-portal"));
+    }
+
+    public MapConfigurationSettings inActiveWorld(String runtimeWorldName) {
+        return new MapConfigurationSettings(
+                activeMap.inWorld(runtimeWorldName),
+                templateResource,
+                lobbyWorld,
+                votingWorld,
+                lobbySpawns,
+                votingSpawn,
+                bossArenaSpawn,
+                bossPortal);
+    }
+
+    public static GameMapDefinition mapDefinition(ConfigurationDocument map) {
+        Objects.requireNonNull(map, "map");
+        MapPoint center = point(map, "center");
+        int minimumX = integer(map, "bounds.minimum.x");
+        int maximumX = integer(map, "bounds.maximum.x");
+        int minimumZ = integer(map, "bounds.minimum.z");
+        int maximumZ = integer(map, "bounds.maximum.z");
+        List<TeamMapDefinition> teams = teams(map);
+        return new GameMapDefinition(
+                map.text("id"),
+                map.text("display-name"),
+                map.text("world.name"),
+                center,
+                List.of(MapRegion.verticalColumn(minimumX, maximumX, minimumZ, maximumZ)),
+                protectedRegions(map),
+                map.integer("maximum-build-y"),
+                teams,
+                List.of());
     }
 
     private static List<TeamMapDefinition> teams(ConfigurationDocument map) {

@@ -125,6 +125,20 @@ class GameMapDefinitionTest {
         assertEquals(spawns.getFirst(), team.spawn());
     }
 
+    @Test
+    void runtimeWorldRetargetingDoesNotMutateTheTemplateDefinition() {
+        GameMapDefinition source = siege();
+
+        GameMapDefinition runtime = source.inWorld(
+                "anni_siege-1v1_0123456789ab");
+
+        assertEquals("annihilation_siege_1v1", source.worldName());
+        assertEquals("anni_siege-1v1_0123456789ab", runtime.worldName());
+        assertEquals(source.center(), runtime.center());
+        assertEquals(source.teams(), runtime.teams());
+        assertEquals(source.protectedRegions(), runtime.protectedRegions());
+    }
+
     private static GameMapDefinition definition(
             List<TeamMapDefinition> teams,
             List<MapPointOfInterest> points

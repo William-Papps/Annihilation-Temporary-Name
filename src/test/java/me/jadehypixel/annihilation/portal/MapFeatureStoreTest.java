@@ -85,4 +85,33 @@ class MapFeatureStoreTest {
                 "annihilation_boss",
                 yaml.getString("boss-system.world.name"));
     }
+
+    @Test
+    void runtimeSnapshotRetargetsArenaFeaturesButNotTheBossDimension() {
+        MapFeatureStore.Snapshot source = new MapFeatureStore.Snapshot(
+                java.util.Map.of(
+                        TeamId.RED,
+                        new BlockBox("source", 1, 2, 60, 64, 3, 4)),
+                java.util.Map.of(
+                        "central",
+                        new BossPortalAnchor("central", "source", 10, 65, 10)),
+                new BossWorldAnchors(
+                        "boss_world",
+                        java.util.Optional.empty(),
+                        java.util.Optional.empty(),
+                        java.util.Optional.empty(),
+                        java.util.Optional.empty(),
+                        java.util.Optional.empty()));
+
+        MapFeatureStore.Snapshot runtime =
+                source.inArenaWorld("anni_siege_1v1_0123456789ab");
+
+        assertEquals(
+                "anni_siege_1v1_0123456789ab",
+                runtime.classPortals().get(TeamId.RED).worldName());
+        assertEquals(
+                "anni_siege_1v1_0123456789ab",
+                runtime.bossPortals().get("central").worldName());
+        assertEquals("boss_world", runtime.bossWorld().worldName());
+    }
 }

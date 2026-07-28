@@ -23,9 +23,34 @@ The current playable match is registered as one Public instance. Its lifecycle
 replaces the former plugin `roundState` field; Nexus health and team ownership
 are instance state; and countdown, phase, boss and end tasks are registered to
 its scope. The established class framework's phase object is attached to that
-instance so kit behavior is unchanged. This is a compatibility adapter, not a
-claim of concurrent-game support: Milestone 2 must supply a unique disposable
-world and runtime service bundle before additional instances are exposed.
+instance so kit behavior is unchanged.
+
+## Map-template and disposable-world boundary
+
+`MapTemplateRegistry` reads every registered map into an immutable template
+catalogue at startup. `GameMapDefinition.inWorld` and
+`MapFeatureStore.Snapshot.inArenaWorld` produce runtime-addressed views without
+mutating canonical template coordinates. The latter retargets class and boss
+entry portals while retaining the separate boss-world anchors.
+
+`GameWorldManager` exclusively owns disposable match folders and Bukkit world
+load/unload calls. All lifecycle operations require Paper's server thread.
+Creation uses the existing bounded archive installer, rejects shared or
+pre-existing mutable folders, validates the loaded clone, and rolls back
+partial state on failure. Destruction evacuates players to the configured
+lobby, requires successful unload without saving, then performs path-validated
+deletion.
+
+`GameInstanceProvisioner` makes world creation and game registration one
+transaction. An instance is invisible to registry/browser consumers until its
+world is valid. On completion it closes the instance task scope, destroys the
+world, and only then removes registry indexes. Cleanup refusal therefore
+cannot silently orphan a registered live world.
+
+The current Public adapter receives a unique `anni_<map>_<game>` clone and
+replaces it after a completed match. This establishes mutable-world isolation,
+but concurrent Hosted play still waits for per-instance class/runtime bundles
+and the routing milestones.
 
 The complete audit, invariants and milestone boundaries are in
 `MultiGameArchitecture.md`.

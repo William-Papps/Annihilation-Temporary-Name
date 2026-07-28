@@ -5,15 +5,21 @@
 The owner-approved eight-milestone migration is specified in
 `MultiGameArchitecture.md`.
 
-Milestone 1 is implemented: explicit Public/Hosted categories and reward
+Milestones 1 and 2 are implemented. Milestone 1 supplies explicit Public/Hosted categories and reward
 policies, the `GameInstance` aggregate, registry/world/player uniqueness,
 isolated teams/Nexuses/phases/kit bans/modifiers, instance task scopes, and an
 adapter that places the existing Public match behind the new boundary. Focused
-tests prove the required state and task isolation. No Hosted game is exposed
-until Milestone 2 supplies isolated runtime worlds.
+tests prove the required state and task isolation.
 
-Next is Milestone 2: a validated map-template registry, per-instance disposable
-world copies, load/unload ownership, bounded deletion and creation rollback.
+Milestone 2 adds a validated immutable map-template registry, unique
+per-instance archive clones, server-thread world ownership, in-memory
+coordinate/portal retargeting, safe player evacuation, unload-before-delete
+cleanup, shutdown retry, and transactional creation rollback. The existing
+Public match now uses this disposable world lifecycle.
+
+Next is Milestone 3: protected PDC main-lobby navigation items, the Game
+Browser GUI, the lobby scoreboard, and the configured public display address.
+Hosted instances remain unexposed until their runtime and routing milestones.
 
 ## Shadow anticheat milestone
 

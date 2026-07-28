@@ -56,8 +56,9 @@ World names and host presence never determine the category.
    registry, exclusive player ownership, isolated phase/Nexus/team/kit/modifier
    state, and task scopes. Adapt the existing Public match without changing its
    gameplay.
-2. **World instances:** map-template registry, validated immutable templates,
-   unique disposable world copies, bounded cleanup and failure rollback.
+2. **World instances (implemented):** map-template registry, validated
+   immutable templates, unique disposable world copies, bounded cleanup and
+   failure rollback.
 3. **Main lobby:** protected PDC navigation items, game browser, lobby
    scoreboard and configured display address.
 4. **Public routing:** Phase-3 next-vote opening, late join, staging, team and
@@ -71,13 +72,51 @@ World names and host presence never determine the category.
 8. **Statistics and Discord:** strictly separated Public/Hosted persistence and
    a versioned, idempotent API/bot contract.
 
+## Milestone 2 world lifecycle
+
+`MapTemplateRegistry` builds an immutable restart-scoped catalogue from
+`maps.yml` and every configured map document. A template owns the stable map
+ID, display name, safe archive resource, availability and canonical
+coordinates. The canonical definition is never rewritten with a runtime world
+name.
+
+`GameWorldManager` is the server-thread owner of mutable match worlds. It:
+
+- derives a unique `anni_<map>_<game>` world ID for each instance;
+- extracts the selected archive through the bounded, traversal-safe
+  `WorldTemplateInstaller`;
+- loads and validates the clone against a runtime-retargeted definition;
+- refuses loaded folders, existing folders and duplicate ownership;
+- evacuates remaining players before unload;
+- deletes files only after Paper confirms the world is unloaded;
+- retains failed cleanup for a bounded retry during shutdown; and
+- rolls back partial folders after load or validation failure.
+
+`GameInstanceProvisioner` is the transaction boundary between this world owner
+and `GameInstanceManager`. A game is registered only after its world loads and
+validates. Registration failure removes the clone; destruction closes the
+instance task scope, unloads/deletes the world, then removes browser/registry
+indexes. If Paper refuses unload, deletion is refused and the registered game
+remains diagnosable and retryable.
+
+The existing Public match now runs in a disposable clone instead of the
+canonical `annihilation_siege_1v1` folder. Map coordinates and map-authored
+class/boss portal metadata are retargeted in memory to the clone. The separate
+boss dimension is deliberately not retargeted. Completing the Public match or
+disabling the plugin unloads and deletes the clone.
+
+Hosted games remain unavailable because per-instance class/runtime bundles,
+player routing and browser exposure belong to later milestones. The world
+manager already supports more than one isolated instance without sharing
+mutable folders.
+
 ## Milestone 1 compatibility adapter
 
-The first milestone deliberately retains one live Public match because
-disposable world cloning arrives in Milestone 2. That match is nevertheless
-registered as an explicit `PUBLIC` `GameInstance`. Its phase object is the one
-used by the established class framework, while its teams, Nexus health,
-category, lifecycle and task ownership move into the aggregate.
+The current adapter retains one live Public match, now inside its own
+Milestone-2 disposable world. It is registered as an explicit `PUBLIC`
+`GameInstance`. Its phase object is the one used by the established class
+framework, while its teams, Nexus health, category, lifecycle and task
+ownership live in the aggregate.
 
 This adapter is temporary and does not claim concurrent game support. A Hosted
 instance cannot be exposed to players until it has its own world and class
