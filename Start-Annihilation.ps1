@@ -422,7 +422,7 @@ function Assert-ServerNotRunning {
 function Remove-WorldRuntimeData {
     param([string] $WorldPath)
 
-    foreach ($child in @('playerdata', 'stats', 'advancements')) {
+    foreach ($child in @('playerdata', 'players', 'stats', 'advancements')) {
         $path = [System.IO.Path]::Combine($WorldPath, $child)
         if (-not $path.StartsWith($WorldPath, [System.StringComparison]::OrdinalIgnoreCase)) {
             throw "Refusing to clean a path outside $WorldPath."

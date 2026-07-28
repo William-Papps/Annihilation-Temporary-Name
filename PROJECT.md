@@ -65,8 +65,8 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   replacement for the runtime `voting` world because the current Paper process
   has that world locked. The launcher now applies directories under
   `pending-world-replacements/<world>` before Paper starts, and the tracked
-  voting spawn targets the staged build's `level.dat` spawn at
-  `-60.5,6.0,-67.5`. Runtime world folders and pending world contents remain
+  voting spawn now targets the visible custom lobby build's `level.dat` spawn
+  at `-3.5,29.0,-66.5`. Runtime world folders and pending world contents remain
   outside git.
 - Operators can now author lobby placement in game with `/annilobby`.
   `/annilobby setspawn lobby [1|2|3|4]` stores one of the four randomized main
