@@ -12,6 +12,7 @@ $ServerRoot = Split-Path -Parent $PluginProject
 $AnticheatProject = Join-Path $PluginProject 'anticheat'
 $PluginsDirectory = Join-Path $ServerRoot 'plugins'
 $CacheDirectory = Join-Path $ServerRoot 'cache\launcher'
+$PendingWorldReplacementDirectory = Join-Path $ServerRoot 'pending-world-replacements'
 $PaperJar = Join-Path $ServerRoot 'paper.jar'
 $EulaFile = Join-Path $ServerRoot 'eula.txt'
 $GrimVersion = '2.3.73'
@@ -418,6 +419,71 @@ function Assert-ServerNotRunning {
     }
 }
 
+function Remove-WorldRuntimeData {
+    param([string] $WorldPath)
+
+    foreach ($child in @('playerdata', 'stats', 'advancements')) {
+        $path = [System.IO.Path]::Combine($WorldPath, $child)
+        if (-not $path.StartsWith($WorldPath, [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "Refusing to clean a path outside $WorldPath."
+        }
+        if ([System.IO.Directory]::Exists($path)) {
+            [System.IO.Directory]::Delete($path, $true)
+        }
+    }
+    $sessionLock = [System.IO.Path]::Combine($WorldPath, 'session.lock')
+    if ([System.IO.File]::Exists($sessionLock)) {
+        [System.IO.File]::Delete($sessionLock)
+    }
+}
+
+function Install-PendingWorldReplacements {
+    if (-not (Test-Path -LiteralPath $PendingWorldReplacementDirectory -PathType Container)) {
+        return
+    }
+
+    Write-Step 'Applying pending world replacements'
+    $serverRootResolved = [System.IO.Path]::GetFullPath($ServerRoot).TrimEnd('\')
+    $pendingRootResolved = [System.IO.Path]::GetFullPath($PendingWorldReplacementDirectory).TrimEnd('\')
+    if (-not $pendingRootResolved.StartsWith($serverRootResolved, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Pending world directory escapes the server root: $PendingWorldReplacementDirectory"
+    }
+
+    foreach ($pending in Get-ChildItem -LiteralPath $PendingWorldReplacementDirectory -Directory) {
+        $worldName = $pending.Name
+        if ($worldName -notmatch '^[A-Za-z0-9_.-]{1,64}$') {
+            throw "Refusing pending world replacement with unsafe name: $worldName"
+        }
+        $source = [System.IO.Path]::GetFullPath($pending.FullName)
+        if (-not $source.StartsWith($pendingRootResolved, [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "Pending world source escapes the pending root: $source"
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $source 'level.dat') -PathType Leaf)) {
+            throw "Pending world replacement is missing level.dat: $source"
+        }
+
+        $target = [System.IO.Path]::GetFullPath((Join-Path $ServerRoot $worldName))
+        if (-not $target.StartsWith($serverRootResolved, [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "World replacement target escapes the server root: $target"
+        }
+        if ($target -eq $serverRootResolved) {
+            throw 'Refusing to replace the server root as a world.'
+        }
+
+        if ([System.IO.Directory]::Exists($target)) {
+            [System.IO.Directory]::Delete($target, $true)
+        }
+        Copy-Item -LiteralPath $source -Destination $target -Recurse -Force
+        Remove-WorldRuntimeData -WorldPath $target
+        [System.IO.Directory]::Delete($source, $true)
+        Write-Host "Replaced world '$worldName' from pending staging."
+    }
+
+    if (-not (Get-ChildItem -LiteralPath $PendingWorldReplacementDirectory -Force)) {
+        [System.IO.Directory]::Delete($PendingWorldReplacementDirectory, $false)
+    }
+}
+
 function Start-OptionalDiscordBot {
     $botDirectory = Join-Path $PluginProject 'discord-bot'
     $entryPoint = Join-Path $botDirectory 'src\index.js'
@@ -455,6 +521,7 @@ try {
     Assert-Directory -Path $AnticheatProject -Description 'AnnihilationAnticheat project'
     New-Item -ItemType Directory -Path $PluginsDirectory -Force | Out-Null
     Assert-ServerNotRunning
+    Install-PendingWorldReplacements
     $java = Get-JavaCommand
     $gradle = Get-GradleCommand
     Confirm-Eula

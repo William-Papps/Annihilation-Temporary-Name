@@ -61,6 +61,13 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   folder as `lobby`, but its lobby spawn points now target that build's
   `level.dat` spawn at `-3.5,29.0,-66.5`. The world folder itself remains
   runtime server data and is not committed.
+- The owner-supplied voting lobby build is staged as a pending local
+  replacement for the runtime `voting` world because the current Paper process
+  has that world locked. The launcher now applies directories under
+  `pending-world-replacements/<world>` before Paper starts, and the tracked
+  voting spawn targets the staged build's `level.dat` spawn at
+  `-60.5,6.0,-67.5`. Runtime world folders and pending world contents remain
+  outside git.
 - Player-run admin tools are session-gated behind `/adminmode`. Admin mode is
   off by default, resets on quit/restart, blocks Annihilation setup/admin
   commands while disabled, and suppresses common WorldEdit permissions so the

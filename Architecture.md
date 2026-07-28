@@ -118,6 +118,14 @@ namespace-wide vanilla advancement switch. The launcher retains a sidecar
 backup before changing each file; the plugin listener remains authoritative on
 hosted servers where only the JAR is deployed.
 
+Before starting Paper, the launcher also applies one-shot local world
+replacements staged under `pending-world-replacements/<world-name>`. It runs
+only after confirming the configured server port is not already listening,
+validates each staged directory has a safe world name and `level.dat`, deletes
+the old runtime world, copies the staged world, removes player/runtime data,
+and then deletes the pending copy. This is deliberately a local deployment
+hook; repository source continues to exclude server world folders.
+
 ## Admin Tool Safety
 
 `AdminModeService` is a session-scoped gate for player-run administrative

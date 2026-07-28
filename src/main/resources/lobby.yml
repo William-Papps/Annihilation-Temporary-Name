@@ -10,7 +10,7 @@ spawns:
     - {x: -3.5, y: 29.0, z: -66.5}
     - {x: -3.5, y: 29.0, z: -66.5}
     - {x: -3.5, y: 29.0, z: -66.5}
-  voting: {x: -59.5, y: 6.0, z: -66.5}
+  voting: {x: -60.5, y: 6.0, z: -67.5}
 start:
   minimum-per-team: 1
   countdown-seconds: 5
