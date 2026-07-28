@@ -36,7 +36,6 @@ public final class HostedGameService implements AutoCloseable {
     private final Scheduler scheduler;
     private final Predicate<UUID> online;
     private final Clock clock;
-    private final int startingNexusHealth;
     private final Map<UUID, Instant> lastCreationByHost =
             new LinkedHashMap<>();
     private final Map<UUID, HostDeadline> hostDeadlines =
@@ -69,7 +68,6 @@ public final class HostedGameService implements AutoCloseable {
             throw new IllegalArgumentException(
                     "startingNexusHealth must be positive");
         }
-        this.startingNexusHealth = startingNexusHealth;
     }
 
     public synchronized DraftStart beginDraft(UUID hostId) {
@@ -135,7 +133,10 @@ public final class HostedGameService implements AutoCloseable {
                 .hostId(checkedHost)
                 .visibility(draft.visibility())
                 .configuredTeams(map.definition().teams().keySet())
-                .startingNexusHealth(startingNexusHealth)
+                .startingNexusHealth(settings.defaultNexusHealth())
+                .kitBanMode(settings.defaultKitBanMode())
+                .bansPerTeam(settings.defaultBansPerTeam())
+                .allowLateJoining(settings.defaultAllowLateJoining())
                 .lifecycle(GameLifecycleState.PREPARING)
                 .build();
 
@@ -231,6 +232,13 @@ public final class HostedGameService implements AutoCloseable {
         return hosted.size() == 1
                 ? Optional.of(hosted.getFirst())
                 : Optional.empty();
+    }
+
+    public synchronized Optional<GameInstance> currentHosted(UUID playerId) {
+        return games.findByPlayer(Objects.requireNonNull(
+                        playerId, "playerId"))
+                .filter(game -> game.category() == GameCategory.HOSTED)
+                .filter(game -> !game.lifecycle().terminal());
     }
 
     public synchronized HostChangeStatus setVisibility(

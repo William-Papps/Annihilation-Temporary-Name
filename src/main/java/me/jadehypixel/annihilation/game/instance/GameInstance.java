@@ -1,6 +1,7 @@
 package me.jadehypixel.annihilation.game.instance;
 
 import me.jadehypixel.annihilation.game.GamePhaseState;
+import me.jadehypixel.annihilation.game.hosted.KitBanMode;
 import me.jadehypixel.annihilation.game.rejoin.GameRejoinState;
 import me.jadehypixel.annihilation.team.TeamId;
 
@@ -58,6 +59,7 @@ public final class GameInstance implements AutoCloseable {
     private final GameTeamState teams;
     private final GameNexusState nexuses;
     private final GameKitRules kitRules;
+    private final GameKitBanState kitBans;
     private final GameModifierSet modifiers;
     private final GameTaskScope tasks;
     private final GameRejoinState rejoins;
@@ -70,6 +72,7 @@ public final class GameInstance implements AutoCloseable {
     private Instant startedAt;
     private Instant endedAt;
     private boolean nextVotingUnlockConsumed;
+    private boolean allowLateJoining;
 
     private GameInstance(Builder builder) {
         id = Objects.requireNonNull(builder.id, "id");
@@ -86,7 +89,10 @@ public final class GameInstance implements AutoCloseable {
         teams = new GameTeamState(builder.configuredTeams);
         nexuses = new GameNexusState(builder.configuredTeams, builder.startingNexusHealth);
         kitRules = new GameKitRules(builder.allKitsUnlocked, builder.bannedKits);
+        kitBans = new GameKitBanState(
+                builder.kitBanMode, builder.bansPerTeam);
         modifiers = new GameModifierSet(builder.modifierIds);
+        allowLateJoining = builder.allowLateJoining;
         tasks = new GameTaskScope();
         rejoins = new GameRejoinState(id);
 
@@ -166,8 +172,26 @@ public final class GameInstance implements AutoCloseable {
         return kitRules;
     }
 
+    public GameKitBanState kitBans() {
+        return kitBans;
+    }
+
     public GameModifierSet modifiers() {
         return modifiers;
+    }
+
+    public synchronized boolean allowLateJoining() {
+        return allowLateJoining;
+    }
+
+    public synchronized void setAllowLateJoining(boolean allowLateJoining) {
+        requireHosted();
+        requireMutableLobby();
+        this.allowLateJoining = allowLateJoining;
+    }
+
+    public synchronized void requireMutableSettings() {
+        requireMutableLobby();
     }
 
     public GameTaskScope tasks() {
@@ -231,6 +255,7 @@ public final class GameInstance implements AutoCloseable {
         participants.remove(checked);
         spectators.remove(checked);
         teams.remove(checked);
+        kitRules.clearSelection(checked);
     }
 
     public synchronized Set<UUID> participants() {
@@ -336,6 +361,9 @@ public final class GameInstance implements AutoCloseable {
         private boolean allKitsUnlocked;
         private Set<me.jadehypixel.annihilation.classes.ClassId> bannedKits = Set.of();
         private Set<String> modifierIds = Set.of();
+        private KitBanMode kitBanMode = KitBanMode.NONE;
+        private int bansPerTeam = 1;
+        private boolean allowLateJoining = true;
         private Instant createdAt = Instant.now();
         private GameLifecycleState lifecycle = GameLifecycleState.PREPARING;
 
@@ -404,6 +432,22 @@ public final class GameInstance implements AutoCloseable {
         public Builder modifierIds(Set<String> modifierIds) {
             this.modifierIds = Set.copyOf(Objects.requireNonNull(
                     modifierIds, "modifierIds"));
+            return this;
+        }
+
+        public Builder kitBanMode(KitBanMode kitBanMode) {
+            this.kitBanMode = Objects.requireNonNull(
+                    kitBanMode, "kitBanMode");
+            return this;
+        }
+
+        public Builder bansPerTeam(int bansPerTeam) {
+            this.bansPerTeam = bansPerTeam;
+            return this;
+        }
+
+        public Builder allowLateJoining(boolean allowLateJoining) {
+            this.allowLateJoining = allowLateJoining;
             return this;
         }
 

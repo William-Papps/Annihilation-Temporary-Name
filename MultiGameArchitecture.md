@@ -68,8 +68,11 @@ World names and host presence never determine the category.
 6. **Hosted creation (implemented):** revision-checked expiring draft wizard,
    configured limits/cooldown, visibility, instance whitelist, isolated
    protected staging worlds, reconnect grace and host-scoped controls.
-7. **Hosted rules:** per-team Nexus HP, temporary kit access, kit bans,
-   captains and modifier registry.
+7. **Hosted rules (implemented through the safe start boundary):** per-team
+   Nexus HP, temporary kit access, host/captain kit bans, captains, late-join
+   preference, modifier registry/hooks and complete start validation. The
+   current runtime gateway deliberately rejects launch until Public singleton
+   gameplay owners are extracted.
 8. **Statistics and Discord:** strictly separated Public/Hosted persistence and
    a versioned, idempotent API/bot contract.
 
@@ -106,9 +109,8 @@ class/boss portal metadata are retargeted in memory to the clone. The separate
 boss dimension is deliberately not retargeted. Completing the Public match or
 disabling the plugin unloads and deletes the clone.
 
-Hosted pregame lobbies now use this boundary, but team preparation and game
-start remain unavailable because per-instance class/runtime bundles and Hosted
-rule configuration belong to Milestone 7. Starting a second playable match
+Hosted pregame lobbies and Milestone-7 rule state now use this boundary.
+Starting a second playable match
 against the legacy singleton would violate the isolation rules above.
 
 ## Milestone 3 lobby presentation
@@ -219,9 +221,17 @@ confirmation screen. Cancellation evacuates participants before transactional
 world destruction. An offline host retains the unstarted lobby for the
 configured five-minute grace; reconnecting cancels the instance-owned task.
 
-Controls for teams, captains, rules and start are present but locked. Milestone
-7 owns custom Nexus HP, temporary kit access, kit bans, modifiers and the
-per-instance runtime required to make a Hosted match playable.
+Controls now expose teams/captains plus a seven-option Hosted-rules screen.
+Hosts can use the matching `/hostgame` commands for custom HP, exact team and
+captain assignment, kit names, and modifier IDs. Captains select globally
+unique bans with `/hostgame ban <kit>` and confirm with
+`/hostgame confirmbans`.
+
+Start validates every instance-owned prerequisite before calling a typed
+runtime gateway. The production gateway remains unavailable because the
+playable phase/Nexus/region/death runtime is still owned by the Public
+compatibility adapter. A rejected gateway leaves the instance in `LOBBY`;
+settings do not lock and no Public state changes.
 
 ## Milestone 1 compatibility adapter
 

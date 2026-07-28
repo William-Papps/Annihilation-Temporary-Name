@@ -16,7 +16,7 @@ commands:
     usage: /games
   hostgame:
     description: Create and manage your isolated Hosted game lobby.
-    usage: /hostgame [create|settings|visibility|whitelist|cancel]
+    usage: /hostgame [create|settings|rules|nexus|kits|bans|ban|confirmbans|team|captain|modifier|latejoin|start|visibility|whitelist|cancel]
   nexusreset:
     description: Reset both Nexus blocks.
     usage: /nexusreset

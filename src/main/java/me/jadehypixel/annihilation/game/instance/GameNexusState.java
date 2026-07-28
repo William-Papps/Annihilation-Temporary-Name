@@ -68,6 +68,15 @@ public final class GameNexusState {
                 new NexusHealth(nexus.startingHealth(), nexus.startingHealth()));
     }
 
+    public synchronized void resetStartingHealth(int startingHealth) {
+        if (startingHealth <= 0) {
+            throw new IllegalArgumentException(
+                    "Starting Nexus health must be positive");
+        }
+        health.replaceAll((team, nexus) ->
+                new NexusHealth(startingHealth, startingHealth));
+    }
+
     public synchronized Map<TeamId, NexusHealth> snapshot() {
         return Map.copyOf(health);
     }

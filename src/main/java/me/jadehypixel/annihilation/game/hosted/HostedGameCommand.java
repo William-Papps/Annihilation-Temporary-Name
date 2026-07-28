@@ -1,7 +1,10 @@
 package me.jadehypixel.annihilation.game.hosted;
 
+import me.jadehypixel.annihilation.classes.ClassId;
 import me.jadehypixel.annihilation.game.instance.GameInstance;
 import me.jadehypixel.annihilation.game.instance.GameVisibility;
+import me.jadehypixel.annihilation.game.modifier.GameModifierId;
+import me.jadehypixel.annihilation.team.TeamId;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.Command;
@@ -22,24 +25,29 @@ import java.util.function.Function;
 public final class HostedGameCommand
         implements CommandExecutor, TabCompleter {
     private final HostedGameService hostedGames;
+    private final HostedGameRuleService rules;
     private final Consumer<Player> defaultAction;
     private final Consumer<Player> creator;
     private final Consumer<Player> controls;
     private final Function<String, Optional<UUID>> playerResolver;
     private final Function<UUID, String> playerName;
+    private final Function<String, Optional<ClassId>> classResolver;
     private final Runnable changed;
 
     public HostedGameCommand(
             HostedGameService hostedGames,
+            HostedGameRuleService rules,
             Consumer<Player> defaultAction,
             Consumer<Player> creator,
             Consumer<Player> controls,
             Function<String, Optional<UUID>> playerResolver,
             Function<UUID, String> playerName,
+            Function<String, Optional<ClassId>> classResolver,
             Runnable changed
     ) {
         this.hostedGames = Objects.requireNonNull(
                 hostedGames, "hostedGames");
+        this.rules = Objects.requireNonNull(rules, "rules");
         this.defaultAction = Objects.requireNonNull(
                 defaultAction, "defaultAction");
         this.creator = Objects.requireNonNull(creator, "creator");
@@ -48,6 +56,8 @@ public final class HostedGameCommand
                 playerResolver, "playerResolver");
         this.playerName = Objects.requireNonNull(
                 playerName, "playerName");
+        this.classResolver = Objects.requireNonNull(
+                classResolver, "classResolver");
         this.changed = Objects.requireNonNull(changed, "changed");
     }
 
@@ -84,6 +94,39 @@ public final class HostedGameCommand
         if (action.equals("visibility")) {
             return handleVisibility(player, args);
         }
+        if (action.equals("nexus")) {
+            return handleNexus(player, args);
+        }
+        if (action.equals("kits")) {
+            return handleKits(player, args);
+        }
+        if (action.equals("bans")) {
+            return handleBanMode(player, args);
+        }
+        if (action.equals("ban")) {
+            return handleBan(player, args);
+        }
+        if (action.equals("confirmbans")) {
+            return handleConfirmBans(player);
+        }
+        if (action.equals("team")) {
+            return handleTeam(player, args);
+        }
+        if (action.equals("captain")) {
+            return handleCaptain(player, args);
+        }
+        if (action.equals("modifier")) {
+            return handleModifier(player, args);
+        }
+        if (action.equals("latejoin")) {
+            return handleLateJoin(player, args);
+        }
+        if (action.equals("rules")) {
+            return showRules(player);
+        }
+        if (action.equals("start")) {
+            return handleStart(player, args);
+        }
         sendUsage(player);
         return true;
     }
@@ -105,6 +148,17 @@ public final class HostedGameCommand
                             "settings",
                             "whitelist",
                             "visibility",
+                            "nexus",
+                            "kits",
+                            "bans",
+                            "ban",
+                            "confirmbans",
+                            "team",
+                            "captain",
+                            "modifier",
+                            "latejoin",
+                            "rules",
+                            "start",
                             "cancel"),
                     args[0]);
         }
@@ -118,7 +172,378 @@ public final class HostedGameCommand
             return matching(
                     List.of("public", "whitelisted"), args[1]);
         }
+        if (args.length == 2
+                && args[0].equalsIgnoreCase("kits")) {
+            return matching(List.of("all", "owned"), args[1]);
+        }
+        if (args.length == 2
+                && args[0].equalsIgnoreCase("bans")) {
+            return matching(
+                    List.of("none", "host", "captains"), args[1]);
+        }
+        if (args.length == 2
+                && args[0].equalsIgnoreCase("latejoin")) {
+            return matching(List.of("yes", "no"), args[1]);
+        }
+        if (args.length == 2
+                && args[0].equalsIgnoreCase("modifier")) {
+            return matching(List.of("enable", "disable"), args[1]);
+        }
+        if (args.length == 2
+                && args[0].equalsIgnoreCase("start")) {
+            return matching(List.of("force"), args[1]);
+        }
         return List.of();
+    }
+
+    private boolean handleNexus(Player host, String[] args) {
+        GameInstance game = controlled(host).orElse(null);
+        if (game == null) {
+            return true;
+        }
+        if (args.length != 2) {
+            host.sendMessage(Component.text(
+                    "Use /hostgame nexus <health>.",
+                    NamedTextColor.YELLOW));
+            return true;
+        }
+        int health;
+        try {
+            health = Integer.parseInt(args[1]);
+        } catch (NumberFormatException exception) {
+            host.sendMessage(Component.text(
+                    "Nexus health must be a whole number.",
+                    NamedTextColor.RED));
+            return true;
+        }
+        try {
+            return report(host, rules.setNexusHealth(
+                    host.getUniqueId(), game.id(), health),
+                    "Starting Nexus health is now " + health + ".");
+        } catch (IllegalArgumentException exception) {
+            host.sendMessage(Component.text(
+                    exception.getMessage(), NamedTextColor.RED));
+            return true;
+        }
+    }
+
+    private boolean handleKits(Player host, String[] args) {
+        GameInstance game = controlled(host).orElse(null);
+        if (game == null) {
+            return true;
+        }
+        if (args.length != 2
+                || (!args[1].equalsIgnoreCase("all")
+                && !args[1].equalsIgnoreCase("owned"))) {
+            host.sendMessage(Component.text(
+                    "Use /hostgame kits <all|owned>.",
+                    NamedTextColor.YELLOW));
+            return true;
+        }
+        boolean all = args[1].equalsIgnoreCase("all");
+        return report(host, rules.setAllKitsUnlocked(
+                host.getUniqueId(), game.id(), all),
+                all ? "All registered kits are temporarily available."
+                        : "Players may use only their normal kit access.");
+    }
+
+    private boolean handleBanMode(Player host, String[] args) {
+        GameInstance game = controlled(host).orElse(null);
+        if (game == null) {
+            return true;
+        }
+        if (args.length < 2 || args.length > 4) {
+            host.sendMessage(Component.text(
+                    "Use /hostgame bans <none|host|captains> "
+                            + "[bans-per-team] [required|optional].",
+                    NamedTextColor.YELLOW));
+            return true;
+        }
+        KitBanMode mode = switch (args[1].toLowerCase(Locale.ROOT)) {
+            case "none" -> KitBanMode.NONE;
+            case "host" -> KitBanMode.HOST_SELECTED;
+            case "captains" -> KitBanMode.TEAM_CAPTAINS;
+            default -> null;
+        };
+        if (mode == null) {
+            host.sendMessage(Component.text(
+                    "Ban mode must be none, host, or captains.",
+                    NamedTextColor.RED));
+            return true;
+        }
+        HostedGameRuleService.ChangeResult result = rules.setBanMode(
+                host.getUniqueId(), game.id(), mode);
+        try {
+            if (mode == KitBanMode.TEAM_CAPTAINS && args.length >= 3) {
+                result = rules.setBansPerTeam(
+                        host.getUniqueId(), game.id(),
+                        Integer.parseInt(args[2]));
+            }
+            if (mode == KitBanMode.TEAM_CAPTAINS && args.length == 4) {
+                boolean required;
+                if (args[3].equalsIgnoreCase("required")) {
+                    required = true;
+                } else if (args[3].equalsIgnoreCase("optional")) {
+                    required = false;
+                } else {
+                    throw new IllegalArgumentException(
+                            "Captain confirmation must be required or optional.");
+                }
+                result = rules.setCaptainConfirmationRequired(
+                        host.getUniqueId(), game.id(), required);
+            }
+        } catch (IllegalArgumentException exception) {
+            host.sendMessage(Component.text(
+                    exception.getMessage(), NamedTextColor.RED));
+            return true;
+        }
+        return report(host, result, "Kit-ban mode is now " + mode + ".");
+    }
+
+    private boolean handleBan(Player player, String[] args) {
+        if (args.length != 2) {
+            player.sendMessage(Component.text(
+                    "Use /hostgame ban <kit>.",
+                    NamedTextColor.YELLOW));
+            return true;
+        }
+        Optional<ClassId> classId = classResolver.apply(args[1]);
+        if (classId.isEmpty()) {
+            player.sendMessage(Component.text(
+                    "That kit is not registered.", NamedTextColor.RED));
+            return true;
+        }
+        GameInstance game = hostedGames.currentHosted(
+                player.getUniqueId()).orElse(null);
+        if (game == null) {
+            player.sendMessage(Component.text(
+                    "You are not in a Hosted lobby.", NamedTextColor.RED));
+            return true;
+        }
+        HostedGameRuleService.ChangeResult result =
+                game.hostId().filter(
+                        player.getUniqueId()::equals).isPresent()
+                        && game.kitBans().mode()
+                        == KitBanMode.HOST_SELECTED
+                        ? rules.toggleHostBan(
+                        player.getUniqueId(), game.id(),
+                        classId.orElseThrow())
+                        : rules.toggleCaptainBan(
+                        player.getUniqueId(), game.id(),
+                        classId.orElseThrow());
+        return report(player, result, "Updated the global kit-ban list.");
+    }
+
+    private boolean handleConfirmBans(Player player) {
+        GameInstance game = hostedGames.currentHosted(
+                player.getUniqueId()).orElse(null);
+        if (game == null) {
+            player.sendMessage(Component.text(
+                    "You are not in a Hosted lobby.", NamedTextColor.RED));
+            return true;
+        }
+        return report(player, rules.confirmCaptainBans(
+                player.getUniqueId(), game.id()),
+                "Your team's kit bans are confirmed.");
+    }
+
+    private boolean handleTeam(Player host, String[] args) {
+        GameInstance game = controlled(host).orElse(null);
+        if (game == null) {
+            return true;
+        }
+        if (args.length != 3) {
+            host.sendMessage(Component.text(
+                    "Use /hostgame team <player> <team>.",
+                    NamedTextColor.YELLOW));
+            return true;
+        }
+        Optional<UUID> player = playerResolver.apply(args[1]);
+        TeamId team = parseTeam(args[2]);
+        if (player.isEmpty() || team == null) {
+            host.sendMessage(Component.text(
+                    "Choose a known player and configured team.",
+                    NamedTextColor.RED));
+            return true;
+        }
+        return report(host, rules.assignTeam(
+                host.getUniqueId(), game.id(),
+                player.orElseThrow(), team),
+                "Assigned " + playerName.apply(player.orElseThrow())
+                        + " to " + team + ".");
+    }
+
+    private boolean handleCaptain(Player host, String[] args) {
+        GameInstance game = controlled(host).orElse(null);
+        if (game == null) {
+            return true;
+        }
+        if (args.length != 3) {
+            host.sendMessage(Component.text(
+                    "Use /hostgame captain <team> <player>.",
+                    NamedTextColor.YELLOW));
+            return true;
+        }
+        TeamId team = parseTeam(args[1]);
+        Optional<UUID> player = playerResolver.apply(args[2]);
+        if (team == null || player.isEmpty()) {
+            host.sendMessage(Component.text(
+                    "Choose a configured team and known player.",
+                    NamedTextColor.RED));
+            return true;
+        }
+        return report(host, rules.assignCaptain(
+                host.getUniqueId(), game.id(), team,
+                player.orElseThrow()),
+                playerName.apply(player.orElseThrow())
+                        + " is now the " + team + " captain.");
+    }
+
+    private boolean handleModifier(Player host, String[] args) {
+        GameInstance game = controlled(host).orElse(null);
+        if (game == null) {
+            return true;
+        }
+        if (args.length != 3
+                || (!args[1].equalsIgnoreCase("enable")
+                && !args[1].equalsIgnoreCase("disable"))) {
+            host.sendMessage(Component.text(
+                    "Use /hostgame modifier <enable|disable> <id>.",
+                    NamedTextColor.YELLOW));
+            return true;
+        }
+        try {
+            return report(host, rules.setModifier(
+                    host.getUniqueId(), game.id(),
+                    new GameModifierId(args[2]),
+                    args[1].equalsIgnoreCase("enable")),
+                    "Updated Hosted modifiers.");
+        } catch (IllegalArgumentException exception) {
+            host.sendMessage(Component.text(
+                    exception.getMessage(), NamedTextColor.RED));
+            return true;
+        }
+    }
+
+    private boolean handleLateJoin(Player host, String[] args) {
+        GameInstance game = controlled(host).orElse(null);
+        if (game == null) {
+            return true;
+        }
+        if (args.length != 2
+                || (!args[1].equalsIgnoreCase("yes")
+                && !args[1].equalsIgnoreCase("no"))) {
+            host.sendMessage(Component.text(
+                    "Use /hostgame latejoin <yes|no>.",
+                    NamedTextColor.YELLOW));
+            return true;
+        }
+        boolean enabled = args[1].equalsIgnoreCase("yes");
+        return report(host, rules.setAllowLateJoining(
+                host.getUniqueId(), game.id(), enabled),
+                "Late joining is now " + (enabled ? "enabled." : "disabled."));
+    }
+
+    private boolean showRules(Player player) {
+        GameInstance game = hostedGames.currentHosted(
+                player.getUniqueId()).orElse(null);
+        if (game == null) {
+            player.sendMessage(Component.text(
+                    "You are not in a Hosted game.", NamedTextColor.RED));
+            return true;
+        }
+        int nexus = game.nexuses().snapshot().values().stream()
+                .findFirst().orElseThrow().startingHealth();
+        player.sendMessage(Component.text(
+                "Hosted rules — Nexus " + nexus
+                        + " HP; kits "
+                        + (game.kitRules().allKitsUnlocked()
+                        ? "all unlocked" : "owned only")
+                        + "; bans " + game.kitBans().mode()
+                        + " (" + game.kitRules().bannedKits().size() + ")"
+                        + "; modifiers "
+                        + (game.modifiers().enabled().isEmpty()
+                        ? "none"
+                        : String.join(", ", game.modifiers().enabled()))
+                        + "; late join "
+                        + (game.allowLateJoining() ? "yes" : "no"),
+                NamedTextColor.AQUA));
+        return true;
+    }
+
+    private boolean handleStart(Player host, String[] args) {
+        GameInstance game = controlled(host).orElse(null);
+        if (game == null) {
+            return true;
+        }
+        boolean force = args.length == 2
+                && args[1].equalsIgnoreCase("force");
+        if (args.length > 2 || (args.length == 2 && !force)) {
+            host.sendMessage(Component.text(
+                    "Use /hostgame start [force].",
+                    NamedTextColor.YELLOW));
+            return true;
+        }
+        HostedGameRuleService.StartResult result = rules.start(
+                host.getUniqueId(), game.id(), force);
+        if (result.status()
+                == HostedGameRuleService.StartStatus.STARTED) {
+            changed.run();
+            host.sendMessage(Component.text(
+                    "Hosted game started.", NamedTextColor.GREEN));
+        } else if (result.status()
+                == HostedGameRuleService.StartStatus.INVALID) {
+            host.sendMessage(Component.text(
+                    "Cannot start: " + result.validation().issues(),
+                    NamedTextColor.RED));
+        } else if (result.status()
+                == HostedGameRuleService.StartStatus.RUNTIME_UNAVAILABLE) {
+            host.sendMessage(Component.text(
+                    "Rules are valid, but the isolated Hosted gameplay "
+                            + "runtime is not enabled in this build.",
+                    NamedTextColor.YELLOW));
+        } else {
+            host.sendMessage(Component.text(
+                    "The Hosted runtime failed to start safely.",
+                    NamedTextColor.RED));
+        }
+        return true;
+    }
+
+    private boolean report(
+            Player player,
+            HostedGameRuleService.ChangeResult result,
+            String success
+    ) {
+        if (result == HostedGameRuleService.ChangeResult.UPDATED
+                || result == HostedGameRuleService.ChangeResult.ADDED
+                || result == HostedGameRuleService.ChangeResult.REMOVED
+                || result == HostedGameRuleService.ChangeResult.CONFIRMED
+                || result == HostedGameRuleService.ChangeResult.NO_CHANGE) {
+            changed.run();
+            player.sendMessage(Component.text(
+                    result == HostedGameRuleService.ChangeResult.NO_CHANGE
+                            ? "That setting was already selected."
+                            : success,
+                    result == HostedGameRuleService.ChangeResult.NO_CHANGE
+                            ? NamedTextColor.GRAY
+                            : NamedTextColor.GREEN));
+            return true;
+        }
+        player.sendMessage(Component.text(
+                "Hosted rule change rejected: "
+                        + result.name().toLowerCase(Locale.ROOT)
+                        .replace('_', ' '),
+                NamedTextColor.RED));
+        return true;
+    }
+
+    private static TeamId parseTeam(String input) {
+        try {
+            return TeamId.valueOf(input.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
     }
 
     private boolean handleWhitelist(Player host, String[] args) {
@@ -242,7 +667,9 @@ public final class HostedGameCommand
 
     private static void sendUsage(Player player) {
         player.sendMessage(Component.text(
-                "Use /hostgame [create|settings|visibility|whitelist|cancel].",
+                "Use /hostgame [create|settings|rules|nexus|kits|bans|"
+                        + "ban|confirmbans|team|captain|modifier|latejoin|"
+                        + "start|visibility|whitelist|cancel].",
                 NamedTextColor.YELLOW));
     }
 

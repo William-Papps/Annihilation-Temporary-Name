@@ -17,7 +17,14 @@ public record HostedGameSettings(
         Duration draftExpiry,
         GameVisibility defaultVisibility,
         Duration hostReconnectGrace,
-        Duration abandonmentGrace
+        Duration abandonmentGrace,
+        int minimumNexusHealth,
+        int maximumNexusHealth,
+        int defaultNexusHealth,
+        KitBanMode defaultKitBanMode,
+        int defaultBansPerTeam,
+        int maximumBansPerTeam,
+        boolean defaultAllowLateJoining
 ) {
     public HostedGameSettings {
         if (maximumActiveGlobal < 1) {
@@ -38,6 +45,41 @@ public record HostedGameSettings(
                 hostReconnectGrace, "hostReconnectGrace");
         abandonmentGrace = requirePositive(
                 abandonmentGrace, "abandonmentGrace");
+        if (minimumNexusHealth < 1
+                || maximumNexusHealth < minimumNexusHealth) {
+            throw new IllegalArgumentException(
+                    "Nexus health bounds are invalid");
+        }
+        if (defaultNexusHealth < minimumNexusHealth
+                || defaultNexusHealth > maximumNexusHealth) {
+            throw new IllegalArgumentException(
+                    "Default Nexus health is outside its configured bounds");
+        }
+        defaultKitBanMode = Objects.requireNonNull(
+                defaultKitBanMode, "defaultKitBanMode");
+        if (defaultBansPerTeam < 1
+                || maximumBansPerTeam < defaultBansPerTeam) {
+            throw new IllegalArgumentException(
+                    "Kit-ban limits are invalid");
+        }
+    }
+
+    public HostedGameSettings(
+            boolean enabled,
+            int maximumActiveGlobal,
+            int maximumPerPlayer,
+            Duration creationCooldown,
+            Duration draftExpiry,
+            GameVisibility defaultVisibility,
+            Duration hostReconnectGrace,
+            Duration abandonmentGrace
+    ) {
+        this(
+                enabled, maximumActiveGlobal, maximumPerPlayer,
+                creationCooldown, draftExpiry, defaultVisibility,
+                hostReconnectGrace, abandonmentGrace,
+                1, 1000, 75, KitBanMode.TEAM_CAPTAINS,
+                1, 5, true);
     }
 
     public static HostedGameSettings from(ConfigurationSnapshot snapshot) {
@@ -55,6 +97,18 @@ public record HostedGameSettings(
                     root + "default-visibility must be PUBLIC or WHITELISTED",
                     exception);
         }
+        KitBanMode banMode;
+        try {
+            banMode = KitBanMode.valueOf(
+                    config.text(root + "kit-bans.default-mode")
+                            .trim()
+                            .toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                    root + "kit-bans.default-mode must be NONE, "
+                            + "HOST_SELECTED, or TEAM_CAPTAINS",
+                    exception);
+        }
         return new HostedGameSettings(
                 config.bool(root + "enabled"),
                 config.integer(root + "maximum-active-global"),
@@ -63,7 +117,32 @@ public record HostedGameSettings(
                 seconds(config, root + "draft-expiry-seconds"),
                 visibility,
                 seconds(config, root + "host-reconnect-grace-seconds"),
-                seconds(config, root + "abandonment-grace-seconds"));
+                seconds(config, root + "abandonment-grace-seconds"),
+                config.integer(root + "nexus-health.minimum"),
+                config.integer(root + "nexus-health.maximum"),
+                config.integer(root + "nexus-health.default"),
+                banMode,
+                config.integer(root + "kit-bans.default-bans-per-team"),
+                config.integer(root + "kit-bans.maximum-bans-per-team"),
+                config.bool(root + "default-allow-late-joining"));
+    }
+
+    public int requireNexusHealth(int value) {
+        if (value < minimumNexusHealth || value > maximumNexusHealth) {
+            throw new IllegalArgumentException(
+                    "Nexus health must be from " + minimumNexusHealth
+                            + " to " + maximumNexusHealth);
+        }
+        return value;
+    }
+
+    public int requireBansPerTeam(int value) {
+        if (value < 1 || value > maximumBansPerTeam) {
+            throw new IllegalArgumentException(
+                    "Bans per team must be from 1 to "
+                            + maximumBansPerTeam);
+        }
+        return value;
     }
 
     private static Duration seconds(

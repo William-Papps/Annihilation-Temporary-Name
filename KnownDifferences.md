@@ -548,9 +548,11 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
 - Portal and map coordinates are retargeted to the disposable arena in memory.
   Operator edits still belong in a workshop/canonical map definition; terrain
   edits made directly inside a live match clone are intentionally discarded.
-- The world layer can own multiple isolated clones. Hosted creation and
-  pregame routing now use them, but Hosted gameplay remains unavailable until
-  its per-instance class/runtime boundary is complete.
+- The world and Hosted-rules layers can own multiple isolated clones.
+  Hosted gameplay remains unavailable until phase, Nexus, region,
+  death/respawn and related listener ownership move out of the Public
+  compatibility runtime. Start is an explicit fail-closed gateway and does not
+  transition the Hosted instance.
 
 ### Milestone 3 staged behavior
 
@@ -570,7 +572,7 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
   explicit address is present in main-lobby, voting, Public-game and Hosted
   staging sidebars.
 
-### Milestone 6 staged Hosted behavior
+### Milestone 6–7 staged Hosted behavior
 
 - Hosted creation is real through the pregame boundary: confirmation clones a
   registered map into a unique disposable world, and browser access, UUID
@@ -585,9 +587,27 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
   need a distinct waiting area.
 - Map metadata has no recommended-player field, so the selector truthfully
   displays that recommendation as unconfigured instead of guessing a value.
-- Team/captain controls, custom Nexus HP, temporary all-kit access, kit bans,
-  modifiers and Start Game remain visibly locked. These are Milestone 7 and
-  cannot safely use the singleton Public class/runtime state.
+- Custom Nexus HP is bounded by configuration (default 1–1000), all-kit access
+  is temporary to the owning instance, and bans win over both temporary and
+  ordinary access. Host-selected and captain modes are implemented; captain
+  bans are globally unique and exact-count confirmation gates validation.
+- The rule GUI cycles the requested Nexus presets, kit access, ban mode/count,
+  two initial modifiers and late joining. Custom HP, player/team/captain
+  targeting and exact kit bans use `/hostgame`; a dedicated paginated captain
+  kit-ban inventory is not yet implemented.
+- The creation wizard still confirms map and visibility before provisioning
+  the staging world; Hosted rules are then edited inside that protected lobby.
+  The specification's suggested single pre-provision review of every rule is
+  not yet implemented, although all stored values and mutations are validated.
+- `double_nexus_damage_phase_5` and `phase_5_nexus_bleed` have registered,
+  tested hooks. They are not exercised in live gameplay while Hosted launch is
+  unavailable. Bleed uses an unattributed damage sink and instance task scope;
+  that sink must be bound to normal Hosted destruction/victory checks when
+  the runtime is extracted.
+- The original specification does not define a numerical minimum-player
+  preset. Validation therefore requires one assigned participant per
+  configured map team, with `/hostgame start force` as the explicit host
+  override; this is a local readiness policy, not presented as Shotbow rules.
 
 ## Standalone-server compatibility decisions still required
 

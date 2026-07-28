@@ -7,7 +7,7 @@ import java.util.Objects;
 
 /** Applies narrowly scoped migrations to configuration files created by older plugin builds. */
 public final class PluginConfigurationMigrator {
-    public static final int CURRENT_VERSION = 7;
+    public static final int CURRENT_VERSION = 8;
     private static final String VERSION_PATH = "config-version";
     private static final String TRANSPORTER_COOLDOWN_PATH =
             "classes.transporter.travel.cooldown-seconds";
@@ -60,6 +60,15 @@ public final class PluginConfigurationMigrator {
                     "hosted-games.default-visibility", "PUBLIC",
                     "hosted-games.host-reconnect-grace-seconds", 300,
                     "hosted-games.abandonment-grace-seconds", 30);
+    private static final Map<String, Object> VERSION_EIGHT_ADDITIONS =
+            Map.of(
+                    "hosted-games.default-allow-late-joining", true,
+                    "hosted-games.nexus-health.minimum", 1,
+                    "hosted-games.nexus-health.maximum", 1000,
+                    "hosted-games.nexus-health.default", 75,
+                    "hosted-games.kit-bans.default-mode", "TEAM_CAPTAINS",
+                    "hosted-games.kit-bans.default-bans-per-team", 1,
+                    "hosted-games.kit-bans.maximum-bans-per-team", 5);
 
     private PluginConfigurationMigrator() {
     }
@@ -142,6 +151,13 @@ public final class PluginConfigurationMigrator {
         }
         if (version < 7) {
             VERSION_SEVEN_ADDITIONS.forEach((path, value) -> {
+                if (!checked.contains(path, true)) {
+                    checked.set(path, value);
+                }
+            });
+        }
+        if (version < 8) {
+            VERSION_EIGHT_ADDITIONS.forEach((path, value) -> {
                 if (!checked.contains(path, true)) {
                     checked.set(path, value);
                 }

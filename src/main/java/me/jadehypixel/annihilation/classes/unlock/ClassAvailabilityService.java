@@ -13,8 +13,9 @@ public final class ClassAvailabilityService {
     }
 
     public boolean canUse(UUID playerId, AnnihilationClass annihilationClass) {
-        return Objects.requireNonNull(accessProvider.access(
-                        Objects.requireNonNull(playerId, "playerId")), "player access")
-                .canUse(Objects.requireNonNull(annihilationClass, "annihilationClass").metadata());
+        return accessProvider.canUse(
+                Objects.requireNonNull(playerId, "playerId"),
+                Objects.requireNonNull(
+                        annihilationClass, "annihilationClass").metadata());
     }
 }

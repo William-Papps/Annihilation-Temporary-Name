@@ -96,8 +96,32 @@ provide GUI, command and protected-item adapters over that service.
 `HostedLobbyProtectionListener` keeps registered Hosted `LOBBY` worlds
 immutable, non-combat and hunger-free. Cancellation first routes online
 members to the main lobby and releases all ownership, then unloads and deletes
-only that disposable world. Team/rule/start controls fail closed until
-Milestone 7 can bind the established class runtime to an individual instance.
+only that disposable world.
+
+`HostedGameRuleService` is the single pregame authority boundary for custom
+Nexus HP, temporary kit access, host/captain bans, team/captain assignments,
+late joining, modifiers, and start validation. `GameKitBanState` owns captain
+identity, globally unique selections and confirmation state per instance.
+Settings mutate only in `PREPARING`/`LOBBY`; the aggregate locks them after a
+successful start. `ClassAccessProvider.canUse` resolves the player's owning
+instance after ordinary account access, so registered/enabled, banned,
+temporary-all and normal-access checks occur in that order and are enforced
+below inventory presentation.
+
+`GameModifierRegistry` contains immutable definitions keyed by
+`GameModifierId`. `GameModifierEngine` composes player Nexus damage exactly
+once and owns the idempotent, unattributed Phase-5 bleed task in the
+instance's `GameTaskScope`. Its damage sink is the future instance runtime's
+normal Nexus-destruction/victory boundary; bleed never enters a player reward
+path.
+
+Hosted Start validates the map, loaded isolated world, map/team/Nexus
+contract, minimum one assigned player per configured team unless the host
+explicitly uses the force option, captain completion, kit selections and
+configured Nexus bounds. It then calls `RuntimeGateway`. The current Paper
+adapter returns `UNAVAILABLE`: singleton Public phase/Nexus/region/death
+listeners have not yet been extracted, so the lifecycle remains `LOBBY`
+instead of sharing mutable gameplay state.
 
 ## Public routing and admission boundary
 
@@ -810,7 +834,9 @@ Framework configuration is stored separately from class defaults. Each implement
 Configuration can expose balance values needed for a private-server deployment, but changing them makes the server non-canonical. The running configuration is validated at startup for negative durations, impossible probabilities, invalid materials, missing item IDs, and mutually inconsistent ranges.
 
 `PluginConfigurationMigrator` versions generated root-configuration changes.
-Version 7 adds Hosted enablement, global/per-host limits, creation cooldown,
+Version 8 adds Hosted late-join, Nexus-health bounds/default and kit-ban
+mode/count defaults only when absent. Version 7 adds Hosted enablement,
+global/per-host limits, creation cooldown,
 draft expiry, default visibility, reconnect grace and abandonment grace only
 when absent. Version 6 changes only the unchanged Scout horizontal default from
 `0.28` to `0.26` and adds the `0.06` upward-anchor bonus; customized values are

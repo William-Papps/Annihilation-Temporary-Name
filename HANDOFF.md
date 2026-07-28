@@ -21,6 +21,12 @@ or after merging a milestone.
 
 ## Current ownership
 
+Milestone 7 ownership update: `codex/multi-game-m1` now contains the
+instance-scoped Nexus, kit/captain-ban, modifier, and start-validation layer.
+The Paper runtime gateway remains fail-closed until the Public singleton
+phase/Nexus/region/death owners are extracted. The next safe milestone is
+Milestone 8 statistics/API work or that coordinated runtime extraction.
+
 | Subsystem | Owner/branch | State | Safe integration point |
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
@@ -45,6 +51,20 @@ or after merging a milestone.
 
 ## Recently completed
 
+- Added Milestone 7 Hosted rules. Nexus HP uses configured bounds, all-kit
+  access remains temporary, global host/captain bans override access, captain
+  selections are unique and confirmation-gated, and teams/captains/modifiers/
+  late joining have host-scoped GUI and command adapters. The two requested
+  modifier definitions and idempotent bleed scheduler are unit tested. Start
+  validates the isolated instance and calls a typed runtime gateway; the
+  current Paper gateway intentionally reports unavailable because Public still
+  owns singleton gameplay listeners. No Hosted launch can leak into Public
+  state. The warning-enabled clean composite build passes 911 plugin tests
+  across 280 suites (909 passing and the two existing Builder skips), every
+  tracked anticheat task, and all nine Discord tests. The resulting
+  12,218,407-byte plugin JAR has SHA-256
+  `9A45854CCFBDD04985C18969BE0D0C3892CAEB4B3AE6CB102DFC6E72C36A3FFF`.
+  Live Hosted rule-GUI, multi-player captain, and staging cleanup checks remain.
 - Added Milestone 6 Hosted creation and pregame lifecycle. The protected Blaze
   Rod opens a revision-checked map/visibility/review wizard; only final
   confirmation clones and registers an isolated disposable world. Public and
@@ -326,6 +346,14 @@ infrastructure:
 
 Before implementation, divide ownership so one branch does not simultaneously
 rewrite match lifecycle, map schema, and boss-world orchestration.
+
+## Active branch ownership
+
+- `codex/multi-game-m1` is currently owned for multi-game Milestone 7:
+  instance-scoped Hosted Nexus health, kit access/bans, captains, modifiers,
+  pregame validation, and the isolated Hosted runtime start boundary.
+- The class implementations remain out of scope. Integration is limited to
+  resolving kit availability through the owning `GameInstance`.
 
 ## Known collaboration constraints
 

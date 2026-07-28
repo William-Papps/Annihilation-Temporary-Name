@@ -1,4 +1,4 @@
-config-version: 7
+config-version: 8
 
 # Public presentation only. This is never inferred from server.properties,
 # backend bind addresses, local IPs, tunnels, or proxy configuration.
@@ -15,8 +15,7 @@ public-games:
   spawn-protection-seconds: 5
   abandonment-grace-seconds: 30
 
-# Hosted-game creation and pregame lobby limits. Rule customization and
-# starting Hosted gameplay remain locked until the Milestone-7 runtime.
+# Hosted-game creation, instance-owned pregame rules, and lifecycle limits.
 hosted-games:
   enabled: true
   maximum-active-global: 10
@@ -26,6 +25,15 @@ hosted-games:
   default-visibility: PUBLIC
   host-reconnect-grace-seconds: 300
   abandonment-grace-seconds: 30
+  default-allow-late-joining: true
+  nexus-health:
+    minimum: 1
+    maximum: 1000
+    default: 75
+  kit-bans:
+    default-mode: TEAM_CAPTAINS
+    default-bans-per-team: 1
+    maximum-bans-per-team: 5
 
 # Class configuration values are added as classes migrate from the legacy implementation.
 # Bundled defaults follow Shotbow except explicitly documented local overrides and are validated at startup.

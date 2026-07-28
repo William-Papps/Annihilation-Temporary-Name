@@ -12,6 +12,7 @@ import me.jadehypixel.annihilation.classes.OfficialClassIds;
 import me.jadehypixel.annihilation.classes.legacy.LegacyClassCatalog;
 import me.jadehypixel.annihilation.classes.lifecycle.UnequipReason;
 import me.jadehypixel.annihilation.classes.unlock.PlayerClassAccess;
+import me.jadehypixel.annihilation.classes.unlock.ClassAccessProvider;
 import me.jadehypixel.annihilation.classes.unlock.RankOrPurchase;
 import me.jadehypixel.annihilation.classes.unlock.UnlockRequirement;
 import me.jadehypixel.annihilation.classes.unlock.XpPurchase;
@@ -94,6 +95,8 @@ import me.jadehypixel.annihilation.game.hosted.HostedGameCommand;
 import me.jadehypixel.annihilation.game.hosted.HostedGameDraftService;
 import me.jadehypixel.annihilation.game.hosted.HostedGameService;
 import me.jadehypixel.annihilation.game.hosted.HostedGameSettings;
+import me.jadehypixel.annihilation.game.hosted.HostedGameRuleService;
+import me.jadehypixel.annihilation.game.modifier.GameModifierRegistry;
 import me.jadehypixel.annihilation.game.rejoin.GameRejoinSession;
 import me.jadehypixel.annihilation.game.rejoin.PlayerStateSnapshot;
 import me.jadehypixel.annihilation.game.rejoin.RejoinLocationResolver;
@@ -380,6 +383,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private HostedGameControlController hostedGameControls;
     private HostedGameDraftService hostedGameDrafts;
     private HostedGameService hostedGames;
+    private HostedGameRuleService hostedRules;
     private LobbyScoreboardRenderer lobbyScoreboardRenderer;
     private final PlayerRoutingService playerRoutes =
             new PlayerRoutingService();
@@ -513,7 +517,25 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                             new RiftWalkerClass(), new RobinHoodClass(), new TankClass(),
                             new SniperClass(), new NinjaClass(), new HunterClass(),
                             engineerClass, bloodmageClass, spyClass, new WizardClass()),
-                this::getFrameworkClassAccess,
+                new ClassAccessProvider() {
+                    @Override
+                    public PlayerClassAccess access(UUID playerId) {
+                        return getFrameworkClassAccess(playerId);
+                    }
+
+                    @Override
+                    public boolean canUse(
+                            UUID playerId,
+                            ClassMetadata metadata
+                    ) {
+                        boolean normal = getFrameworkClassAccess(playerId)
+                                .canUse(metadata);
+                        return gameInstances.findByPlayer(playerId)
+                                .map(game -> game.kitRules().permits(
+                                        metadata.id(), normal))
+                                .orElse(normal);
+                    }
+                },
                 player -> List.of(
                         new NexusTarget(TeamId.RED, redNexusBlock()),
                         new NexusTarget(TeamId.BLUE, blueNexusBlock())),
@@ -620,6 +642,23 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 },
                 Clock.systemUTC(),
                 gameplaySettings.maximumNexusHealth());
+        hostedRules = new HostedGameRuleService(
+                gameInstances,
+                mapTemplates,
+                () -> hostedGameSettings,
+                GameModifierRegistry.standard(),
+                classId -> classFramework.registry()
+                        .find(classId).isPresent(),
+                (playerId, classId) ->
+                        classFramework.registry().find(classId)
+                                .map(annihilationClass ->
+                                        getFrameworkClassAccess(playerId)
+                                                .canUse(annihilationClass
+                                                        .metadata()))
+                                .orElse(false),
+                game -> Bukkit.getWorld(game.worldId()) != null,
+                game -> HostedGameRuleService.RuntimeResult.UNAVAILABLE,
+                Clock.systemUTC());
         teamAdmission = new TeamAdmissionPolicy(
                 publicRoutingSettings.teamBalanceEnabled(),
                 publicRoutingSettings.maximumTeamSizeDifference());
@@ -647,12 +686,14 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         getCommand("games").setExecutor(this);
         HostedGameCommand hostedGameCommand = new HostedGameCommand(
                 hostedGames,
+                hostedRules,
                 this::openHostedGameEntry,
                 hostedGameWizard::open,
                 hostedGameControls::open,
                 this::findKnownHostedPlayer,
                 playerId -> playerNames.getOrDefault(
                         playerId, playerId.toString()),
+                value -> Optional.ofNullable(parseClassId(value)),
                 this::updateSidebar);
         getCommand("hostgame").setExecutor(hostedGameCommand);
         getCommand("hostgame").setTabCompleter(hostedGameCommand);
@@ -1218,6 +1259,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         hostedGameControls = new HostedGameControlController(
                 this,
                 hostedGames,
+                hostedRules,
                 mapTemplates,
                 () -> menuDefinitionService.require("hosted-controls"),
                 playerId -> playerNames.getOrDefault(
@@ -1344,6 +1386,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
         if (!enterHostedLobby(player, game)) {
             hostedGames.leaveLobby(player.getUniqueId());
+            restorePersistentClassSelection(player.getUniqueId());
             playerRoutes.transition(
                     player.getUniqueId(), PlayerRoute.mainLobby());
             teleport(player, lobbySpawn());
@@ -1447,6 +1490,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 playerRoutes.clear(playerId);
             }
             gameInstances.releasePlayer(playerId);
+            restorePersistentClassSelection(playerId);
         }
         updateSidebar();
     }
@@ -3741,6 +3785,22 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private void removeFromTeams(Player player) {
         removeBukkitTeamEntries(player);
         gameInstances.releasePlayer(player.getUniqueId());
+        restorePersistentClassSelection(player.getUniqueId());
+    }
+
+    private void restorePersistentClassSelection(UUID playerId) {
+        if (classFramework == null) {
+            return;
+        }
+        ClassId persistent = selectedClasses.getOrDefault(
+                playerId, OfficialClassIds.CIVILIAN);
+        if (classFramework.registry().find(persistent).isEmpty()
+                || !getFrameworkClassAccess(playerId)
+                .canUse(classFramework.registry()
+                        .require(persistent).metadata())) {
+            persistent = OfficialClassIds.CIVILIAN;
+        }
+        classFramework.players().select(playerId, persistent);
     }
 
     private void removeBukkitTeamEntries(Player player) {
@@ -3795,8 +3855,41 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         ClassMetadata metadata = classFramework.registry().require(classId).metadata();
         if (!canUseClass(player, classId)) {
             player.sendMessage(Component.text(
-                    metadata.displayName() + " requires " + metadata.unlockRequirement().description() + ".",
+                    gameInstances.findByPlayer(player.getUniqueId())
+                            .filter(game -> game.kitRules()
+                                    .isBanned(classId))
+                            .isPresent()
+                            ? metadata.displayName()
+                            + " is banned in this game."
+                            : metadata.displayName() + " requires "
+                            + metadata.unlockRequirement().description() + ".",
                     NamedTextColor.RED));
+            return;
+        }
+
+        Optional<GameInstance> hosted = gameInstances.findByPlayer(
+                        player.getUniqueId())
+                .filter(game -> game.category() == GameCategory.HOSTED)
+                .filter(game -> game.lifecycle()
+                        == GameLifecycleState.LOBBY);
+        if (hosted.isPresent()) {
+            HostedGameRuleService.ChangeResult result =
+                    hostedRules.selectKit(
+                            player.getUniqueId(),
+                            hosted.orElseThrow().id(),
+                            classId);
+            if (result
+                    != HostedGameRuleService.ChangeResult.UPDATED) {
+                player.sendMessage(Component.text(
+                        "That kit cannot be selected in this Hosted game.",
+                        NamedTextColor.RED));
+                return;
+            }
+            classFramework.players().select(
+                    player.getUniqueId(), classId);
+            player.sendMessage(Component.text(
+                    "Selected Hosted kit: " + metadata.displayName(),
+                    getClassColor(classId)));
             return;
         }
 

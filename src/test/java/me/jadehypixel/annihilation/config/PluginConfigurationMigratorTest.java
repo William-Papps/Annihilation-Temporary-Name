@@ -179,4 +179,44 @@ class PluginConfigurationMigratorTest {
         assertEquals("WHITELISTED", configuration.getString(
                 "hosted-games.default-visibility"));
     }
+
+    @Test
+    void versionEightAddsHostedRuleDefaults() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("config-version", 7);
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+
+        assertTrue(configuration.getBoolean(
+                "hosted-games.default-allow-late-joining"));
+        assertEquals(1, configuration.getInt(
+                "hosted-games.nexus-health.minimum"));
+        assertEquals(1000, configuration.getInt(
+                "hosted-games.nexus-health.maximum"));
+        assertEquals(75, configuration.getInt(
+                "hosted-games.nexus-health.default"));
+        assertEquals("TEAM_CAPTAINS", configuration.getString(
+                "hosted-games.kit-bans.default-mode"));
+        assertEquals(1, configuration.getInt(
+                "hosted-games.kit-bans.default-bans-per-team"));
+        assertEquals(5, configuration.getInt(
+                "hosted-games.kit-bans.maximum-bans-per-team"));
+    }
+
+    @Test
+    void versionEightPreservesExplicitHostedRules() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("config-version", 7);
+        configuration.set(
+                "hosted-games.nexus-health.default", 100);
+        configuration.set(
+                "hosted-games.kit-bans.default-mode", "NONE");
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+
+        assertEquals(100, configuration.getInt(
+                "hosted-games.nexus-health.default"));
+        assertEquals("NONE", configuration.getString(
+                "hosted-games.kit-bans.default-mode"));
+    }
 }

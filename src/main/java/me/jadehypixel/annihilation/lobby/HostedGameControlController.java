@@ -1,10 +1,14 @@
 package me.jadehypixel.annihilation.lobby;
 
 import me.jadehypixel.annihilation.game.hosted.HostedGameService;
+import me.jadehypixel.annihilation.game.hosted.HostedGameRuleService;
+import me.jadehypixel.annihilation.game.hosted.KitBanMode;
 import me.jadehypixel.annihilation.game.instance.GameCategory;
 import me.jadehypixel.annihilation.game.instance.GameInstance;
 import me.jadehypixel.annihilation.game.instance.GameLifecycleState;
 import me.jadehypixel.annihilation.game.instance.GameVisibility;
+import me.jadehypixel.annihilation.game.modifier.GameModifierId;
+import me.jadehypixel.annihilation.game.modifier.GameModifierRegistry;
 import me.jadehypixel.annihilation.map.MapTemplateRegistry;
 import me.jadehypixel.annihilation.presentation.MenuDefinition;
 import net.kyori.adventure.text.Component;
@@ -40,6 +44,7 @@ import java.util.logging.Level;
 public final class HostedGameControlController implements Listener {
     private final JavaPlugin plugin;
     private final HostedGameService hostedGames;
+    private final HostedGameRuleService rules;
     private final MapTemplateRegistry maps;
     private final Supplier<MenuDefinition> menuDefinition;
     private final Function<UUID, String> playerName;
@@ -50,6 +55,7 @@ public final class HostedGameControlController implements Listener {
     public HostedGameControlController(
             JavaPlugin plugin,
             HostedGameService hostedGames,
+            HostedGameRuleService rules,
             MapTemplateRegistry maps,
             Supplier<MenuDefinition> menuDefinition,
             Function<UUID, String> playerName,
@@ -58,6 +64,7 @@ public final class HostedGameControlController implements Listener {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.hostedGames = Objects.requireNonNull(
                 hostedGames, "hostedGames");
+        this.rules = Objects.requireNonNull(rules, "rules");
         this.maps = Objects.requireNonNull(maps, "maps");
         this.menuDefinition = Objects.requireNonNull(
                 menuDefinition, "menuDefinition");
@@ -164,18 +171,187 @@ public final class HostedGameControlController implements Listener {
                 host.closeInventory();
                 sendWhitelist(host, game);
             }
-            case "teams", "rules", "start" -> host.sendMessage(
-                    Component.text(
-                            "This control unlocks in Milestone 7 after "
-                                    + "per-instance team, kit, and modifier "
-                                    + "runtime is available.",
-                            NamedTextColor.YELLOW));
+            case "teams" -> {
+                host.closeInventory();
+                host.sendMessage(Component.text(
+                        "Team assignments: " + game.teams().assignments(),
+                        NamedTextColor.AQUA));
+                host.sendMessage(Component.text(
+                        "Captains: " + game.kitBans().captains(),
+                        NamedTextColor.AQUA));
+                host.sendMessage(Component.text(
+                        "Use /hostgame team <player> <team> and "
+                                + "/hostgame captain <team> <player>.",
+                        NamedTextColor.YELLOW));
+            }
+            case "rules" -> {
+                openRules(host, game);
+            }
+            case "start" -> start(host, game);
+            case "rule-nexus" -> changeNexusPreset(host, game);
+            case "rule-kits" -> apply(host, game,
+                    rules.setAllKitsUnlocked(
+                            host.getUniqueId(),
+                            game.id(),
+                            !game.kitRules().allKitsUnlocked()));
+            case "rule-ban-mode" -> apply(host, game,
+                    rules.setBanMode(
+                            host.getUniqueId(),
+                            game.id(),
+                            nextBanMode(game.kitBans().mode())));
+            case "rule-ban-count" -> changeBanCount(host, game);
+            case "rule-double" -> toggleModifier(
+                    host, game,
+                    GameModifierRegistry.DOUBLE_NEXUS_DAMAGE_PHASE_5);
+            case "rule-bleed" -> toggleModifier(
+                    host, game,
+                    GameModifierRegistry.PHASE_5_NEXUS_BLEED);
+            case "rule-latejoin" -> apply(host, game,
+                    rules.setAllowLateJoining(
+                            host.getUniqueId(),
+                            game.id(),
+                            !game.allowLateJoining()));
             case "cancel" -> openCancelConfirmation(host, game);
             case "cancel-confirm" -> cancel(host, game);
             case "cancel-back" -> openControls(host, game);
             default -> {
             }
         }
+    }
+
+    private void openRules(Player host, GameInstance game) {
+        MenuDefinition menu = menuDefinition.get();
+        List<Integer> slots = menu.contentSlots();
+        if (slots.size() < 7) {
+            throw new IllegalStateException(
+                    "Hosted rules menu requires seven content slots");
+        }
+        Map<Integer, String> actions = new LinkedHashMap<>();
+        ControlHolder holder = new ControlHolder(
+                host.getUniqueId(), game.id(), actions);
+        Inventory inventory = Bukkit.createInventory(
+                holder, menu.size(), Component.text("Hosted Game Rules"));
+        int nexus = game.nexuses().snapshot().values().stream()
+                .findFirst().orElseThrow().startingHealth();
+        addAction(inventory, actions, slots.get(0),
+                Material.BEACON, "Nexus Health: " + nexus,
+                NamedTextColor.LIGHT_PURPLE,
+                List.of("Cycle 25 / 50 / 75 / 100 / 150",
+                        "Custom: /hostgame nexus <health>"),
+                "rule-nexus", game.id());
+        addAction(inventory, actions, slots.get(1),
+                Material.CHEST, "Kit Access",
+                NamedTextColor.AQUA,
+                List.of(game.kitRules().allKitsUnlocked()
+                        ? "All registered kits unlocked"
+                        : "Normal owned/access rules"),
+                "rule-kits", game.id());
+        addAction(inventory, actions, slots.get(2),
+                Material.BARRIER, "Ban Mode",
+                NamedTextColor.RED,
+                List.of(game.kitBans().mode().name(),
+                        "Cycle none / host / captains"),
+                "rule-ban-mode", game.id());
+        addAction(inventory, actions, slots.get(3),
+                Material.PAPER, "Captain Bans Per Team",
+                NamedTextColor.YELLOW,
+                List.of(Integer.toString(game.kitBans().bansPerTeam()),
+                        "Captains use /hostgame ban <kit>"),
+                "rule-ban-count", game.id());
+        addAction(inventory, actions, slots.get(4),
+                Material.DIAMOND_PICKAXE, "Double Phase-5 Nexus Damage",
+                NamedTextColor.GOLD,
+                List.of(enabled(game,
+                        GameModifierRegistry.DOUBLE_NEXUS_DAMAGE_PHASE_5)),
+                "rule-double", game.id());
+        addAction(inventory, actions, slots.get(5),
+                Material.REDSTONE, "Phase-5 Nexus Bleed",
+                NamedTextColor.DARK_RED,
+                List.of(enabled(game,
+                        GameModifierRegistry.PHASE_5_NEXUS_BLEED)),
+                "rule-bleed", game.id());
+        addAction(inventory, actions, slots.get(6),
+                Material.ENDER_PEARL, "Late Joining",
+                NamedTextColor.GREEN,
+                List.of(game.allowLateJoining() ? "Enabled" : "Disabled"),
+                "rule-latejoin", game.id());
+        holder.replaceActions(actions);
+        host.openInventory(inventory);
+    }
+
+    private void changeNexusPreset(Player host, GameInstance game) {
+        int current = game.nexuses().snapshot().values().stream()
+                .findFirst().orElseThrow().startingHealth();
+        int[] presets = {25, 50, 75, 100, 150};
+        int next = presets[0];
+        for (int preset : presets) {
+            if (preset > current) {
+                next = preset;
+                break;
+            }
+        }
+        try {
+            apply(host, game, rules.setNexusHealth(
+                    host.getUniqueId(), game.id(), next));
+        } catch (IllegalArgumentException exception) {
+            host.sendMessage(Component.text(
+                    exception.getMessage(), NamedTextColor.RED));
+        }
+    }
+
+    private void changeBanCount(Player host, GameInstance game) {
+        int maximum = hostedGames.settings().maximumBansPerTeam();
+        int next = game.kitBans().bansPerTeam() >= maximum
+                ? 1 : game.kitBans().bansPerTeam() + 1;
+        apply(host, game, rules.setBansPerTeam(
+                host.getUniqueId(), game.id(), next));
+    }
+
+    private void toggleModifier(
+            Player host,
+            GameInstance game,
+            GameModifierId id
+    ) {
+        apply(host, game, rules.setModifier(
+                host.getUniqueId(),
+                game.id(),
+                id,
+                !game.modifiers().contains(id.value())));
+    }
+
+    private void apply(
+            Player host,
+            GameInstance game,
+            HostedGameRuleService.ChangeResult result
+    ) {
+        if (result == HostedGameRuleService.ChangeResult.UPDATED
+                || result == HostedGameRuleService.ChangeResult.NO_CHANGE) {
+            changed.run();
+            openRules(host, game);
+            return;
+        }
+        host.closeInventory();
+        host.sendMessage(Component.text(
+                "Hosted rule change rejected: "
+                        + result.name().toLowerCase()
+                        .replace('_', ' '),
+                NamedTextColor.RED));
+    }
+
+    private static KitBanMode nextBanMode(KitBanMode current) {
+        return switch (current) {
+            case NONE -> KitBanMode.HOST_SELECTED;
+            case HOST_SELECTED -> KitBanMode.TEAM_CAPTAINS;
+            case TEAM_CAPTAINS -> KitBanMode.NONE;
+        };
+    }
+
+    private static String enabled(
+            GameInstance game,
+            GameModifierId id
+    ) {
+        return game.modifiers().contains(id.value())
+                ? "Enabled" : "Disabled";
     }
 
     private void openControls(Player host, GameInstance game) {
@@ -232,8 +408,12 @@ public final class HostedGameControlController implements Listener {
                 slots.get(3),
                 Material.PLAYER_HEAD,
                 "Manage Teams and Captains",
-                NamedTextColor.GRAY,
-                List.of("Available in Milestone 7"),
+                NamedTextColor.AQUA,
+                List.of(
+                        game.teams().assignments().size()
+                                + " team assignments",
+                        game.kitBans().captains().size()
+                                + " captains assigned"),
                 "teams",
                 game.id());
         addAction(
@@ -242,8 +422,14 @@ public final class HostedGameControlController implements Listener {
                 slots.get(4),
                 Material.IRON_SWORD,
                 "Kit Rules and Modifiers",
-                NamedTextColor.GRAY,
-                List.of("Available in Milestone 7"),
+                NamedTextColor.AQUA,
+                List.of(
+                        "Kit access: "
+                                + (game.kitRules().allKitsUnlocked()
+                                ? "ALL" : "OWNED"),
+                        "Ban mode: " + game.kitBans().mode(),
+                        "Modifiers: "
+                                + game.modifiers().enabled().size()),
                 "rules",
                 game.id());
         addAction(
@@ -253,9 +439,7 @@ public final class HostedGameControlController implements Listener {
                 Material.LIME_CONCRETE,
                 "Start Game",
                 NamedTextColor.YELLOW,
-                List.of(
-                        "Locked until Milestone 7 supplies",
-                        "an isolated class/rule runtime"),
+                List.of("Validate every instance-owned rule"),
                 "start",
                 game.id());
         addAction(
@@ -270,6 +454,35 @@ public final class HostedGameControlController implements Listener {
                 game.id());
         holder.replaceActions(actions);
         host.openInventory(inventory);
+    }
+
+    private void start(Player host, GameInstance game) {
+        HostedGameRuleService.StartResult result = rules.start(
+                host.getUniqueId(), game.id(), false);
+        if (result.status()
+                == HostedGameRuleService.StartStatus.INVALID) {
+            host.sendMessage(Component.text(
+                    "Cannot start: " + result.validation().issues(),
+                    NamedTextColor.RED));
+            return;
+        }
+        if (result.status()
+                == HostedGameRuleService.StartStatus.RUNTIME_UNAVAILABLE) {
+            host.sendMessage(Component.text(
+                    "Rules are valid, but the isolated Hosted gameplay "
+                            + "runtime is not enabled in this build.",
+                    NamedTextColor.YELLOW));
+            return;
+        }
+        if (result.status()
+                == HostedGameRuleService.StartStatus.STARTED) {
+            host.closeInventory();
+            changed.run();
+            return;
+        }
+        host.sendMessage(Component.text(
+                "The Hosted game could not start safely.",
+                NamedTextColor.RED));
     }
 
     private void openCancelConfirmation(
