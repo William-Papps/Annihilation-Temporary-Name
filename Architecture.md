@@ -100,6 +100,32 @@ exit, disconnect and terminal cleanup remove stale entries.
 late-entry and respawn grant it; attacking or leaving the configured own-base
 protection region revokes it. It does not replace progression anti-farming.
 
+## Rejoin and abandonment boundary
+
+Every `GameInstance` owns a `GameRejoinState`; reconnect data is never stored
+in the global lobby route or inferred from a scoreboard team. A running-match
+quit captures one immutable `GameRejoinSession` containing the player's team,
+selected class, inventory, armor, offhand, health, hunger, XP, potion effects
+and arena location. The player remains an instance participant while the
+Bukkit scoreboard entry and active class lifecycle are detached.
+
+`GameBrowserDirectory` projects a viewer-only Rejoin row when that exact
+instance still has the viewer's reservation. Selection revalidates the running
+instance and consumes the reservation once. `RejoinLocationResolver` accepts
+the saved stand only when it belongs to the live arena, is inside playable
+bounds and has passable feet/head with solid footing; otherwise it selects the
+configured team spawn. Restoration activates the saved class without applying
+starter gear, then replaces all saved player state and returns the player to
+the active route.
+
+`GameAbandonmentService` owns one instance-scoped deadline. It is idle while
+any active participant is online, including a one-player match. At zero it
+starts `public-games.abandonment-grace-seconds`; successful restoration
+cancels the deadline. Expiry moves the game to `ABANDONED` and uses the normal
+world, task, boss, rank and next-vote cleanup path. Reconnecting to the main
+lobby without consuming the reservation does not falsely count as returning
+to the match.
+
 ## Portal, boss, reward, and stash boundary
 
 The boss milestone adds connected services without introducing a second match,

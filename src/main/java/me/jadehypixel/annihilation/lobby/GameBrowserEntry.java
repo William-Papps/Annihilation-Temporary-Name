@@ -47,12 +47,14 @@ public record GameBrowserEntry(
     }
 
     public enum Type {
+        REJOIN,
         PUBLIC_GAME,
         VOTING,
         HOSTED_GAME
     }
 
     public enum Action {
+        REJOIN,
         JOIN_GAME,
         JOIN_VOTING
     }

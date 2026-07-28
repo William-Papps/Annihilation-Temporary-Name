@@ -13,6 +13,7 @@ public record PublicGameRoutingSettings(
         int privilegedLatestJoinPhase,
         int maximumParticipants,
         Duration spawnProtection,
+        Duration abandonmentGrace,
         boolean teamQueueEnabled,
         boolean teamBalanceEnabled,
         int maximumTeamSizeDifference
@@ -38,6 +39,12 @@ public record PublicGameRoutingSettings(
             throw new IllegalArgumentException(
                     "spawnProtection must be positive");
         }
+        abandonmentGrace = Objects.requireNonNull(
+                abandonmentGrace, "abandonmentGrace");
+        if (abandonmentGrace.isNegative() || abandonmentGrace.isZero()) {
+            throw new IllegalArgumentException(
+                    "abandonmentGrace must be positive");
+        }
         if (maximumTeamSizeDifference < 0) {
             throw new IllegalArgumentException(
                     "maximumTeamSizeDifference cannot be negative");
@@ -60,6 +67,9 @@ public record PublicGameRoutingSettings(
                 duration(
                         config,
                         "public-games.spawn-protection-seconds"),
+                duration(
+                        config,
+                        "public-games.abandonment-grace-seconds"),
                 lobby.bool("queue.enabled"),
                 teams.bool("balance.enabled"),
                 teams.integer("balance.maximum-size-difference"));

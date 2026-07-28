@@ -124,7 +124,8 @@ public final class GameBrowserController implements Listener {
         player.closeInventory();
         switch (expected.action()) {
             case JOIN_VOTING -> votingSelection.accept(player, expected);
-            case JOIN_GAME -> gameSelection.accept(player, expected);
+            case JOIN_GAME, REJOIN ->
+                    gameSelection.accept(player, expected);
         }
     }
 
@@ -138,11 +139,13 @@ public final class GameBrowserController implements Listener {
 
     private ItemStack icon(GameBrowserEntry entry) {
         Material material = switch (entry.type()) {
+            case REJOIN -> Material.ENDER_EYE;
             case PUBLIC_GAME -> Material.DIAMOND_SWORD;
             case VOTING -> Material.FILLED_MAP;
             case HOSTED_GAME -> Material.BLAZE_POWDER;
         };
         NamedTextColor color = switch (entry.type()) {
+            case REJOIN -> NamedTextColor.GOLD;
             case PUBLIC_GAME -> NamedTextColor.AQUA;
             case VOTING -> NamedTextColor.GREEN;
             case HOSTED_GAME -> NamedTextColor.LIGHT_PURPLE;
@@ -216,6 +219,7 @@ public final class GameBrowserController implements Listener {
 
     private static String typeName(GameBrowserEntry entry) {
         return switch (entry.type()) {
+            case REJOIN -> "Rejoin Game";
             case PUBLIC_GAME -> "Public Game";
             case VOTING -> "Map Voting";
             case HOSTED_GAME -> "Hosted Game";

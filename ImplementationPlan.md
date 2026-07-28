@@ -5,7 +5,7 @@
 The owner-approved eight-milestone migration is specified in
 `MultiGameArchitecture.md`.
 
-Milestones 1 through 4 are implemented. Milestone 1 supplies explicit Public/Hosted categories and reward
+Milestones 1 through 5 are implemented. Milestone 1 supplies explicit Public/Hosted categories and reward
 policies, the `GameInstance` aggregate, registry/world/player uniqueness,
 isolated teams/Nexuses/phases/kit bans/modifiers, instance task scopes, and an
 adapter that places the existing Public match behind the new boundary. Focused
@@ -31,9 +31,15 @@ choice remains unrestricted: a chosen team may be up to two players larger,
 after which that exact choice waits in a FIFO queue rather than redirecting
 the player.
 
-Next is Milestone 5: reconnect snapshots, safe one-use restoration and
-zero-player abandonment grace. Hosted creation stays unavailable until
-Milestone 6.
+Milestone 5 adds instance-owned, one-use reconnect snapshots; owner-only Game
+Browser restoration; safe-location validation with team-spawn fallback; exact
+team/class/inventory/equipment/vitals/XP/effect restoration without a second
+starter kit; and a configurable empty-match abandonment deadline. A one-player
+match continues normally, while a successful rejoin cancels the pending
+deadline.
+
+Next is Milestone 6: Hosted creation, validated drafts, limits, visibility,
+whitelists and host-scoped controls.
 
 ## Shadow anticheat milestone
 

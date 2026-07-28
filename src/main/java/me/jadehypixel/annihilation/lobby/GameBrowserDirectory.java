@@ -52,6 +52,7 @@ public final class GameBrowserDirectory {
             if (!game.canView(checkedViewer, bypass)) {
                 continue;
             }
+            rejoinEntry(game, checkedViewer).ifPresent(entries::add);
             entry(game).ifPresent(entries::add);
         }
         entries.addAll(externalEntries.get());
@@ -68,6 +69,18 @@ public final class GameBrowserDirectory {
     ) {
         GameBrowserEntry checkedExpected = Objects.requireNonNull(
                 expected, "expected");
+        if (checkedExpected.action() == GameBrowserEntry.Action.REJOIN) {
+            return games.find(checkedExpected.gameId())
+                    .filter(game -> game.canView(
+                            Objects.requireNonNull(viewerId, "viewerId"),
+                            bypass))
+                    .flatMap(game -> rejoinEntry(game, viewerId))
+                    .filter(current ->
+                            current.type() == checkedExpected.type()
+                                    && current.lifecycle()
+                                    == checkedExpected.lifecycle())
+                    .isPresent();
+        }
         boolean registeredGameMatches = games.find(checkedExpected.gameId())
                 .filter(game -> game.canView(
                         Objects.requireNonNull(viewerId, "viewerId"), bypass))
@@ -145,6 +158,29 @@ public final class GameBrowserDirectory {
                 players,
                 hostedStatus(game.lifecycle()),
                 GameBrowserEntry.Action.JOIN_GAME));
+    }
+
+    private Optional<GameBrowserEntry> rejoinEntry(
+            GameInstance game,
+            UUID viewerId
+    ) {
+        if (game.lifecycle() != GameLifecycleState.RUNNING
+                || game.rejoins().find(viewerId).isEmpty()) {
+            return Optional.empty();
+        }
+        String mapName = maps.require(game.mapTemplateId()).displayName();
+        return Optional.of(new GameBrowserEntry(
+                GameBrowserEntry.Type.REJOIN,
+                game.id(),
+                game.displayId(),
+                mapName,
+                game.category(),
+                game.lifecycle(),
+                game.visibility(),
+                game.hostId(),
+                game.participants().size() + game.spectators().size(),
+                "Saved match state",
+                GameBrowserEntry.Action.REJOIN));
     }
 
     private static String publicStatus(GameInstance game) {

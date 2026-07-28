@@ -63,8 +63,8 @@ World names and host presence never determine the category.
    lobby scoreboard and configured display address.
 4. **Public routing (implemented):** Phase-3 next-vote opening, late join,
    staging, chosen-team queues, team/kit selection and spawn protection.
-5. **Rejoin:** one-use state snapshots, safe restoration and zero-player
-   abandonment grace.
+5. **Rejoin (implemented):** one-use state snapshots, safe restoration and
+   zero-player abandonment grace.
 6. **Hosted creation:** draft wizard, limits, visibility, instance whitelist
    and host-scoped controls.
 7. **Hosted rules:** per-team Nexus HP, temporary kit access, kit bans,
@@ -172,6 +172,32 @@ to the replacement game. The window and queue toggle are typed configuration.
 `SpawnProtectionService` supplies five seconds of PvP immunity for match start,
 late entry and respawn. It ends early when the protected player attacks or
 leaves their own configured base-protection region.
+
+## Milestone 5 rejoin and low-population lifecycle
+
+`GameRejoinState` belongs to one `GameInstance` and stores immutable,
+player-keyed reservations only for that instance. A running participant's
+disconnect retains domain membership and team ownership while removing the
+online Bukkit-team entry and deactivating the class lifecycle. The reservation
+contains team, selected class, cloned storage/armor/offhand, health,
+absorption, hunger, saturation, level/progress/total XP, fire ticks, held slot,
+game mode, potion effects, view direction and arena coordinates.
+
+The Game Browser adds a viewer-specific Rejoin entry beside the running game.
+The click path revalidates the live instance and world before atomically
+consuming the reservation. It selects and activates the saved class without
+calling the starter-loadout path, then replaces the live inventory and player
+state. A saved location is reused only inside the current playable arena with
+passable feet/head and solid footing; a foreign, deleted or obstructed stand
+falls back to that team's configured spawn. Terminal instances clear all
+reservations, so stale icons and repeated clicks fail closed.
+
+`GameAbandonmentService` watches only the current running Public instance. One
+online participant is sufficient to continue indefinitely. Zero active online
+participants starts one configurable deadline, defaulting to 30 seconds. A
+successful rejoin cancels it; merely reconnecting into the main lobby does
+not. Expiry transitions the instance to `ABANDONED`, cancels instance work and
+reuses normal Public cleanup and next-vote promotion.
 
 ## Milestone 1 compatibility adapter
 

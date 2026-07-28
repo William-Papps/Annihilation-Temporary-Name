@@ -1,6 +1,7 @@
 package me.jadehypixel.annihilation.game.instance;
 
 import me.jadehypixel.annihilation.game.GamePhaseState;
+import me.jadehypixel.annihilation.game.rejoin.GameRejoinState;
 import me.jadehypixel.annihilation.team.TeamId;
 
 import java.time.Instant;
@@ -59,6 +60,7 @@ public final class GameInstance implements AutoCloseable {
     private final GameKitRules kitRules;
     private final GameModifierSet modifiers;
     private final GameTaskScope tasks;
+    private final GameRejoinState rejoins;
     private final Set<UUID> participants = new LinkedHashSet<>();
     private final Set<UUID> spectators = new LinkedHashSet<>();
     private final Set<UUID> whitelist = new LinkedHashSet<>();
@@ -86,6 +88,7 @@ public final class GameInstance implements AutoCloseable {
         kitRules = new GameKitRules(builder.allKitsUnlocked, builder.bannedKits);
         modifiers = new GameModifierSet(builder.modifierIds);
         tasks = new GameTaskScope();
+        rejoins = new GameRejoinState(id);
 
         if (category == GameCategory.PUBLIC) {
             if (hostId != null) {
@@ -171,6 +174,10 @@ public final class GameInstance implements AutoCloseable {
         return tasks;
     }
 
+    public GameRejoinState rejoins() {
+        return rejoins;
+    }
+
     public Instant createdAt() {
         return createdAt;
     }
@@ -199,6 +206,7 @@ public final class GameInstance implements AutoCloseable {
         }
         if (checkedNext.terminal()) {
             endedAt = checkedNow;
+            rejoins.clear();
             tasks.close();
         }
     }
@@ -280,6 +288,7 @@ public final class GameInstance implements AutoCloseable {
                 spectators.clear();
                 whitelist.clear();
                 teams.clear();
+                rejoins.clear();
             }
         }
     }

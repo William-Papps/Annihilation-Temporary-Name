@@ -25,7 +25,7 @@ or after merging a milestone.
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
-| Multi-game instance migration | `codex/multi-game-m1` | Milestones 1–4 implemented: isolated instances/worlds, protected lobby/browser presentation, Phase-3 next voting, explicit routing, staged late joining, chosen-team +2 FIFO queues, rank entry, and spawn protection; clean composite build passes 881 plugin tests with 2 existing skips, 62 anticheat tests, and 9 Discord tests | Continue with Milestone 5 reconnect restoration and abandonment after merge; Hosted creation remains Milestone 6 |
+| Multi-game instance migration | `codex/multi-game-m1` | Milestones 1–5 implemented; instance-owned one-use reconnect restoration and configurable empty-game abandonment are complete | Milestone 6 Hosted creation is the next safe integration point; coordinate edits to the high-conflict plugin bootstrap/routing file |
 | Map package/import/validation | `codex/map-protection-boxes` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, legacy-map clone recovery, and named map-wide full-height protection footprints implemented; live map-edit/protection playtest pending | Coordinate map schema additions with lobby/match owner |
 | Isolated boss arena, portals, rewards, and stash | `codex/boss-loot-items` | Boss-loot milestone complete: fixed boss identities, typed 37-item registry, one-choice Boss Buff shop, fixed Legendary pools/catalogue, and executable item abilities; live multiplayer verification pending | Extend through `BossFactory`, `BossItemRuntime`, and registry definitions; final boss AI/maps remain deliberately deferred |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
@@ -45,6 +45,17 @@ or after merging a milestone.
 
 ## Recently completed
 
+- Added Milestone 5 reconnect and low-population behavior. A running disconnect
+  reserves the exact team/class and cloned player state, exposes an owner-only
+  Rejoin Game browser row, consumes restoration once without starter-item
+  duplication, and falls back to team spawn when the saved stand is unsafe.
+  One-player matches continue; zero active players start a configurable
+  30-second instance-scoped deadline and a successful rejoin cancels it.
+  Process restart persistence and combat-logout NPCs remain explicit future
+  work. The warning-enabled clean composite build passes 891 plugin tests with
+  the two existing Builder skips and all 62 anticheat tests; all nine Discord
+  tests also pass. Live Paper disconnect/rejoin and abandonment timing remain
+  to be checked.
 - Added Milestone 4 Public routing: Phase 3 opens exactly one next-game voting
   session; running games accept phase-aware staged team/class selection; one
   completed admission grants a loadout and joins the Public rank session.

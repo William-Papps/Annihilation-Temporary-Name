@@ -89,6 +89,10 @@ import me.jadehypixel.annihilation.game.instance.GameInstanceManager;
 import me.jadehypixel.annihilation.game.instance.GameLifecycleState;
 import me.jadehypixel.annihilation.game.instance.GameRewardPolicy;
 import me.jadehypixel.annihilation.game.instance.GameTaskScope;
+import me.jadehypixel.annihilation.game.rejoin.GameRejoinSession;
+import me.jadehypixel.annihilation.game.rejoin.PlayerStateSnapshot;
+import me.jadehypixel.annihilation.game.rejoin.RejoinLocationResolver;
+import me.jadehypixel.annihilation.game.routing.GameAbandonmentService;
 import me.jadehypixel.annihilation.game.routing.PlayerContext;
 import me.jadehypixel.annihilation.game.routing.PlayerRoute;
 import me.jadehypixel.annihilation.game.routing.PlayerRoutingService;
@@ -166,6 +170,7 @@ import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -180,6 +185,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.logging.Level;
 import java.util.UUID;
 
 import com.sun.net.httpserver.HttpExchange;
@@ -363,10 +369,13 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             new PublicVotingService();
     private final SpawnProtectionService spawnProtection =
             new SpawnProtectionService();
+    private final RejoinLocationResolver rejoinLocations =
+            new RejoinLocationResolver();
     private final TeamQueueService teamQueues =
             new TeamQueueService();
     private PublicGameJoinService publicJoins;
     private TeamAdmissionPolicy teamAdmission;
+    private GameAbandonmentService abandonment;
     private boolean processingTeamQueues;
     private boolean runtimeInitialized;
     private GlobalGameplaySettings gameplaySettings;
@@ -558,6 +567,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         createPublicGameInstance();
         publicJoins = new PublicGameJoinService(
                 gameInstances, publicRoutingSettings);
+        abandonment = new GameAbandonmentService(
+                publicRoutingSettings.abandonmentGrace(),
+                this::scheduleGameAction);
         teamAdmission = new TeamAdmissionPolicy(
                 publicRoutingSettings.teamBalanceEnabled(),
                 publicRoutingSettings.maximumTeamSizeDifference());
@@ -798,6 +810,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     publicRoutingSettings.teamBalanceEnabled(),
                     publicRoutingSettings.maximumTeamSizeDifference());
         }
+        if (abandonment != null) {
+            abandonment.replaceGrace(
+                    publicRoutingSettings.abandonmentGrace());
+        }
         rankSettings = RankProgressionSettings.from(snapshot);
         worldEnvironmentSettings = WorldEnvironmentSettings.from(snapshot);
         if (worldEnvironmentPolicy != null) {
@@ -975,6 +991,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         if (publicJoins != null) {
             publicJoins.clear();
             publicJoins = null;
+        }
+        if (abandonment != null) {
+            abandonment.clear();
+            abandonment = null;
         }
         publicVoting.clear();
         teamQueues.clear();
@@ -1161,6 +1181,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             Player player,
             GameBrowserEntry selected
     ) {
+        if (selected.action() == GameBrowserEntry.Action.REJOIN) {
+            rejoinPublicGame(player, selected.gameId());
+            return;
+        }
         Optional<GameInstance> selectedGame =
                 gameInstances.find(selected.gameId());
         if (selectedGame.isEmpty()) {
@@ -1263,6 +1287,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             player.sendMessage(Component.text(
                     "Choose a team and kit before entering the match.",
                     NamedTextColor.GREEN));
+            updatePublicAbandonment();
             updateSidebar();
             return;
         }
@@ -1283,7 +1308,131 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     throw new IllegalStateException(
                             "Handled staging result " + result);
         };
-        player.sendMessage(Component.text(message, NamedTextColor.RED));
+            player.sendMessage(Component.text(message, NamedTextColor.RED));
+    }
+
+    private void rejoinPublicGame(Player player, UUID gameId) {
+        GameInstance game = gameInstances.find(gameId).orElse(null);
+        if (game == null
+                || game != publicGame
+                || game.lifecycle() != GameLifecycleState.RUNNING) {
+            player.sendMessage(Component.text(
+                    "That match can no longer be rejoined.",
+                    NamedTextColor.RED));
+            return;
+        }
+        GameRejoinSession available = game.rejoins()
+                .find(player.getUniqueId()).orElse(null);
+        if (available == null) {
+            player.sendMessage(Component.text(
+                    "Your saved rejoin state is no longer available.",
+                    NamedTextColor.RED));
+            return;
+        }
+        World world = Bukkit.getWorld(game.worldId());
+        if (world == null) {
+            player.sendMessage(Component.text(
+                    "The match world is not loaded.",
+                    NamedTextColor.RED));
+            return;
+        }
+        Location destination;
+        try {
+            destination = safeRejoinLocation(
+                    game, available, world);
+        } catch (RuntimeException failure) {
+            getLogger().log(
+                    Level.SEVERE,
+                    "Could not resolve a safe rejoin location for "
+                            + player.getUniqueId(),
+                    failure);
+            player.sendMessage(Component.text(
+                    "Your saved match location could not be restored safely.",
+                    NamedTextColor.RED));
+            return;
+        }
+        GameRejoinSession session = game.rejoins()
+                .consume(player.getUniqueId()).orElse(null);
+        if (session == null) {
+            player.sendMessage(Component.text(
+                    "That rejoin was already used.",
+                    NamedTextColor.RED));
+            return;
+        }
+
+        try {
+            gameInstances.assignParticipant(
+                    game.id(), player.getUniqueId(), session.team());
+            removeBukkitTeamEntries(player);
+            Team scoreboardTeam = ensureTeam(
+                    scoreboardTeamName(session.team()),
+                    displayTeamName(session.team()),
+                    teamColor(session.team()));
+            scoreboardTeam.addEntry(player.getName());
+            selectedClasses.put(player.getUniqueId(), session.classId());
+            activeClasses.put(player.getUniqueId(), session.classId());
+            classFramework.players().select(
+                    player.getUniqueId(), session.classId());
+            classFramework.players().activate(
+                    player.getUniqueId(), session.classId());
+            if (!player.teleport(destination)) {
+                throw new IllegalStateException(
+                        "Rejoin teleport was rejected");
+            }
+            applyWorldPlayerRules(player, world);
+            arenaExpSnapshots.remove(player.getUniqueId());
+            session.playerState().restore(player);
+            playerRoutes.transition(
+                    player.getUniqueId(),
+                    PlayerRoute.targeted(
+                            PlayerContext.ACTIVE_GAME, game.id()));
+            if (phaseBossBar != null) {
+                phaseBossBar.addPlayer(player);
+            }
+            spawnProtection.revoke(player.getUniqueId());
+            player.closeInventory();
+            savePlayerData();
+            updatePublicAbandonment();
+            player.sendMessage(Component.text(
+                    "Rejoined your active match.",
+                    NamedTextColor.GREEN));
+            updateSidebar();
+        } catch (RuntimeException failure) {
+            getLogger().log(
+                    Level.SEVERE,
+                    "Could not restore rejoin state for "
+                            + player.getUniqueId(),
+                    failure);
+            classFramework.players().deactivate(
+                    player.getUniqueId(), UnequipReason.DISCONNECT);
+            removeFromTeams(player);
+            playerRoutes.transition(
+                    player.getUniqueId(), PlayerRoute.mainLobby());
+            teleport(player, lobbySpawn());
+            giveLobbyItems(player);
+            player.sendMessage(Component.text(
+                    "Your match state could not be restored safely.",
+                    NamedTextColor.RED));
+            updatePublicAbandonment();
+        }
+    }
+
+    private Location safeRejoinLocation(
+            GameInstance game,
+            GameRejoinSession session,
+            World world
+    ) {
+        return rejoinLocations.resolve(
+                mapSettings.activeMap(),
+                world,
+                session.playerState().location(),
+                teamSpawnReference(session.team())).location();
+    }
+
+    private Location teamSpawnReference(TeamId team) {
+        MapPoint point = mapSettings.activeMap()
+                .requireTeam(team).spawn();
+        return mapLocation(point);
     }
 
     private boolean handleBossLoot(Player player) {
@@ -1363,6 +1512,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 .map(position -> Set.of(position.scopeId()))
                 .orElse(Set.of());
         teamQueues.remove(player.getUniqueId());
+        gameInstances.findByPlayer(player.getUniqueId())
+                .ifPresent(game ->
+                        game.rejoins().remove(player.getUniqueId()));
         publicJoins.cancel(player.getUniqueId());
         publicVoting.leave(player.getUniqueId());
         spawnProtection.revoke(player.getUniqueId());
@@ -1384,6 +1536,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
         publicVoting.current().ifPresent(voting ->
                 processTeamQueues(voting.id()));
+        updatePublicAbandonment();
         return true;
     }
 
@@ -1639,6 +1792,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                         + classFramework.registry().require(join.classId())
                         .metadata().displayName() + ".",
                 teamColor(join.team())));
+        updatePublicAbandonment();
         updateSidebar();
         return true;
     }
@@ -2999,17 +3153,36 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        UUID playerId = player.getUniqueId();
         playerNames.put(player.getUniqueId(), player.getName());
         getStats(player.getUniqueId());
         savePlayerData();
         ensureDefaultKits(player);
         applyResourcePack(player);
-        if (phaseBossBar != null && roundState() == RoundState.RUNNING) {
+        Optional<GameInstance> rejoinGame = gameInstances
+                .findByPlayer(playerId)
+                .filter(game -> game.lifecycle()
+                        == GameLifecycleState.RUNNING)
+                .filter(game -> game.rejoins()
+                        .find(playerId).isPresent());
+        if (phaseBossBar != null
+                && roundState() == RoundState.RUNNING
+                && rejoinGame.isEmpty()) {
             phaseBossBar.addPlayer(player);
         }
-        if (!isOnTeam(player, RED_TEAM) && !isOnTeam(player, BLUE_TEAM)) {
+        if (rejoinGame.isPresent()) {
+            removeBukkitTeamEntries(player);
+            playerRoutes.transition(playerId, PlayerRoute.mainLobby());
+            teleport(player, lobbySpawn());
+            giveLobbyItems(player);
+            player.sendMessage(Component.text(
+                    "Your previous match is still running. "
+                            + "Use /games and select Rejoin Game.",
+                    NamedTextColor.GOLD));
+        } else if (!isOnTeam(player, RED_TEAM)
+                && !isOnTeam(player, BLUE_TEAM)) {
             playerRoutes.transition(
-                    player.getUniqueId(), PlayerRoute.mainLobby());
+                    playerId, PlayerRoute.mainLobby());
             teleport(player, lobbySpawn());
             giveLobbyItems(player);
         } else if (publicGame != null) {
@@ -3022,9 +3195,36 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         updateSidebar();
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onPlayerQuit(PlayerQuitEvent event) {
-        UUID playerId = event.getPlayer().getUniqueId();
+        Player player = event.getPlayer();
+        UUID playerId = player.getUniqueId();
+        Optional<TeamId> activeTeam = publicGame == null
+                || publicGame.lifecycle() != GameLifecycleState.RUNNING
+                ? Optional.empty()
+                : publicGame.teams().teamOf(playerId);
+        boolean alreadyReserved = activeTeam.isPresent()
+                && publicGame.rejoins().find(playerId).isPresent();
+        boolean savedRejoin = alreadyReserved;
+        if (activeTeam.isPresent() && !alreadyReserved) {
+            try {
+                ClassId classId = activeClasses.getOrDefault(
+                        playerId, getSelectedClass(player));
+                publicGame.rejoins().save(new GameRejoinSession(
+                        playerId,
+                        publicGame.id(),
+                        activeTeam.orElseThrow(),
+                        classId,
+                        PlayerStateSnapshot.capture(player),
+                        Instant.now()));
+                savedRejoin = true;
+            } catch (RuntimeException failure) {
+                getLogger().log(
+                        Level.SEVERE,
+                        "Could not save rejoin state for " + playerId,
+                        failure);
+            }
+        }
         if (classFramework != null) {
             classFramework.players().deactivate(
                     playerId, UnequipReason.DISCONNECT);
@@ -3034,19 +3234,18 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         teamQueues.remove(playerId);
         spawnProtection.revoke(playerId);
         playerRoutes.clear(playerId);
-        boolean wasOnTeam = isOnTeam(event.getPlayer(), RED_TEAM) || isOnTeam(event.getPlayer(), BLUE_TEAM);
-        if (roundState() == RoundState.RUNNING && wasOnTeam && isArenaWorld(event.getPlayer().getLocation())) {
-            saveArenaExpSnapshot(event.getPlayer());
+        boolean wasOnTeam = activeTeam.isPresent()
+                || isOnTeam(player, RED_TEAM)
+                || isOnTeam(player, BLUE_TEAM);
+        if (savedRejoin) {
+            removeBukkitTeamEntries(player);
+        } else if (wasOnTeam) {
+            removeFromTeams(player);
         }
-        if (wasOnTeam) {
-            removeFromTeams(event.getPlayer());
-        }
-        mapVotes.remove(event.getPlayer().getUniqueId());
+        mapVotes.remove(playerId);
 
         Bukkit.getScheduler().runTask(this, () -> {
-            if (wasOnTeam) {
-                endRoundToLobby(true);
-            } else if (roundState() == RoundState.COUNTDOWN) {
+            if (roundState() == RoundState.COUNTDOWN) {
                 checkCountdownTeams();
             }
             if (publicGame != null) {
@@ -3054,6 +3253,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             }
             publicVoting.current().ifPresent(voting ->
                     processTeamQueues(voting.id()));
+            updatePublicAbandonment();
             updateSidebar();
         });
     }
@@ -5018,6 +5218,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
         UUID completedGameId = publicGame.id();
+        if (abandonment != null) {
+            abandonment.cancel(completedGameId);
+        }
         Optional<PublicVotingService.Snapshot> nextVoting =
                 publicVoting.takeForPromotion(completedGameId);
         teamQueues.clearScope(completedGameId);
@@ -5037,6 +5240,67 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             createPublicGameInstance();
             nextVoting.ifPresent(this::promotePublicVoting);
         }
+    }
+
+    private void updatePublicAbandonment() {
+        if (abandonment == null
+                || publicGame == null
+                || publicGame.lifecycle()
+                != GameLifecycleState.RUNNING) {
+            return;
+        }
+        abandonment.update(
+                publicGame,
+                this::onlinePublicParticipantCount,
+                this::abandonPublicGame);
+    }
+
+    private int onlinePublicParticipantCount() {
+        if (publicGame == null) {
+            return 0;
+        }
+        return (int) publicGame.participants().stream()
+                .filter(playerId -> publicGame.rejoins()
+                        .find(playerId).isEmpty())
+                .map(Bukkit::getPlayer)
+                .filter(Objects::nonNull)
+                .filter(Player::isOnline)
+                .count();
+    }
+
+    private void abandonPublicGame() {
+        if (publicGame == null
+                || publicGame.lifecycle()
+                != GameLifecycleState.RUNNING
+                || onlinePublicParticipantCount() > 0) {
+            return;
+        }
+        String abandonedDisplayId = publicGame.displayId();
+        publicGame.transitionTo(
+                GameLifecycleState.ABANDONED, Instant.now());
+        cancelPhaseProgression();
+        cancelCountdown(false);
+        cancelEndGameCountdown();
+        if (classFramework != null) {
+            classFramework.endRound();
+        }
+        if (rankMatches != null) {
+            rankMatches.abortMatch();
+        }
+        mapVotes.clear();
+        arenaExpSnapshots.clear();
+        stopBossSystem();
+        restoreRoundBlocks();
+        completePublicGameAndPrepareNext();
+        if (runtimeInitialized) {
+            resetNexuses();
+        }
+        anticheatMatchId = "waiting";
+        Bukkit.broadcast(Component.text(
+                abandonedDisplayId
+                        + " was abandoned after remaining empty.",
+                NamedTextColor.YELLOW));
+        updateSidebar();
     }
 
     private void promotePublicVoting(
@@ -5113,6 +5377,20 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private BukkitTask trackGameTask(BukkitTask task) {
         publicGame.tasks().track(new BukkitGameTask(task));
         return task;
+    }
+
+    private GameTaskScope.CancellableTask scheduleGameAction(
+            Duration delay,
+            Runnable action
+    ) {
+        long ticks = Math.max(
+                1L,
+                (long) Math.ceil(
+                        delay.toNanos() / 50_000_000.0D));
+        return new BukkitGameTask(Bukkit.getScheduler().runTaskLater(
+                this,
+                Objects.requireNonNull(action, "action"),
+                ticks));
     }
 
     private record BukkitGameTask(BukkitTask task)

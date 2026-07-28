@@ -13,6 +13,7 @@ public-games:
   ordinary-latest-join-phase: 2
   privileged-latest-join-phase: 3
   spawn-protection-seconds: 5
+  abandonment-grace-seconds: 30
 
 # Class configuration values are added as classes migrate from the legacy implementation.
 # Bundled defaults follow Shotbow except explicitly documented local overrides and are validated at startup.

@@ -17,9 +17,15 @@
   until that reward/statistics path is safe.
 - Milestone 4 supports one concurrent next-game voting session, not a second
   active match. Ordinary late joining closes after Phase 2 and the permission
-  adapter `annihilation.public.latejoin.phase3` closes after Phase 3. Reconnect
-  reservation, priority ordering, queue-size limits and combat-logout recovery
-  remain Milestone 5 work.
+  adapter `annihilation.public.latejoin.phase3` closes after Phase 3.
+- Milestone 5 reconnect snapshots are process-local. They preserve exact state
+  across an ordinary disconnect/reconnect while the same server process and
+  game instance remain alive, but do not survive a plugin/server restart.
+  Combat-logout NPCs and the official unsafe-logout outcome remain separate
+  missing gameplay work. The local zero-player abandonment grace defaults to
+  30 seconds per the milestone specification; this is not the historical
+  official 90-second team-place reservation. Queue-size and historical
+  premium/reconnect priority tiers remain unimplemented.
 
 ## Project-owner gameplay overrides (15 July 2026)
 
@@ -555,13 +561,12 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
 - The Game Browser has safe registry projections for Public voting/running
   games and viewer-authorized Hosted entries. It cannot show maximum player
   counts because `GameInstance` has no capacity contract yet.
-- Selecting a running Public game cannot route the player until Milestone 4
-  supplies staging, balance checks and kit/team completion. It currently fails
-  closed with a message.
-- Rejoin entries are not fabricated before Milestone 5 owns one-use snapshots,
-  and no Hosted game is created before Milestone 6 owns a validated draft and
-  isolated runtime. The protected Blaze Rod and `/hostgame` therefore report
-  that creation is unavailable.
+- Running Public games support phase-gated late staging and owner-only,
+  one-use Rejoin entries. A rejoin restores the retained team and selected
+  class without generating starter gear; an unsafe saved stand uses team
+  spawn. No Hosted game is created before Milestone 6 owns a validated draft
+  and isolated runtime. The protected Blaze Rod and `/hostgame` therefore
+  report that creation is unavailable.
 - Hosted and spectator sidebar variants cannot be live-rendered until those
   contexts exist. The shared explicit address is already present in the
   main-lobby, voting and current Public-game sidebars.

@@ -29,6 +29,7 @@ final class RoutingTestFixtures {
                 3,
                 120,
                 Duration.ofSeconds(5),
+                Duration.ofSeconds(30),
                 true,
                 true,
                 2);

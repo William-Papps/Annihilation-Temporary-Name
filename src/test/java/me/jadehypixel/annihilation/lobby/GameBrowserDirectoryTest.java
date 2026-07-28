@@ -4,6 +4,11 @@ import me.jadehypixel.annihilation.game.instance.GameInstance;
 import me.jadehypixel.annihilation.game.instance.GameInstanceManager;
 import me.jadehypixel.annihilation.game.instance.GameLifecycleState;
 import me.jadehypixel.annihilation.game.instance.GameVisibility;
+import me.jadehypixel.annihilation.game.rejoin.GameRejoinSession;
+import me.jadehypixel.annihilation.game.rejoin.PlayerStateSnapshot;
+import me.jadehypixel.annihilation.classes.OfficialClassIds;
+import me.jadehypixel.annihilation.team.TeamId;
+import org.mockbukkit.mockbukkit.MockBukkit;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -118,5 +123,52 @@ class GameBrowserDirectoryTest {
         current.set(false);
         assertFalse(directory.isCurrent(
                 voting, UUID.randomUUID(), false));
+    }
+
+    @Test
+    void exposesAViewerSpecificOneUseRejoinEntry() {
+        var server = MockBukkit.mock();
+        try {
+            var world = server.addSimpleWorld("public-world");
+            var player = server.addPlayer("RejoinViewer");
+            player.teleport(new org.bukkit.Location(
+                    world, 0.5D, 65.0D, 0.5D));
+            GameInstanceManager games = new GameInstanceManager();
+            GameInstance game = games.register(
+                    LobbyTestFixtures.publicGame(
+                            GameLifecycleState.RUNNING));
+            game.rejoins().save(new GameRejoinSession(
+                    player.getUniqueId(),
+                    game.id(),
+                    TeamId.RED,
+                    OfficialClassIds.CIVILIAN,
+                    PlayerStateSnapshot.capture(player),
+                    Instant.now()));
+            GameBrowserDirectory directory = new GameBrowserDirectory(
+                    games, LobbyTestFixtures.maps());
+
+            List<GameBrowserEntry> ownerEntries = directory.entriesFor(
+                    player.getUniqueId(), false);
+            assertEquals(2, ownerEntries.size());
+            GameBrowserEntry rejoin = ownerEntries.stream()
+                    .filter(entry -> entry.type()
+                            == GameBrowserEntry.Type.REJOIN)
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals(
+                    GameBrowserEntry.Action.REJOIN, rejoin.action());
+            assertTrue(directory.isCurrent(
+                    rejoin, player.getUniqueId(), false));
+            assertEquals(
+                    1,
+                    directory.entriesFor(
+                            UUID.randomUUID(), false).size());
+
+            game.rejoins().consume(player.getUniqueId());
+            assertFalse(directory.isCurrent(
+                    rejoin, player.getUniqueId(), false));
+        } finally {
+            MockBukkit.unmock();
+        }
     }
 }
