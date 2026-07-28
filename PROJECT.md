@@ -128,15 +128,15 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
 - Operators can configure the active arena in game with `/annimap`: four
   numbered safe spawn points per team, dedicated Defender warp spawns, authored
   Rift Walker enemy-territory landings, Nexus blocks selected with a tagged
-  stick, and named map-wide protection cuboids selected with
+  stick, and named map-wide full-height protection footprints selected with
   `/annimap protect wand` or `/annimap protect pos1/pos2`. Match start and
   respawn select uniformly from the team's configured spawn points. Red/Blue
   shorthand commands such as `/setredspawn 2`, `/setreddefspawn`, and
   `/setredrift` call the same editor. Protection boxes save through
-  `/annimap protect save <id>` and remove through
-  `/annimap protect remove <id>`. Changes are validated, saved atomically to
-  the active `maps/<id>.yml`, backed up with a ten-version retention limit, and
-  applied immediately without creating a second map store.
+  `/annimap protect save <id>` using only the selected X/Z corners and remove
+  through `/annimap protect remove <id>`. Changes are validated, saved
+  atomically to the active `maps/<id>.yml`, backed up with a ten-version
+  retention limit, and applied immediately without creating a second map store.
 - Operators can now create an entirely void two- or four-team workshop world, clone any registered map into an isolated admin copy, replace a workshop's terrain from a registered template, edit it with WorldEdit, and publish the unloaded world as an operator-owned playable map. Publication strips player data, writes the template/map registry atomically with bounded backups, validates the complete configuration candidate, and never mutates the currently running arena. Moving a Nexus with the selector translates that team's existing protection box with it. Activation is explicit and takes effect only after a clean restart.
 - Portal wands now recognize workshop drafts as first-class edit targets.
   `/portalwand class <team>` stores the complete connected Nether Portal for

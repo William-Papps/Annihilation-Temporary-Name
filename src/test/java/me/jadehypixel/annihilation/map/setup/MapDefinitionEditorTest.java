@@ -193,8 +193,10 @@ class MapDefinitionEditorTest {
                 YamlConfiguration.loadConfiguration(map.toFile());
         assertEquals(4, saved.getInt("protected-regions.spawn_box.minimum.x"));
         assertEquals(10, saved.getInt("protected-regions.spawn_box.maximum.x"));
-        assertEquals(64, saved.getInt("protected-regions.spawn_box.minimum.y"));
-        assertEquals(70, saved.getInt("protected-regions.spawn_box.maximum.y"));
+        assertEquals(Integer.MIN_VALUE,
+                saved.getInt("protected-regions.spawn_box.minimum.y"));
+        assertEquals(Integer.MAX_VALUE,
+                saved.getInt("protected-regions.spawn_box.maximum.y"));
         assertEquals(-8, saved.getInt("protected-regions.spawn_box.minimum.z"));
         assertEquals(-2, saved.getInt("protected-regions.spawn_box.maximum.z"));
 

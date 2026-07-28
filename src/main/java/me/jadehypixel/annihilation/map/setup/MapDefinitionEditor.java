@@ -138,10 +138,8 @@ public final class MapDefinitionEditor {
                 checkedFirst.getBlockX(), checkedSecond.getBlockX()));
         yaml.set(path + ".maximum.x", Math.max(
                 checkedFirst.getBlockX(), checkedSecond.getBlockX()));
-        yaml.set(path + ".minimum.y", Math.min(
-                checkedFirst.getBlockY(), checkedSecond.getBlockY()));
-        yaml.set(path + ".maximum.y", Math.max(
-                checkedFirst.getBlockY(), checkedSecond.getBlockY()));
+        yaml.set(path + ".minimum.y", Integer.MIN_VALUE);
+        yaml.set(path + ".maximum.y", Integer.MAX_VALUE);
         yaml.set(path + ".minimum.z", Math.min(
                 checkedFirst.getBlockZ(), checkedSecond.getBlockZ()));
         yaml.set(path + ".maximum.z", Math.max(

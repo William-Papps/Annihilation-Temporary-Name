@@ -179,11 +179,15 @@ Get the selector:
 ```
 
 Left-click a block for pos1 and right-click a block for pos2, then save the
-inclusive cuboid:
+inclusive X/Z footprint:
 
 ```text
 /annimap protect save <id>
 ```
+
+The clicked blocks only choose the horizontal corners. Saving expands the
+protection through every possible Y level, so you do not need to select the
+bottom and top of the Nexus tower separately.
 
 You can also set positions from where you are standing:
 

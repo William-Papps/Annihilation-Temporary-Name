@@ -405,8 +405,8 @@ public final class MapSetupCommand implements TabExecutor, Listener {
                 NamedTextColor.GREEN));
         if (updated.complete()) {
             player.sendMessage(Component.text(
-                    "Selection contains " + updated.blockCount()
-                            + " blocks. Save it with /annimap protect save <id>.",
+                    "Selection covers " + updated.columnCount()
+                            + " X/Z columns for every Y. Save it with /annimap protect save <id>.",
                     NamedTextColor.GRAY));
         }
         return true;
@@ -932,11 +932,10 @@ public final class MapSetupCommand implements TabExecutor, Listener {
             return first.isPresent() && second.isPresent();
         }
 
-        private long blockCount() {
+        private long columnCount() {
             Location a = first.orElseThrow();
             Location b = second.orElseThrow();
             return ((long) Math.abs(a.getBlockX() - b.getBlockX()) + 1L)
-                    * ((long) Math.abs(a.getBlockY() - b.getBlockY()) + 1L)
                     * ((long) Math.abs(a.getBlockZ() - b.getBlockZ()) + 1L);
         }
     }
