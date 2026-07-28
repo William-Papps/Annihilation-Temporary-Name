@@ -1,12 +1,15 @@
 package me.jadehypixel.annihilation.portal;
 
+import me.jadehypixel.annihilation.boss.BossArenaWorldService;
 import me.jadehypixel.annihilation.boss.BossSystemSettings;
 import me.jadehypixel.annihilation.map.setup.MapSetupTargetProvider;
 import me.jadehypixel.annihilation.team.TeamId;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.command.Command;
@@ -37,6 +40,10 @@ import java.util.function.Consumer;
 public final class PortalWandCommand implements TabExecutor, Listener {
     public static final String PORTAL_PERMISSION = "annihilation.admin.portalwand";
     public static final String BOSS_PERMISSION = "annihilation.admin.boss";
+    private static final String PRIMARY_BOSS_PORTAL = "central";
+    private static final String SECONDARY_BOSS_PORTAL = "secondary";
+    private static final List<String> STANDARD_BOSS_PORTALS =
+            List.of(PRIMARY_BOSS_PORTAL, SECONDARY_BOSS_PORTAL);
     private static final int MAX_PORTAL_BLOCKS = 128;
     private static final List<BlockFace> FACES = List.of(
             BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH,
@@ -46,6 +53,7 @@ public final class PortalWandCommand implements TabExecutor, Listener {
     private final java.nio.file.Path dataRoot;
     private final String activeMapWorld;
     private final MapSetupTargetProvider additionalTargets;
+    private final BossArenaWorldService arenaWorlds;
     private BossSystemSettings settings;
     private final Consumer<MapFeatureStore.Snapshot> reloaded;
     private final NamespacedKey wandKey;
@@ -87,6 +95,7 @@ public final class PortalWandCommand implements TabExecutor, Listener {
         this.reloaded = Objects.requireNonNull(reloaded, "reloaded");
         this.additionalTargets = Objects.requireNonNull(
                 additionalTargets, "additionalTargets");
+        this.arenaWorlds = new BossArenaWorldService(checkedPlugin);
         this.wandKey = new NamespacedKey(checkedPlugin, "portal_wand");
         this.modeKey = new NamespacedKey(checkedPlugin, "portal_wand_mode");
         this.valueKey = new NamespacedKey(checkedPlugin, "portal_wand_value");
@@ -141,45 +150,215 @@ public final class PortalWandCommand implements TabExecutor, Listener {
             deny(player);
             return true;
         }
-        if (args.length == 2 && args[0].equalsIgnoreCase("portal")) {
-            String id = args[1].toLowerCase(Locale.ROOT);
-            if (!id.matches("[a-z0-9_-]+")) {
-                player.sendMessage(Component.text("Invalid portal ID.", NamedTextColor.RED));
+        if (args.length >= 1 && args[0].equalsIgnoreCase("portal")) {
+            if (args.length != 2) {
+                player.sendMessage(Component.text(
+                        "Use /bosswand portal <1|2|id>.", NamedTextColor.YELLOW));
+                return true;
+            }
+            String id;
+            try {
+                id = normalizePortalId(args[1]);
+            } catch (IllegalArgumentException exception) {
+                player.sendMessage(Component.text(exception.getMessage(),
+                        NamedTextColor.RED));
                 return true;
             }
             give(player, "boss_portal", id, Material.END_ROD,
-                    "Boss Portal Wand: " + id);
+                    "Boss Portal Wand: " + displayPortalId(id));
             return true;
         }
-        if (args.length == 1) {
-            MapFeatureStore.BossWorldPosition type = switch (
-                    args[0].toLowerCase(Locale.ROOT)) {
-                case "bossspawn" -> MapFeatureStore.BossWorldPosition.BOSS_SPAWN;
-                case "playerspawn" -> MapFeatureStore.BossWorldPosition.PLAYER_SPAWN;
-                case "spectatorspawn" -> MapFeatureStore.BossWorldPosition.SPECTATOR_SPAWN;
-                case "arena-pos1" -> MapFeatureStore.BossWorldPosition.ARENA_MINIMUM;
-                case "arena-pos2" -> MapFeatureStore.BossWorldPosition.ARENA_MAXIMUM;
-                default -> null;
-            };
+        if (args.length >= 1 && args[0].equalsIgnoreCase("arena")) {
+            return bossArena(player, args);
+        }
+        if (args.length >= 1 && args[0].equalsIgnoreCase("status")) {
+            if (args.length > 2) {
+                player.sendMessage(Component.text(
+                        "Use /bosswand status [active|workshop-id].",
+                        NamedTextColor.YELLOW));
+                return true;
+            }
+            sendBossStatus(player, args.length == 2 ? args[1] : null);
+            return true;
+        }
+        if (args.length >= 1 && args.length <= 2) {
+            MapFeatureStore.BossWorldPosition type =
+                    bossWorldPosition(args[0]).orElse(null);
             if (type != null) {
-                try {
-                    store.saveBossWorldPosition(settings.worldName(), type, player.getLocation());
-                    reload();
-                    player.sendMessage(Component.text(
-                            "Saved " + args[0] + " in the active map.",
-                            NamedTextColor.GREEN));
-                } catch (RuntimeException exception) {
-                    player.sendMessage(Component.text(exception.getMessage(),
-                            NamedTextColor.RED));
-                }
+                saveBossWorldPosition(
+                        player,
+                        args[0].toLowerCase(Locale.ROOT),
+                        type,
+                        args.length == 2 ? args[1] : null);
                 return true;
             }
         }
         player.sendMessage(Component.text(
-                "Use /bosswand portal <id> or /bosswand "
-                        + "<bossspawn|playerspawn|spectatorspawn|arena-pos1|arena-pos2>.",
+                "Use /bosswand portal <1|2>, /bosswand arena <create|tp>, "
+                        + "/bosswand status [draft], or /bosswand "
+                        + "<bossspawn|playerspawn|spectatorspawn|arena-pos1|arena-pos2> [draft].",
                 NamedTextColor.YELLOW));
         return true;
+    }
+
+    private boolean bossArena(Player player, String[] args) {
+        if (args.length != 2
+                || !(args[1].equalsIgnoreCase("create")
+                || args[1].equalsIgnoreCase("tp"))) {
+            player.sendMessage(Component.text(
+                    "Use /bosswand arena <create|tp>.", NamedTextColor.YELLOW));
+            return true;
+        }
+        try {
+            World world = arenaWorlds.createOrLoad(settings.worldName());
+            player.teleport(arenaWorlds.defaultEntry(world));
+            player.sendMessage(Component.text(
+                    "Loaded boss arena world '" + settings.worldName()
+                            + "'. Build or paste the arena here, then save anchors "
+                            + "with /bosswand <bossspawn|playerspawn|arena-pos1|arena-pos2> [draft].",
+                    NamedTextColor.GREEN));
+        } catch (RuntimeException exception) {
+            player.sendMessage(Component.text(exception.getMessage(), NamedTextColor.RED));
+        }
+        return true;
+    }
+
+    private void saveBossWorldPosition(
+            Player player,
+            String label,
+            MapFeatureStore.BossWorldPosition type,
+            String targetId
+    ) {
+        try {
+            FeatureEditTarget target = targetId == null
+                    ? activeTarget()
+                    : targetById(targetId);
+            target.store().saveBossWorldPosition(
+                    settings.worldName(), type, player.getLocation());
+            finishEdit(target);
+            player.sendMessage(Component.text(
+                    "Saved " + label + " for " + target.displayName() + ".",
+                    NamedTextColor.GREEN));
+        } catch (RuntimeException exception) {
+            player.sendMessage(Component.text(exception.getMessage(), NamedTextColor.RED));
+        }
+    }
+
+    private void sendBossStatus(Player player, String targetId) {
+        try {
+            FeatureEditTarget target = targetId == null
+                    ? statusTarget(player)
+                    : targetById(targetId);
+            MapFeatureStore.Snapshot snapshot = target.store().load(settings.worldName());
+            BossWorldAnchors anchors = snapshot.bossWorld();
+            boolean worldLoaded = Bukkit.getWorld(settings.worldName()) != null;
+            boolean worldExists = arenaWorlds.exists(settings.worldName());
+            player.sendMessage(Component.text(
+                    "Boss setup for " + target.displayName(), NamedTextColor.GOLD));
+            for (String id : STANDARD_BOSS_PORTALS) {
+                player.sendMessage(statusLine(
+                        "Portal " + displayPortalId(id),
+                        snapshot.bossPortals().containsKey(id),
+                        snapshot.bossPortals().get(id)));
+            }
+            snapshot.bossPortals().keySet().stream()
+                    .filter(id -> !STANDARD_BOSS_PORTALS.contains(id))
+                    .sorted()
+                    .forEach(id -> player.sendMessage(statusLine(
+                            "Portal " + id,
+                            true,
+                            snapshot.bossPortals().get(id))));
+            player.sendMessage(Component.text(
+                    "Boss world: " + settings.worldName()
+                            + (worldLoaded ? " loaded" : worldExists ? " exists" : " missing"),
+                    worldLoaded || worldExists ? NamedTextColor.GREEN : NamedTextColor.RED));
+            player.sendMessage(statusLine(
+                    "Boss spawn", anchors.bossSpawn().isPresent(),
+                    anchors.bossSpawn().orElse(null)));
+            player.sendMessage(statusLine(
+                    "Player spawn", anchors.playerSpawn().isPresent(),
+                    anchors.playerSpawn().orElse(null)));
+            player.sendMessage(statusLine(
+                    "Spectator spawn", anchors.spectatorSpawn().isPresent(),
+                    anchors.spectatorSpawn().orElse(null)));
+            player.sendMessage(statusLine(
+                    "Arena pos1", anchors.arenaMinimum().isPresent(),
+                    anchors.arenaMinimum().orElse(null)));
+            player.sendMessage(statusLine(
+                    "Arena pos2", anchors.arenaMaximum().isPresent(),
+                    anchors.arenaMaximum().orElse(null)));
+            if (!worldExists) {
+                player.sendMessage(Component.text(
+                        "Run /bosswand arena create before Phase 4.",
+                        NamedTextColor.YELLOW));
+            }
+        } catch (RuntimeException exception) {
+            player.sendMessage(Component.text(exception.getMessage(), NamedTextColor.RED));
+        }
+    }
+
+    private static Optional<MapFeatureStore.BossWorldPosition> bossWorldPosition(
+            String value
+    ) {
+        return Optional.ofNullable(switch (value.toLowerCase(Locale.ROOT)) {
+            case "bossspawn" -> MapFeatureStore.BossWorldPosition.BOSS_SPAWN;
+            case "playerspawn" -> MapFeatureStore.BossWorldPosition.PLAYER_SPAWN;
+            case "spectatorspawn" -> MapFeatureStore.BossWorldPosition.SPECTATOR_SPAWN;
+            case "arena-pos1" -> MapFeatureStore.BossWorldPosition.ARENA_MINIMUM;
+            case "arena-pos2" -> MapFeatureStore.BossWorldPosition.ARENA_MAXIMUM;
+            default -> null;
+        });
+    }
+
+    private static String normalizePortalId(String value) {
+        String id = Objects.requireNonNull(value, "value")
+                .trim()
+                .toLowerCase(Locale.ROOT);
+        id = switch (id) {
+            case "1", "primary" -> PRIMARY_BOSS_PORTAL;
+            case "2", "second" -> SECONDARY_BOSS_PORTAL;
+            default -> id;
+        };
+        if (!id.matches("[a-z0-9_-]+")) {
+            throw new IllegalArgumentException("Invalid portal ID.");
+        }
+        return id;
+    }
+
+    private static String displayPortalId(String id) {
+        return switch (id) {
+            case PRIMARY_BOSS_PORTAL -> "1 (central)";
+            case SECONDARY_BOSS_PORTAL -> "2 (secondary)";
+            default -> id;
+        };
+    }
+
+    private static Component statusLine(
+            String label,
+            boolean configured,
+            BossPortalAnchor anchor
+    ) {
+        String suffix = anchor == null
+                ? "missing"
+                : anchor.worldName() + " " + anchor.x() + ","
+                + anchor.y() + "," + anchor.z();
+        return Component.text(
+                label + ": " + suffix,
+                configured ? NamedTextColor.GREEN : NamedTextColor.RED);
+    }
+
+    private static Component statusLine(
+            String label,
+            boolean configured,
+            BossWorldAnchors.Position position
+    ) {
+        String suffix = position == null
+                ? "missing"
+                : String.format(Locale.ROOT, "%.1f,%.1f,%.1f",
+                position.x(), position.y(), position.z());
+        return Component.text(
+                label + ": " + suffix,
+                configured ? NamedTextColor.GREEN : NamedTextColor.RED);
     }
 
     @EventHandler
@@ -233,7 +412,7 @@ public final class PortalWandCommand implements TabExecutor, Listener {
                         center.getX(), center.getY(), center.getZ()));
                 finishEdit(target);
                 player.sendMessage(Component.text(
-                        "Saved 3x3 boss portal '" + value + "' for "
+                        "Saved 3x3 boss portal " + displayPortalId(value) + " for "
                                 + target.displayName() + ".",
                         NamedTextColor.GREEN));
             }
@@ -348,7 +527,7 @@ public final class PortalWandCommand implements TabExecutor, Listener {
 
     private FeatureEditTarget editTarget(Block block) {
         if (block.getWorld().getName().equals(activeMapWorld)) {
-            return new FeatureEditTarget(store, null, "the active map");
+            return activeTarget();
         }
         Optional<MapSetupTargetProvider.Target> target =
                 additionalTargets.target(block.getWorld());
@@ -358,6 +537,34 @@ public final class PortalWandCommand implements TabExecutor, Listener {
                             + "' or inside a map workshop.");
         }
         MapSetupTargetProvider.Target workshop = target.orElseThrow();
+        return workshopTarget(workshop);
+    }
+
+    private FeatureEditTarget statusTarget(Player player) {
+        if (player.getWorld().getName().equals(activeMapWorld)
+                || player.getWorld().getName().equals(settings.worldName())) {
+            return activeTarget();
+        }
+        Optional<MapSetupTargetProvider.Target> target =
+                additionalTargets.target(player.getWorld());
+        return target.map(this::workshopTarget).orElseGet(this::activeTarget);
+    }
+
+    private FeatureEditTarget targetById(String id) {
+        if (id.equalsIgnoreCase("active")) {
+            return activeTarget();
+        }
+        MapSetupTargetProvider.Target workshop = additionalTargets.target(id)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Unknown workshop draft: " + id));
+        return workshopTarget(workshop);
+    }
+
+    private FeatureEditTarget activeTarget() {
+        return new FeatureEditTarget(store, null, "the active map");
+    }
+
+    private FeatureEditTarget workshopTarget(MapSetupTargetProvider.Target workshop) {
         return new FeatureEditTarget(
                 new MapFeatureStore(
                         dataRoot,
@@ -414,11 +621,18 @@ public final class PortalWandCommand implements TabExecutor, Listener {
             return List.of();
         }
         if (args.length == 1) {
-            return List.of("portal", "bossspawn", "playerspawn", "spectatorspawn",
-                    "arena-pos1", "arena-pos2");
+            return List.of("portal", "arena", "status", "bossspawn",
+                    "playerspawn", "spectatorspawn", "arena-pos1", "arena-pos2");
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("portal")) {
-            return List.of("central");
+            return List.of("1", "2", PRIMARY_BOSS_PORTAL, SECONDARY_BOSS_PORTAL);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("arena")) {
+            return List.of("create", "tp");
+        }
+        if (args.length == 2 && (args[0].equalsIgnoreCase("status")
+                || bossWorldPosition(args[0]).isPresent())) {
+            return List.of("active");
         }
         return List.of();
     }

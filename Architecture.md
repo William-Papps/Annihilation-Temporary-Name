@@ -15,8 +15,11 @@ phase, team, or class authority:
   live portal services; workshop edits refresh only draft metadata so an
   administrator cannot replace the running match's portal state accidentally.
   Boss selection accepts any block in one unambiguous 3-by-3 interior and
-  validates all 12 surrounding End Portal Frames. Class selection records the
-  bounded connected Nether Portal interior.
+  validates all 12 surrounding End Portal Frames. The command exposes
+  `central` and `secondary` as standard portal slots through portal `1` and
+  portal `2`, and boss-world anchor commands can write either the active map or
+  a named workshop draft. Class selection records the bounded connected Nether
+  Portal interior.
 - `ClassPortalService` listens to `PlayerPortalEvent`, so the native Nether
   portal warm-up remains authoritative. It resolves ownership through the
   existing team adapter and opens the existing class GUI. Its short-lived
@@ -76,11 +79,12 @@ phase, team, or class authority:
   every mutation. `StashGuiController` treats its inventory as an owner-only
   view and performs a full-fit check plus one persisted check-and-remove claim.
 
-Boss settings are typed by `BossSystemSettings` from `gameplay.yml`. A missing
-world or anchor leaves the state machine in `CONFIGURATION_BLOCKED`; the
-service checks for an existing `level.dat` before loading a supplied world and
-does not create a normal world unless `auto-create-test-world` is explicitly
-enabled.
+Boss settings are typed by `BossSystemSettings` from `gameplay.yml`.
+`BossArenaWorldService` creates or loads the isolated void boss world only from
+explicit admin setup or test configuration. A missing world or anchor leaves
+the state machine in `CONFIGURATION_BLOCKED`; the runtime checks for an
+existing `level.dat` before loading the world and does not auto-create one
+during an ordinary match unless `auto-create-test-world` is explicitly enabled.
 
 ## Server-wide world environment boundary
 
@@ -609,7 +613,7 @@ Framework configuration is stored separately from class defaults. Each implement
 
 Configuration can expose balance values needed for a private-server deployment, but changing them makes the server non-canonical. The running configuration is validated at startup for negative durations, impossible probabilities, invalid materials, missing item IDs, and mutually inconsistent ranges.
 
-`PluginConfigurationMigrator` versions generated root-configuration changes. Version 6 changes only the unchanged Scout horizontal default from `0.28` to `0.26` and adds the `0.06` upward-anchor bonus; customized values are preserved. Version 5 adds the earlier complete Scout physics profile when absent and lowers only its three unchanged prior vertical defaults. Bundle migration version 3 also moves physics keys written by the short-lived experimental per-class layout back to that root compatibility source, translates its old exact defaults to the latest values, and removes the stale class keys so they cannot shadow the corrected values or produce unknown-key warnings. Version 4 migrates unchanged prior Scout, Robin Hood, and Wizard defaults and adds Robin Hood's remount and Scorpio's teleport-delay keys. Earlier Transporter, Acrobat, Assassin, Bard, and Robin speed migrations remain narrowly value-matched.
+`PluginConfigurationMigrator` versions generated root-configuration changes. Version 6 changes only the unchanged Scout horizontal default from `0.28` to `0.26` and adds the `0.06` upward-anchor bonus; customized values are preserved. Version 5 adds the earlier complete Scout physics profile when absent and lowers only its three unchanged prior vertical defaults. Root version 4 migrates unchanged prior Scout, Robin Hood, and Wizard defaults and adds Robin Hood's remount and Scorpio's teleport-delay keys. Bundle migration version 3 moves physics keys written by the short-lived experimental per-class layout back to that root compatibility source, translates its old exact defaults to the latest values, and removes the stale class keys so they cannot shadow the corrected values or produce unknown-key warnings. Bundle version 4 updates an unchanged one-entry boss portal list from `central` to `central` plus `secondary`; customized portal lists are preserved. Earlier Transporter, Acrobat, Assassin, Bard, and Robin speed migrations remain narrowly value-matched.
 
 Unknown official values are not assigned arbitrary canonical defaults. The affected mechanic remains disabled or the legacy behavior remains isolated until a documented decision is made in `KnownDifferences.md`.
 

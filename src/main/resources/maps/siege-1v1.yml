@@ -36,3 +36,13 @@ points:
     minimum: {x: 2897, y: 151, z: 4073}
     maximum: {x: 2899, y: 151, z: 4075}
     active-block: minecraft:purple_stained_glass
+boss-system:
+  portals:
+    central:
+      world:
+        name: annihilation_siege_1v1
+      center: {x: 2898, y: 151, z: 4074}
+    secondary:
+      world:
+        name: annihilation_siege_1v1
+      center: {x: 3006, y: 151, z: 4074}

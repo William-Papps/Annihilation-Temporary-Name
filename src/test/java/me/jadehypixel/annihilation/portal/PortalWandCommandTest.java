@@ -7,6 +7,7 @@ import me.jadehypixel.annihilation.map.GameMapDefinition;
 import me.jadehypixel.annihilation.map.setup.MapSetupTargetProvider;
 import me.jadehypixel.annihilation.team.TeamId;
 import org.bukkit.Material;
+import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.command.Command;
@@ -42,6 +43,7 @@ class PortalWandCommandTest {
     private PlayerMock player;
     private WorldMock activeWorld;
     private WorldMock workshopWorld;
+    private WorldMock bossWorld;
     private MapFeatureStore activeStore;
     private MapFeatureStore workshopStore;
     private AtomicInteger activeReloads;
@@ -56,6 +58,7 @@ class PortalWandCommandTest {
         player.setOp(true);
         activeWorld = server.addSimpleWorld("active_arena");
         workshopWorld = server.addSimpleWorld("annihilation_workshop_portals");
+        bossWorld = server.addSimpleWorld("annihilation_boss");
 
         Path data = plugin.getDataFolder().toPath();
         writeMap(data.resolve("maps/active.yml"), "active", activeWorld.getName());
@@ -74,6 +77,17 @@ class PortalWandCommandTest {
             @Override
             public Optional<Target> target(org.bukkit.World world) {
                 if (world != null && world.getName().equals(workshopWorld.getName())) {
+                    return Optional.of(new Target(
+                            "portals",
+                            "Workshop portals",
+                            "map-workshops/portals/map.yml"));
+                }
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<Target> target(String id) {
+                if ("portals".equals(id)) {
                     return Optional.of(new Target(
                             "portals",
                             "Workshop portals",
@@ -125,6 +139,46 @@ class PortalWandCommandTest {
         assertEquals(1, workshopRefreshes.get());
         assertEquals(0, activeReloads.get());
         assertTrue(activeStore.load("annihilation_boss").bossPortals().isEmpty());
+    }
+
+    @Test
+    void bossPortalSlotTwoAliasSavesSecondaryPortalToWorkshop() {
+        Block center = workshopWorld.getBlockAt(12, 64, 12);
+        buildFrameRing(center);
+        ItemStack wand = giveWand(
+                "bosswand", "portal", "2", Material.END_ROD);
+
+        interact(center, wand);
+
+        BossPortalAnchor saved = workshopStore.load("annihilation_boss")
+                .bossPortals()
+                .get("secondary");
+        assertEquals(12, saved.x());
+        assertEquals(64, saved.y());
+        assertEquals(12, saved.z());
+        assertEquals(workshopWorld.getName(), saved.worldName());
+    }
+
+    @Test
+    void bossWorldAnchorCanBeSavedIntoNamedWorkshopDraft() {
+        player.teleport(new Location(bossWorld, 4.5D, 64.0D, 8.5D, 90.0F, 0.0F));
+
+        assertTrue(command.onCommand(
+                player,
+                new TestCommand("bosswand"),
+                "bosswand",
+                new String[]{"playerspawn", "portals"}));
+
+        BossWorldAnchors anchors = workshopStore.load("annihilation_boss").bossWorld();
+        assertTrue(anchors.playerSpawn().isPresent());
+        assertEquals(4.5D, anchors.playerSpawn().orElseThrow().x());
+        assertEquals(8.5D, anchors.playerSpawn().orElseThrow().z());
+        assertTrue(activeStore.load("annihilation_boss")
+                .bossWorld()
+                .playerSpawn()
+                .isEmpty());
+        assertEquals(1, workshopRefreshes.get());
+        assertEquals(0, activeReloads.get());
     }
 
     @Test

@@ -19,12 +19,13 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 /** Applies one-time, backed-up migrations to the extracted configuration bundle. */
 final class ConfigurationBundleMigrator {
-    static final int CURRENT_BUNDLE_VERSION = 3;
+    static final int CURRENT_BUNDLE_VERSION = 4;
     private static final String MARKER = ".configuration-bundle-version";
     private static final String SCOUT_CLASS_PHYSICS = "mechanics.grapple.physics";
     private static final String SCOUT_ROOT_PHYSICS = "classes.scout.grapple.physics";
@@ -73,10 +74,29 @@ final class ConfigurationBundleMigrator {
             if (markedVersion < 3) {
                 migrateScoutPhysics(legacy);
             }
+            if (markedVersion < 4) {
+                migrateBossPortalIds();
+            }
             writeAtomically(marker, Integer.toString(CURRENT_BUNDLE_VERSION) + System.lineSeparator());
         } catch (IOException | InvalidConfigurationException | RuntimeException exception) {
             problems.add(ConfigurationProblem.error("<migration>", "<root>",
                     "Could not migrate the configuration bundle: " + exception.getMessage()));
+        }
+    }
+
+    private void migrateBossPortalIds()
+            throws IOException, InvalidConfigurationException {
+        Path gameplayPath = dataDirectory.resolve("gameplay.yml");
+        if (!Files.isRegularFile(gameplayPath)) {
+            return;
+        }
+        YamlConfiguration gameplay = new YamlConfiguration();
+        gameplay.load(gameplayPath.toFile());
+        List<String> portals = gameplay.getStringList("boss-system.enabled-portal-ids");
+        if (portals.equals(List.of("central"))) {
+            gameplay.set("boss-system.enabled-portal-ids",
+                    List.of("central", "secondary"));
+            saveAtomically(gameplay, gameplayPath);
         }
     }
 

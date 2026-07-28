@@ -70,6 +70,7 @@ boss-system:
   auto-create-test-world: false
   enabled-portal-ids:
     - central
+    - secondary
   enabled-bosses:
     the_wither:
       enabled: true

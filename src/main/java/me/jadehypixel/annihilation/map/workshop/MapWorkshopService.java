@@ -305,6 +305,19 @@ public final class MapWorkshopService
     }
 
     @Override
+    public Optional<Target> target(String id) {
+        String checked = validateId(id);
+        MapWorkshopDraft draft = drafts.get(checked);
+        if (draft == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new Target(
+                draft.id(),
+                draft.displayName(),
+                draft.relativeDefinitionFile()));
+    }
+
+    @Override
     public Optional<GameMapDefinition> definition(World world) {
         if (world == null) {
             return Optional.empty();

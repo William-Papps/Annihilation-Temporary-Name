@@ -14,7 +14,6 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
-import org.bukkit.WorldCreator;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.boss.BarColor;
@@ -40,7 +39,6 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -84,6 +82,7 @@ public final class BossLifecycleService implements Listener {
     private final NamespacedKey matchKey;
     private final NamespacedKey encounterKey;
     private final BossFactory factory;
+    private final BossArenaWorldService arenaWorlds;
     private final Set<UUID> resolvedEncounters = new HashSet<>();
     private final Set<Chunk> forcedChunks = new HashSet<>();
     private final Map<UUID, Long> portalCooldownUntil = new HashMap<>();
@@ -138,6 +137,7 @@ public final class BossLifecycleService implements Listener {
         matchKey = new NamespacedKey(plugin, "boss_match_id");
         encounterKey = new NamespacedKey(plugin, "boss_encounter_id");
         factory = new BossFactory(bossMarker, bossTypeKey, matchKey, encounterKey);
+        arenaWorlds = new BossArenaWorldService(plugin);
         rewards = new BossRewardService(
                 plugin, settings, legendaryDrops, buffTokens, stash, teamResolver,
                 eligibleParticipant);
@@ -638,14 +638,13 @@ public final class BossLifecycleService implements Listener {
         if (loaded != null) {
             return Optional.of(loaded);
         }
-        var folder = Bukkit.getWorldContainer().toPath()
-                .resolve(settings.worldName()).normalize();
-        boolean suppliedWorld = Files.isRegularFile(folder.resolve("level.dat"));
-        if (!suppliedWorld && !settings.autoCreateTestWorld()) {
+        if (!arenaWorlds.exists(settings.worldName())
+                && !settings.autoCreateTestWorld()) {
             return Optional.empty();
         }
-        World created = Bukkit.createWorld(new WorldCreator(settings.worldName()));
-        return Optional.ofNullable(created);
+        return settings.autoCreateTestWorld()
+                ? Optional.of(arenaWorlds.createOrLoad(settings.worldName()))
+                : arenaWorlds.loadIfPresent(settings.worldName());
     }
 
     private List<String> validate(World world) {

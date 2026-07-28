@@ -72,7 +72,7 @@ commands:
     permission: annihilation.admin.portalwand
   bosswand:
     description: Configure boss portals and boss-world anchors.
-    usage: /bosswand <portal|bossspawn|playerspawn|spectatorspawn|arena-pos1|arena-pos2>
+    usage: /bosswand <portal|arena|status|bossspawn|playerspawn|spectatorspawn|arena-pos1|arena-pos2>
     permission: annihilation.admin.boss
   bossadmin:
     description: Inspect and control the match boss lifecycle.

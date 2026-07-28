@@ -43,7 +43,7 @@ class BossSystemSettingsTest {
         assertEquals(4, settings.activationPhase());
         assertEquals(Duration.ofMinutes(5), settings.cooldown());
         assertEquals(Duration.ofSeconds(10), settings.returnDelay());
-        assertEquals(List.of("central"), settings.enabledPortalIds());
+        assertEquals(List.of("central", "secondary"), settings.enabledPortalIds());
         assertEquals(EntityType.IRON_GOLEM,
                 settings.definitions().get(BossType.FIRWEN).entityType());
         assertEquals(EntityType.WITHER,

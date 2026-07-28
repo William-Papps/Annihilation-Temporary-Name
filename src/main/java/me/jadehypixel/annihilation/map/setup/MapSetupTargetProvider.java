@@ -10,6 +10,10 @@ import java.util.Optional;
 public interface MapSetupTargetProvider {
     Optional<Target> target(World world);
 
+    default Optional<Target> target(String id) {
+        return Optional.empty();
+    }
+
     Optional<GameMapDefinition> definition(World world);
 
     default void afterAnchorSaved(Target target) {

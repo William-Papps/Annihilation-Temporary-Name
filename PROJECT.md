@@ -73,15 +73,19 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   support exactly The Wither, Celariel, and Firwen, one active encounter,
   Phase-4 activation, deterministic damage attribution, exact portal
   restoration, configurable cooldown/return timings, and safe
-  `CONFIGURATION_BLOCKED` behavior until the supplied boss world is installed
-  and authored. The Wither is the only Wither placeholder and only its tagged
+  `CONFIGURATION_BLOCKED` behavior until the isolated boss world, two enabled
+  portal entrances, and required anchors are authored. The Wither is the only
+  Wither placeholder and only its tagged
   block changes, spawn/projectile explosions, and projectiles lose terrain
   effects; ordinary server Withers remain untouched. Administrators can use
   `/bossadmin forcespawn <the_wither|celariel|firwen>` at their current
   location while an ordinary automatic encounter remains configuration-blocked.
 - Operators configure these features with `/portalwand class <team>`,
-  `/bosswand portal <id>`, the five boss-world anchor forms of `/bosswand`, and
-  `/bossadmin`. The physical claim star now gives every eligible online
+  `/bosswand portal 1`, `/bosswand portal 2`, `/bosswand arena create`, the
+  five boss-world anchor forms of `/bosswand`, and `/bosswand status`.
+  Workshop draft IDs can be supplied to boss-world anchor commands so a clone
+  can own its arena destination before publication. The physical claim star now
+  gives every eligible online
   teammate one unique, match-bound Boss Buff token; overflow uses `/stash` for
   three minutes. A token opens the fixed 54-slot Boss Shop and is consumed only
   after one complete factory-created reward has been inserted and its UUID

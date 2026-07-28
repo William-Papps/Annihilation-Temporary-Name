@@ -33,7 +33,7 @@ or after merging a milestone.
 | Scout grapple calibration | `codex/scout-grapple-physics` | Owner-calibrated configurable physics and reliable terrain-contact recognition implemented; live movement tuning pending | Based on the Transporter/enchanting branch; use this branch as the combined integration head |
 | Rank progression | `codex/rank-progression` | Separate lifetime Rank XP, match reward sessions, commands, events and schema-3 persistence implemented; clean build and isolated two-boot Paper smoke pass, multiplayer reward verification pending | Based on Scout combined head; high-conflict plugin bootstrap/lifecycle hooks are narrow and documented |
 | Playtest regressions and active-map setup | `codex/playtest-regressions` | Scout collision-coordinate repair plus persistent team spawn/Defender/Rift/Nexus editor passes clean build and isolated Paper validation; live grapple/map-edit playtest pending | Based on Rank Progression; use as the latest combined integration head |
-| Workshop portal authoring | `codex/workshop-portals` | Team class portals and exact 3-by-3 boss-entry rings can be authored in workshops and retarget safely during publication; focused tests pass, live workshop/P4 verification pending | Extends the established map target provider and portal services; coordinate further map schema changes with the map owner |
+| Workshop portal and boss-arena authoring | `codex/two-boss-portals` | Team class portals, the standard `central`/`secondary` 3-by-3 boss-entry rings, and map-owned boss-world anchors can be authored in workshops and retarget safely during publication; focused tests pass, live workshop/P4 verification pending | Extends the established map target provider and portal services; coordinate further map schema changes with the map owner |
 | Server environment restrictions | `codex/server-environment-rules` | Nether/End, vanilla advancements, fire spread, and automatic creature spawns are disabled while authored class/boss portals and explicit boss spawns remain available; live server verification pending | Extend `WorldEnvironmentPolicy`; do not add parallel global event handlers |
 | Physical Weapons/Brewing shops | `codex/playtest-regressions` | Persistent PDC signs, admin wands, exact GUI catalogs, phase gates, and atomic physical-currency transactions implemented; live sign/template and multiplayer click verification pending | Reward-provider seams isolate future Team Door, Delaying Block, and private Brewing Stand mechanics |
 | Grim anticheat bridge | `codex/anticheat-mvp` | Reporting and targeted Reach/FastBreak prevention implemented; live calibration pending | Source travels with the shared repository; do not deploy its legacy Paper jar |
@@ -66,11 +66,11 @@ or after merging a milestone.
   anchors, the Firwen/Snowy/Wither single-encounter director, deterministic
   damage rewards, the atomic team claim star, and generic restart-safe
   `/stash`.
-- Operators must install the supplied boss world as `annihilation_boss` (or
-  change `gameplay.yml`), configure the five required boss-world anchors,
-  configure at least the enabled `central` frame ring, and configure each team
-  class portal. Missing configuration deliberately leaves boss state at
-  `CONFIGURATION_BLOCKED`.
+- Operators must create or install the boss world as `annihilation_boss` (or
+  change `gameplay.yml`), configure the four required boss-world anchors plus
+  optional spectator spawn, configure both enabled `central` and `secondary`
+  frame rings, and configure each team class portal. Missing configuration
+  deliberately leaves boss state at `CONFIGURATION_BLOCKED`.
 - Legendary pools are fixed to The Wither (five), Celariel (five), and Firwen
   (four). The catalogue also registers six inactive Tarus items and
   Detonator's Mark without making either legacy source spawnable.

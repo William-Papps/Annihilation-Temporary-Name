@@ -539,12 +539,13 @@ Paper 1.21.11 can represent almost all listed mechanics, but some official effec
 - The supplied milestone specification is the authority for the exact 16-item
   Boss Shop, 21-item Legendary catalogue, values, and pools. The prior
   configurable arbitrary-item pools and placeholder reward are removed.
-- No boss world, boss-world anchors, class portals, or valid frame-ring portal
-  centers are bundled for Siege 1v1. Until operators install the world and use
-  the setup commands, boss status deliberately reports
-  `CONFIGURATION_BLOCKED`; the rest of the match continues. The admin
-  current-location force-spawn path deliberately bypasses only world,
-  anchor, and portal validation while retaining match and single-boss guards.
+- Siege 1v1 now bundles the two verified boss entrance centers, but it still
+  does not bundle a finished boss arena world, boss-world anchors, or class
+  portals. Until operators create or install the boss world and use the setup
+  commands, boss status deliberately reports `CONFIGURATION_BLOCKED`; the rest
+  of the match continues. The admin current-location force-spawn path
+  deliberately bypasses only world, anchor, and portal validation while
+  retaining match and single-boss guards.
 - Wither Shot's specification names “bow-impact damage” without a fixed number.
   The implementation derives it from the removed full-draw Arrow's base damage
   and velocity rather than introducing a separate constant. Reaper's Scythe

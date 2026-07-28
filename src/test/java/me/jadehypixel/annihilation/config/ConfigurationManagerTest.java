@@ -209,7 +209,59 @@ class ConfigurationManagerTest {
                 manager.active().require("lobby.yml").text("map-voting.default-map"));
         assertTrue(Files.isRegularFile(directory.resolve("maps/siege-1v1.yml")));
         assertTrue(Files.readString(directory.resolve(".configuration-bundle-version"))
-                .trim().equals("3"));
+                .trim().equals("4"));
+    }
+
+    @Test
+    void migratesDefaultBossPortalListToTwoEntrances() throws Exception {
+        Files.createDirectories(directory);
+        Files.writeString(directory.resolve("config.yml"), "config-version: 6\n",
+                StandardCharsets.UTF_8);
+        Files.writeString(directory.resolve(".configuration-bundle-version"), "3\n",
+                StandardCharsets.UTF_8);
+        Files.writeString(directory.resolve("gameplay.yml"), """
+                config-version: 1
+                boss-system:
+                  enabled: true
+                  activation-phase: 4
+                  cooldown-seconds: 300
+                  return-delay-seconds: 10
+                  star-despawn-seconds: 180
+                  stash-expiry-seconds: 180
+                  portal-teleport-cooldown-seconds: 2
+                  removal-recovery-seconds: 30
+                  prevent-consecutive-duplicate: true
+                  boss-world: annihilation_boss
+                  auto-create-test-world: false
+                  enabled-portal-ids:
+                    - central
+                  enabled-bosses:
+                    the_wither:
+                      enabled: true
+                      weight: 1
+                      placeholder-entity: WITHER
+                      max-health: 600.0
+                    celariel:
+                      enabled: true
+                      weight: 1
+                      placeholder-entity: IRON_GOLEM
+                      max-health: 500.0
+                    firwen:
+                      enabled: true
+                      weight: 1
+                      placeholder-entity: IRON_GOLEM
+                      max-health: 500.0
+                """, StandardCharsets.UTF_8);
+
+        ConfigurationManager manager = new ConfigurationManager(
+                directory, getClass().getClassLoader(), Logger.getAnonymousLogger());
+        ConfigurationReloadResult result = manager.initialize();
+
+        assertTrue(result.successful(), () -> result.problems().toString());
+        assertEquals(
+                List.of("central", "secondary"),
+                manager.active().require("gameplay.yml")
+                        .list("boss-system.enabled-portal-ids"));
     }
 
     @Test

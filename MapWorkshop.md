@@ -123,19 +123,43 @@ For each configured team, build and light the complete Nether Portal, then run:
 Right-click any purple Nether Portal block with the given wand. The complete
 connected portal interior is saved as that team's class-changing portal.
 
-For a boss entry, build a vanilla-shaped End Portal Frame ring: a 5-by-5
-footprint with 12 End Portal Frame blocks around a 3-by-3 interior. The four
-outer corners remain empty. Then run:
+For boss entries, build two vanilla-shaped End Portal Frame rings: each ring is
+a 5-by-5 footprint with 12 End Portal Frame blocks around a 3-by-3 interior.
+The four outer corners remain empty. Then run:
 
 ```text
-/bosswand portal central
+/bosswand portal 1
+/bosswand portal 2
 ```
 
-Right-click any block in the 3-by-3 interior. The wand detects the ring's true
+Right-click any block in each 3-by-3 interior. Portal 1 is stored as
+`central`; portal 2 is stored as `secondary`. The wand detects the ring's true
 center even when a corner of the interior is clicked. At Phase 4 the boss
-system fills exactly that saved 3-by-3 interior with portal blocks. Additional
-predetermined entrances can use another enabled portal ID from
-`gameplay.yml`.
+system fills exactly those saved 3-by-3 interiors with portal blocks.
+Additional predetermined entrances can still use another enabled portal ID
+from `gameplay.yml`.
+
+The boss destination is a separate normal void world, not the End. If you do
+not already have a supplied boss arena world, create or load it with:
+
+```text
+/bosswand arena create
+```
+
+After building or pasting the arena there, save the destination anchors into
+the active map or a workshop draft. When you are preparing a workshop clone,
+include the draft ID:
+
+```text
+/bosswand playerspawn <draft-id>
+/bosswand bossspawn <draft-id>
+/bosswand arena-pos1 <draft-id>
+/bosswand arena-pos2 <draft-id>
+```
+
+`/bosswand spectatorspawn <draft-id>` is optional. Use
+`/bosswand status <draft-id>` to see whether portal 1, portal 2, the boss
+world, and the required boss-world anchors are ready.
 
 Use `/annimap status` to confirm which workshop or active map is receiving
 edits. Portal definitions are stored with the workshop and publication
