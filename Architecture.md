@@ -48,9 +48,9 @@ world, and only then removes registry indexes. Cleanup refusal therefore
 cannot silently orphan a registered live world.
 
 The current Public adapter receives a unique `anni_<map>_<game>` clone and
-replaces it after a completed match. This establishes mutable-world isolation,
-but concurrent Hosted play still waits for per-instance class/runtime bundles
-and the routing milestones.
+replaces it after a completed match. Hosted pregame lobbies use the same
+transactional clone boundary. Concurrent Hosted match play remains locked
+until a per-instance class/runtime bundle exists.
 
 The complete audit, invariants and milestone boundaries are in
 `MultiGameArchitecture.md`.
@@ -75,6 +75,29 @@ the live registry object, lifecycle and access before delegating routing.
 sidebars reuse the same settings through the existing scoreboard adapter.
 Scoreboards are refreshed by meaningful existing events rather than a timer.
 The address is never inferred from a bind or backend address.
+
+## Hosted creation and staging boundary
+
+`HostedGameDraftService` owns one short-lived draft per host. Map and
+visibility mutations require the draft UUID and current monotonic revision, so
+an expired or stale GUI cannot create a game. `HostedGameWizardController`
+renders registered maps dynamically and does not allocate a world before the
+final review confirmation.
+
+`HostedGameService` is the application boundary for configured global/player
+limits, creation cooldown, transactional provisioning, exclusive membership,
+instance visibility/whitelist, host reconnect grace and pregame destruction.
+Whitelist UUIDs live only in `GameInstance`; the Paper server whitelist is
+never read or modified. A host can mutate or cancel only the instance whose
+stored host UUID matches the sender.
+
+`HostedGameControlController`, `HostedGameCommand` and `HostedLobbyItems`
+provide GUI, command and protected-item adapters over that service.
+`HostedLobbyProtectionListener` keeps registered Hosted `LOBBY` worlds
+immutable, non-combat and hunger-free. Cancellation first routes online
+members to the main lobby and releases all ownership, then unloads and deletes
+only that disposable world. Team/rule/start controls fail closed until
+Milestone 7 can bind the established class runtime to an individual instance.
 
 ## Public routing and admission boundary
 
@@ -786,7 +809,26 @@ Framework configuration is stored separately from class defaults. Each implement
 
 Configuration can expose balance values needed for a private-server deployment, but changing them makes the server non-canonical. The running configuration is validated at startup for negative durations, impossible probabilities, invalid materials, missing item IDs, and mutually inconsistent ranges.
 
-`PluginConfigurationMigrator` versions generated root-configuration changes. Version 6 changes only the unchanged Scout horizontal default from `0.28` to `0.26` and adds the `0.06` upward-anchor bonus; customized values are preserved. Version 5 adds the earlier complete Scout physics profile when absent and lowers only its three unchanged prior vertical defaults. Root version 4 migrates unchanged prior Scout, Robin Hood, and Wizard defaults and adds Robin Hood's remount and Scorpio's teleport-delay keys. Bundle migration version 3 moves physics keys written by the short-lived experimental per-class layout back to that root compatibility source, translates its old exact defaults to the latest values, and removes the stale class keys so they cannot shadow the corrected values or produce unknown-key warnings. Bundle version 4 updates an unchanged one-entry boss portal list from `central` to `central` plus `secondary`; customized portal lists are preserved. Earlier Transporter, Acrobat, Assassin, Bard, and Robin speed migrations remain narrowly value-matched.
+`PluginConfigurationMigrator` versions generated root-configuration changes.
+Version 7 adds Hosted enablement, global/per-host limits, creation cooldown,
+draft expiry, default visibility, reconnect grace and abandonment grace only
+when absent. Version 6 changes only the unchanged Scout horizontal default from
+`0.28` to `0.26` and adds the `0.06` upward-anchor bonus; customized values are
+preserved. Version 5 adds the earlier complete Scout physics profile when
+absent and lowers only its three unchanged prior vertical defaults. Root
+version 4 migrates unchanged prior Scout, Robin Hood, and Wizard defaults and
+adds Robin Hood's remount and Scorpio's teleport-delay keys. Bundle migration
+version 3 moves physics keys written by the short-lived experimental per-class
+layout back to that root compatibility source, translates its old exact
+defaults to the latest values, and removes the stale class keys so they cannot
+shadow the corrected values or produce unknown-key warnings. Bundle version 6
+applies the root version-7 Hosted additions for installations initialized
+directly through the bundle manager; bundle version 5 adds the configured
+two-player team queue window. Bundle version 4
+updates an unchanged one-entry boss portal list from `central` to `central`
+plus `secondary`; customized portal lists are preserved. Earlier Transporter,
+Acrobat, Assassin, Bard, and Robin speed migrations remain narrowly
+value-matched.
 
 Unknown official values are not assigned arbitrary canonical defaults. The affected mechanic remains disabled or the legacy behavior remains isolated until a documented decision is made in `KnownDifferences.md`.
 

@@ -7,7 +7,7 @@ import java.util.Objects;
 
 /** Applies narrowly scoped migrations to configuration files created by older plugin builds. */
 public final class PluginConfigurationMigrator {
-    public static final int CURRENT_VERSION = 6;
+    public static final int CURRENT_VERSION = 7;
     private static final String VERSION_PATH = "config-version";
     private static final String TRANSPORTER_COOLDOWN_PATH =
             "classes.transporter.travel.cooldown-seconds";
@@ -50,6 +50,16 @@ public final class PluginConfigurationMigrator {
             new DefaultChange(0.28D, 0.26D));
     private static final Map<String, Double> VERSION_SIX_ADDITIONS = Map.of(
             "classes.scout.grapple.physics.upward-difference-bonus-multiplier", 0.06D);
+    private static final Map<String, Object> VERSION_SEVEN_ADDITIONS =
+            Map.of(
+                    "hosted-games.enabled", true,
+                    "hosted-games.maximum-active-global", 10,
+                    "hosted-games.maximum-per-player", 1,
+                    "hosted-games.creation-cooldown-seconds", 30,
+                    "hosted-games.draft-expiry-seconds", 300,
+                    "hosted-games.default-visibility", "PUBLIC",
+                    "hosted-games.host-reconnect-grace-seconds", 300,
+                    "hosted-games.abandonment-grace-seconds", 30);
 
     private PluginConfigurationMigrator() {
     }
@@ -125,6 +135,13 @@ public final class PluginConfigurationMigrator {
                 }
             });
             VERSION_SIX_ADDITIONS.forEach((path, value) -> {
+                if (!checked.contains(path, true)) {
+                    checked.set(path, value);
+                }
+            });
+        }
+        if (version < 7) {
+            VERSION_SEVEN_ADDITIONS.forEach((path, value) -> {
                 if (!checked.contains(path, true)) {
                     checked.set(path, value);
                 }

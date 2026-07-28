@@ -25,7 +25,7 @@ import java.util.Objects;
 
 /** Applies one-time, backed-up migrations to the extracted configuration bundle. */
 final class ConfigurationBundleMigrator {
-    static final int CURRENT_BUNDLE_VERSION = 5;
+    static final int CURRENT_BUNDLE_VERSION = 6;
     private static final String MARKER = ".configuration-bundle-version";
     private static final String SCOUT_CLASS_PHYSICS = "mechanics.grapple.physics";
     private static final String SCOUT_ROOT_PHYSICS = "classes.scout.grapple.physics";
@@ -79,6 +79,10 @@ final class ConfigurationBundleMigrator {
             }
             if (markedVersion < 5) {
                 migrateTeamQueueWindow();
+            }
+            if (markedVersion < 6
+                    && PluginConfigurationMigrator.migrate(legacy)) {
+                saveAtomically(legacy, config);
             }
             writeAtomically(marker, Integer.toString(CURRENT_BUNDLE_VERSION) + System.lineSeparator());
         } catch (IOException | InvalidConfigurationException | RuntimeException exception) {

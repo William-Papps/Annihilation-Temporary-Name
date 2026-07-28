@@ -1,4 +1,4 @@
-config-version: 6
+config-version: 7
 
 # Public presentation only. This is never inferred from server.properties,
 # backend bind addresses, local IPs, tunnels, or proxy configuration.
@@ -13,6 +13,18 @@ public-games:
   ordinary-latest-join-phase: 2
   privileged-latest-join-phase: 3
   spawn-protection-seconds: 5
+  abandonment-grace-seconds: 30
+
+# Hosted-game creation and pregame lobby limits. Rule customization and
+# starting Hosted gameplay remain locked until the Milestone-7 runtime.
+hosted-games:
+  enabled: true
+  maximum-active-global: 10
+  maximum-per-player: 1
+  creation-cooldown-seconds: 30
+  draft-expiry-seconds: 300
+  default-visibility: PUBLIC
+  host-reconnect-grace-seconds: 300
   abandonment-grace-seconds: 30
 
 # Class configuration values are added as classes migrate from the legacy implementation.

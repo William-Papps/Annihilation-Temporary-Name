@@ -1,0 +1,4 @@
+config-version: 1
+title: 'Hosted Game: Review'
+rows: 3
+content-slots: [11, 15]

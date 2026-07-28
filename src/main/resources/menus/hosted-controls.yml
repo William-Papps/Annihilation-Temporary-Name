@@ -1,0 +1,4 @@
+config-version: 1
+title: 'Hosted Game Controls'
+rows: 4
+content-slots: [10, 12, 14, 16, 20, 22, 24]

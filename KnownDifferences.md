@@ -548,9 +548,9 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
 - Portal and map coordinates are retargeted to the disposable arena in memory.
   Operator edits still belong in a workshop/canonical map definition; terrain
   edits made directly inside a live match clone are intentionally discarded.
-- The world layer can own multiple isolated clones. The Game Browser can safely
-  filter an authorized registry entry, but Hosted creation and routing remain
-  unavailable until their per-instance runtime and host-control milestones.
+- The world layer can own multiple isolated clones. Hosted creation and
+  pregame routing now use them, but Hosted gameplay remains unavailable until
+  its per-instance class/runtime boundary is complete.
 
 ### Milestone 3 staged behavior
 
@@ -564,12 +564,30 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
 - Running Public games support phase-gated late staging and owner-only,
   one-use Rejoin entries. A rejoin restores the retained team and selected
   class without generating starter gear; an unsafe saved stand uses team
-  spawn. No Hosted game is created before Milestone 6 owns a validated draft
-  and isolated runtime. The protected Blaze Rod and `/hostgame` therefore
-  report that creation is unavailable.
-- Hosted and spectator sidebar variants cannot be live-rendered until those
-  contexts exist. The shared explicit address is already present in the
-  main-lobby, voting and current Public-game sidebars.
+  spawn.
+- Hosted and spectator in-match sidebar variants remain future work. Hosted
+  pregame lobbies now render an instance-specific staging sidebar. The shared
+  explicit address is present in main-lobby, voting, Public-game and Hosted
+  staging sidebars.
+
+### Milestone 6 staged Hosted behavior
+
+- Hosted creation is real through the pregame boundary: confirmation clones a
+  registered map into a unique disposable world, and browser access, UUID
+  whitelist, host reconnect grace, cancellation and cleanup are scoped to that
+  `GameInstance`. Drafts, creation cooldowns, reconnect deadlines and
+  whitelists are process-local; a restart deliberately cleans disposable
+  lobbies rather than attempting unsafe partial recovery.
+- No map-authored neutral Hosted-lobby anchor exists yet. Pregame staging uses
+  the first configured team spawn in deterministic team order while keeping
+  players in Adventure mode with world mutation, damage and hunger disabled.
+  A neutral staging anchor should be added to the map contract if owner maps
+  need a distinct waiting area.
+- Map metadata has no recommended-player field, so the selector truthfully
+  displays that recommendation as unconfigured instead of guessing a value.
+- Team/captain controls, custom Nexus HP, temporary all-kit access, kit bans,
+  modifiers and Start Game remain visibly locked. These are Milestone 7 and
+  cannot safely use the singleton Public class/runtime state.
 
 ## Standalone-server compatibility decisions still required
 

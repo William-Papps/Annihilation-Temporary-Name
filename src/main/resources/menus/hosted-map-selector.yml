@@ -1,0 +1,4 @@
+config-version: 1
+title: 'Hosted Game: Select Map'
+rows: 4
+content-slots: [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25]

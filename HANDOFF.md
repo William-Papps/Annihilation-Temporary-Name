@@ -25,7 +25,7 @@ or after merging a milestone.
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
-| Multi-game instance migration | `codex/multi-game-m1` | Milestones 1–5 implemented; instance-owned one-use reconnect restoration and configurable empty-game abandonment are complete | Milestone 6 Hosted creation is the next safe integration point; coordinate edits to the high-conflict plugin bootstrap/routing file |
+| Multi-game instance migration | `codex/multi-game-m1` | Milestones 1–6 implemented; Hosted drafts, isolated protected lobbies, visibility, whitelist, reconnect grace, browser joining and host controls are complete and validated on this branch | Next safe work is Milestone 7 per-instance Nexus/kit-ban/modifier configuration and the isolated Hosted gameplay runtime; coordinate high-conflict plugin bootstrap edits |
 | Map package/import/validation | `codex/map-protection-boxes` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, legacy-map clone recovery, and named map-wide full-height protection footprints implemented; live map-edit/protection playtest pending | Coordinate map schema additions with lobby/match owner |
 | Isolated boss arena, portals, rewards, and stash | `codex/boss-loot-items` | Boss-loot milestone complete: fixed boss identities, typed 37-item registry, one-choice Boss Buff shop, fixed Legendary pools/catalogue, and executable item abilities; live multiplayer verification pending | Extend through `BossFactory`, `BossItemRuntime`, and registry definitions; final boss AI/maps remain deliberately deferred |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
@@ -45,6 +45,18 @@ or after merging a milestone.
 
 ## Recently completed
 
+- Added Milestone 6 Hosted creation and pregame lifecycle. The protected Blaze
+  Rod opens a revision-checked map/visibility/review wizard; only final
+  confirmation clones and registers an isolated disposable world. Public and
+  UUID-whitelisted browser access, bypass permission, protected staging,
+  instance sidebar/items, whitelist commands, host-only visibility and
+  confirmed cancellation, creation limits/cooldown, draft expiry and
+  five-minute reconnect cleanup are implemented. Milestone 7 rule/start
+  controls remain locked because concurrent class/runtime ownership is not yet
+  safe. The warning-enabled clean 53-task composite build passes all 904
+  plugin tests (902 passing and the two existing Builder skips) plus every
+  tracked anticheat test; all nine Discord tests also pass. Live Paper
+  clone/browser/reconnect/cancellation checks remain.
 - Added Milestone 5 reconnect and low-population behavior. A running disconnect
   reserves the exact team/class and cloned player state, exposes an owner-only
   Rejoin Game browser row, consumes restoration once without starter-item

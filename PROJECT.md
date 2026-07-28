@@ -49,7 +49,7 @@ The research snapshot was taken on 14–15 July 2026. The primary references are
 The existing plugin is a playable prototype, not yet an accurate Shotbow implementation.
 
 - The multi-game migration now has an audited architecture contract and its
-  first five milestones. Every registered match carries an explicit
+  first six milestones. Every registered match carries an explicit
   Public/Hosted category; the registry enforces unique IDs, mutable worlds and
   player ownership; phases, teams, Nexus health, kit rules, modifier choices
   and task scopes are isolated. The existing playable match is registered as a
@@ -72,8 +72,17 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   the reservation only to its owner; restoration never reapplies starter gear
   and falls back to team spawn if the saved stand is unsafe. One remaining
   player keeps the match alive. An empty match starts the configurable
-  30-second abandonment grace, which a successful rejoin cancels. Hosted
-  creation remains deliberately unavailable until Milestone 6.
+  30-second abandonment grace, which a successful rejoin cancels. Players can
+  now create a Hosted lobby through a revision-checked map/visibility/review
+  wizard. Only confirmation clones and registers its disposable map world.
+  Public or instance-whitelisted access is enforced by UUID without touching
+  Paper's server whitelist, and authorized browser selections enter an
+  immutable, non-combat staging copy. The host receives instance-scoped
+  controls for visibility, invitations and confirmed cancellation; reconnect
+  grace preserves an unstarted lobby for five minutes before safe cleanup.
+  Hosted team preparation, custom Nexus health, temporary kit access, captain
+  bans, modifiers and game start remain locked until Milestone 7 supplies an
+  isolated gameplay runtime.
 - The repository now has a clean shared-development baseline: generated output, dependencies, private environment state, IDE files, and unrelated projects are excluded; `README.md` is the entry point; `AGENTS.md` defines mandatory agent boundaries; `DEVELOPMENT.md` defines setup/testing/releases; `HANDOFF.md` records subsystem ownership; and pull requests use a validation/deployment checklist.
 - GitHub pushes on any development branch can now publish one plain-language Discord embed per commit through the shared bot identity. The notification contains its branch, author, clickable commit, change size, and changed files; commit bodies provide the explanation and a tested changed-area summary is used as fallback. Administrator-only `/devlog status`, `/devlog test`, and `/devlog announce` commands support configuration checks and manual notices without weakening `/stats`.
 - All 40 official classes now have selectable framework implementations: Civilian, Miner, Archer, Warrior, Healer, Handyman, Mercenary, Scout, Alchemist, Acrobat, Lumberjack, Pyro, Thor, Berserker, Assassin, Immobilizer, Swapper, Succubus, Scorpio, Vampire, Dasher, Tinkerer, Transporter, Bard, Defender, Enchanter, Farmer, Builder, Neptune, Spider, Rift Walker, Robin Hood, Tank, Sniper, Ninja, Hunter, Engineer, Bloodmage, Spy, and Wizard. No selectable class ability remains in the embedded legacy handler.

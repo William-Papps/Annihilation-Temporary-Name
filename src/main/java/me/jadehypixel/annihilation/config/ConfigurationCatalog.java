@@ -19,6 +19,10 @@ public final class ConfigurationCatalog {
             "cosmetics",
             "stats",
             "game-browser",
+            "hosted-map-selector",
+            "hosted-visibility",
+            "hosted-review",
+            "hosted-controls",
             "team-selector",
             "map-vote",
             "class-alchemist-tome",
@@ -33,7 +37,7 @@ public final class ConfigurationCatalog {
 
     public static List<ConfigurationFileSpec> standardFiles() {
         List<ConfigurationFileSpec> files = new ArrayList<>();
-        files.add(new ConfigurationFileSpec("config.yml", 6, ReloadCategory.RESTART));
+        files.add(new ConfigurationFileSpec("config.yml", 7, ReloadCategory.RESTART));
         files.add(file("messages.yml", ReloadCategory.LIVE));
         files.add(file("theme.yml", ReloadCategory.LIVE));
         files.add(file("gameplay.yml", ReloadCategory.NEXT_MATCH));

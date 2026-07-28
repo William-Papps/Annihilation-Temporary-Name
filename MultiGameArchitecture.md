@@ -65,8 +65,9 @@ World names and host presence never determine the category.
    staging, chosen-team queues, team/kit selection and spawn protection.
 5. **Rejoin (implemented):** one-use state snapshots, safe restoration and
    zero-player abandonment grace.
-6. **Hosted creation:** draft wizard, limits, visibility, instance whitelist
-   and host-scoped controls.
+6. **Hosted creation (implemented):** revision-checked expiring draft wizard,
+   configured limits/cooldown, visibility, instance whitelist, isolated
+   protected staging worlds, reconnect grace and host-scoped controls.
 7. **Hosted rules:** per-team Nexus HP, temporary kit access, kit bans,
    captains and modifier registry.
 8. **Statistics and Discord:** strictly separated Public/Hosted persistence and
@@ -105,10 +106,10 @@ class/boss portal metadata are retargeted in memory to the clone. The separate
 boss dimension is deliberately not retargeted. Completing the Public match or
 disabling the plugin unloads and deletes the clone.
 
-Hosted games remain unavailable because per-instance class/runtime bundles,
-player routing and browser exposure belong to later milestones. The world
-manager already supports more than one isolated instance without sharing
-mutable folders.
+Hosted pregame lobbies now use this boundary, but team preparation and game
+start remain unavailable because per-instance class/runtime bundles and Hosted
+rule configuration belong to Milestone 7. Starting a second playable match
+against the legacy singleton would violate the isolation rules above.
 
 ## Milestone 3 lobby presentation
 
@@ -131,11 +132,9 @@ and a registry/lifecycle/visibility recheck at click time. All browser clicks
 and drags are cancelled, including player-inventory shift and number-key
 paths. A removed or changed instance makes the icon stale and non-actionable.
 
-The browser can represent authorized Hosted instances, but production does
-not create or route them yet. Public active-game joining belongs to Milestone
-4, rejoin entries belong to Milestone 5, and the Blaze Rod's creation flow
-belongs to Milestone 6. Until those owners exist, those selections fail closed
-instead of moving a player into a shared runtime.
+The browser represents and revalidates authorized Hosted instances. Milestone
+6 routes their `LOBBY` entries into isolated staging worlds; later lifecycle
+states remain unavailable until Milestone 7 supplies their gameplay runtime.
 
 `ServerPresentationSettings` loads an explicit public display name and address
 from `config.yml` and rejects blank, multiline or overlong values. It never
@@ -199,6 +198,31 @@ successful rejoin cancels it; merely reconnecting into the main lobby does
 not. Expiry transitions the instance to `ABANDONED`, cancels instance work and
 reuses normal Public cleanup and next-vote promotion.
 
+## Milestone 6 Hosted creation and pregame lifecycle
+
+The main-lobby Blaze Rod and `/hostgame create` open a registry-backed
+map/visibility/review wizard. A host owns one inactivity-expiring draft. Every
+GUI item carries its action, draft UUID and expected revision in PDC; final
+confirmation revalidates limits and creates the disposable world
+transactionally. Failed provisioning rolls back the game and world.
+
+Confirmed games are explicit `HOSTED` instances and therefore inherit the
+no-progression reward policy. Public instances are visible to everyone;
+whitelisted instances are visible/joinable only to their host, invited UUIDs,
+or `annihilation.hosted.whitelist.bypass`. This list is process-local instance
+state and is unrelated to Paper's global whitelist.
+
+The host and authorized guests enter the instance's protected staging copy in
+Adventure mode. Its scoreboard and protected items identify only that game.
+The host can toggle visibility, manage the whitelist and cancel with a
+confirmation screen. Cancellation evacuates participants before transactional
+world destruction. An offline host retains the unstarted lobby for the
+configured five-minute grace; reconnecting cancels the instance-owned task.
+
+Controls for teams, captains, rules and start are present but locked. Milestone
+7 owns custom Nexus HP, temporary kit access, kit bans, modifiers and the
+per-instance runtime required to make a Hosted match playable.
+
 ## Milestone 1 compatibility adapter
 
 The current adapter retains one live Public match, now inside its own
@@ -207,10 +231,10 @@ Milestone-2 disposable world. It is registered as an explicit `PUBLIC`
 framework, while its teams, Nexus health, category, lifecycle and task
 ownership live in the aggregate.
 
-This adapter is temporary and does not claim concurrent game support. A Hosted
-instance cannot be exposed to players until it has its own world and class
-runtime. The registry and pure isolation tests establish those invariants now
-without faking concurrency in a shared mutable world.
+This adapter is temporary and does not claim concurrent gameplay support.
+Hosted pregame lobbies have their own worlds, but cannot transition to
+`RUNNING` until they have their own class runtime. The registry and isolation
+tests enforce that boundary without faking concurrency in shared state.
 
 ## Safety rules
 

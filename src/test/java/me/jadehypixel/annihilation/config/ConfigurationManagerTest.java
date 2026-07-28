@@ -209,7 +209,7 @@ class ConfigurationManagerTest {
                 manager.active().require("lobby.yml").text("map-voting.default-map"));
         assertTrue(Files.isRegularFile(directory.resolve("maps/siege-1v1.yml")));
         assertTrue(Files.readString(directory.resolve(".configuration-bundle-version"))
-                .trim().equals("5"));
+                .trim().equals("6"));
     }
 
     @Test

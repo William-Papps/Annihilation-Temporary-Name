@@ -144,4 +144,39 @@ class PluginConfigurationMigratorTest {
         assertEquals(0.08D, configuration.getDouble(
                 "classes.scout.grapple.physics.upward-difference-bonus-multiplier"));
     }
+
+    @Test
+    void versionSevenAddsHostedGameLifecycleDefaults() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("config-version", 6);
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+
+        assertTrue(configuration.getBoolean("hosted-games.enabled"));
+        assertEquals(10, configuration.getInt(
+                "hosted-games.maximum-active-global"));
+        assertEquals(1, configuration.getInt(
+                "hosted-games.maximum-per-player"));
+        assertEquals("PUBLIC", configuration.getString(
+                "hosted-games.default-visibility"));
+        assertEquals(300, configuration.getInt(
+                "hosted-games.host-reconnect-grace-seconds"));
+    }
+
+    @Test
+    void versionSevenPreservesExplicitHostedGameLimits() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("config-version", 6);
+        configuration.set(
+                "hosted-games.maximum-active-global", 4);
+        configuration.set(
+                "hosted-games.default-visibility", "WHITELISTED");
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+
+        assertEquals(4, configuration.getInt(
+                "hosted-games.maximum-active-global"));
+        assertEquals("WHITELISTED", configuration.getString(
+                "hosted-games.default-visibility"));
+    }
 }

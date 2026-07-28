@@ -5,7 +5,7 @@
 The owner-approved eight-milestone migration is specified in
 `MultiGameArchitecture.md`.
 
-Milestones 1 through 5 are implemented. Milestone 1 supplies explicit Public/Hosted categories and reward
+Milestones 1 through 6 are implemented. Milestone 1 supplies explicit Public/Hosted categories and reward
 policies, the `GameInstance` aggregate, registry/world/player uniqueness,
 isolated teams/Nexuses/phases/kit bans/modifiers, instance task scopes, and an
 adapter that places the existing Public match behind the new boundary. Focused
@@ -38,8 +38,15 @@ starter kit; and a configurable empty-match abandonment deadline. A one-player
 match continues normally, while a successful rejoin cancels the pending
 deadline.
 
-Next is Milestone 6: Hosted creation, validated drafts, limits, visibility,
-whitelists and host-scoped controls.
+Milestone 6 adds the revision-checked Hosted map/visibility/review wizard,
+configured draft expiry/limits/cooldown, transactional isolated lobby clone,
+browser joining, instance-only whitelist, reconnect grace, protected staging
+presentation and host-only visibility/cancellation controls.
+
+Next is Milestone 7: custom per-instance Nexus HP, temporary all-kit access,
+host/captain kit bans, modifiers, team preparation and a safe Hosted start
+flow. It must introduce the isolated gameplay runtime before activating a
+second playable match.
 
 ## Shadow anticheat milestone
 
