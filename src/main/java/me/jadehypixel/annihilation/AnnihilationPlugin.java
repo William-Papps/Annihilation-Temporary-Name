@@ -84,6 +84,7 @@ import me.jadehypixel.annihilation.game.NexusTarget;
 import me.jadehypixel.annihilation.game.WorldEnvironmentPolicy;
 import me.jadehypixel.annihilation.game.WorldEnvironmentSettings;
 import me.jadehypixel.annihilation.combat.PlayerDamageSourceResolver;
+import me.jadehypixel.annihilation.lobby.LobbySetupCommand;
 import me.jadehypixel.annihilation.nexus.NexusRepairResult;
 import me.jadehypixel.annihilation.nexus.NexusHealthService;
 import me.jadehypixel.annihilation.nexus.NexusSnapshot;
@@ -667,6 +668,18 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 mapWorkshopCommand);
         getCommand("annimap").setExecutor(mapSetupCommand);
         getCommand("annimap").setTabCompleter(mapSetupCommand);
+        LobbySetupCommand lobbySetupCommand = new LobbySetupCommand(
+                this,
+                configurationManager,
+                () -> mapSettings,
+                activated -> {
+                    mapSettings = activated;
+                    ensureWorldLoaded(mapSettings.lobbyWorld());
+                    ensureWorldLoaded(mapSettings.votingWorld());
+                    configureWorldRules();
+                });
+        getCommand("annilobby").setExecutor(lobbySetupCommand);
+        getCommand("annilobby").setTabCompleter(lobbySetupCommand);
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(adminModeService, this);
         getServer().getPluginManager().registerEvents(stashGui, this);

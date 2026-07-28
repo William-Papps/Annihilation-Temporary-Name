@@ -106,6 +106,14 @@ commands:
       - setyellowrift
       - setgreenrift
     permission: annihilation.admin.mapsetup
+  annilobby:
+    description: Configure main lobby and voting lobby worlds and spawn points.
+    usage: /annilobby <setspawn|setworld|status> [lobby|voting] [slot|world]
+    aliases:
+      - lobbysetup
+      - setlobbyspawn
+      - setvotingspawn
+    permission: annihilation.admin.lobbysetup
   shopwand:
     description: Gives an Annihilation shop sign wand.
     usage: /shopwand <weapons|brewing>
@@ -128,6 +136,9 @@ permissions:
     default: op
   annihilation.admin.mapsetup:
     description: Allows persistent in-world map anchor configuration.
+    default: op
+  annihilation.admin.lobbysetup:
+    description: Allows persistent in-world lobby and voting spawn configuration.
     default: op
   annihilation.admin.shopwand:
     description: Allows configuring persistent Weapons and Brewing shop signs.

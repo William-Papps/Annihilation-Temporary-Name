@@ -68,6 +68,13 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   voting spawn targets the staged build's `level.dat` spawn at
   `-60.5,6.0,-67.5`. Runtime world folders and pending world contents remain
   outside git.
+- Operators can now author lobby placement in game with `/annilobby`.
+  `/annilobby setspawn lobby [1|2|3|4]` stores one of the four randomized main
+  lobby spawn slots, `/annilobby setspawn voting` stores the voting lobby
+  spawn, and `/annilobby setworld <lobby|voting> [world]` updates the loaded
+  world folder used by that lobby. The command writes `lobby.yml` with bounded
+  backups, validates the full configuration bundle, hot-refreshes lobby
+  settings, and is gated behind `/adminmode` like the other setup tools.
 - Player-run admin tools are session-gated behind `/adminmode`. Admin mode is
   off by default, resets on quit/restart, blocks Annihilation setup/admin
   commands while disabled, and suppresses common WorldEdit permissions so the

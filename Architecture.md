@@ -126,6 +126,15 @@ the old runtime world, copies the staged world, removes player/runtime data,
 and then deletes the pending copy. This is deliberately a local deployment
 hook; repository source continues to exclude server world folders.
 
+`LobbySetupCommand` is the operator-facing adapter for `lobby.yml`. It
+persists main-lobby and voting-lobby world names plus spawn coordinates through
+`LobbySpawnEditor`, which confines writes to the plugin data directory, keeps
+bounded timestamped backups under `lobby/backups`, writes through a sibling
+temporary file, and restores the previous file if the complete configuration
+bundle no longer validates. A successful edit republishes
+`MapConfigurationSettings`, loads the configured lobby worlds if needed, and
+reapplies lobby/voting world rules.
+
 ## Admin Tool Safety
 
 `AdminModeService` is a session-scoped gate for player-run administrative
