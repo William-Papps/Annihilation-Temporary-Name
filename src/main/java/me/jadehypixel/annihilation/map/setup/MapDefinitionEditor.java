@@ -2,6 +2,7 @@ package me.jadehypixel.annihilation.map.setup;
 
 import me.jadehypixel.annihilation.team.TeamId;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -114,6 +115,65 @@ public final class MapDefinitionEditor {
         return new EditResult(target, backup, previous);
     }
 
+    public EditResult writeProtectedRegion(
+            String relativeMapFile,
+            String mapId,
+            String regionId,
+            Location first,
+            Location second
+    ) throws IOException, InvalidConfigurationException {
+        Location checkedFirst = Objects.requireNonNull(first, "first");
+        Location checkedSecond = Objects.requireNonNull(second, "second");
+        World firstWorld = checkedFirst.getWorld();
+        World secondWorld = checkedSecond.getWorld();
+        if (firstWorld == null || secondWorld == null
+                || !firstWorld.getName().equals(secondWorld.getName())) {
+            throw new IllegalArgumentException(
+                    "Protected-region positions must be in the same world");
+        }
+        String id = protectedRegionId(regionId);
+        YamlConfiguration yaml = readMap(relativeMapFile, mapId, firstWorld.getName());
+        String path = "protected-regions." + id;
+        yaml.set(path + ".minimum.x", Math.min(
+                checkedFirst.getBlockX(), checkedSecond.getBlockX()));
+        yaml.set(path + ".maximum.x", Math.max(
+                checkedFirst.getBlockX(), checkedSecond.getBlockX()));
+        yaml.set(path + ".minimum.y", Math.min(
+                checkedFirst.getBlockY(), checkedSecond.getBlockY()));
+        yaml.set(path + ".maximum.y", Math.max(
+                checkedFirst.getBlockY(), checkedSecond.getBlockY()));
+        yaml.set(path + ".minimum.z", Math.min(
+                checkedFirst.getBlockZ(), checkedSecond.getBlockZ()));
+        yaml.set(path + ".maximum.z", Math.max(
+                checkedFirst.getBlockZ(), checkedSecond.getBlockZ()));
+        return saveLoaded(relativeMapFile, mapId, yaml);
+    }
+
+    public EditResult removeProtectedRegion(
+            String relativeMapFile,
+            String mapId,
+            String regionId
+    ) throws IOException, InvalidConfigurationException {
+        String id = protectedRegionId(regionId);
+        Path target = resolve(relativeMapFile);
+        byte[] previous = Files.readAllBytes(target);
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.loadFromString(new String(previous, StandardCharsets.UTF_8));
+        validateMapId(yaml, mapId);
+        String path = "protected-regions." + id;
+        if (!yaml.isConfigurationSection(path)) {
+            throw new IllegalArgumentException("Unknown protected region: " + id);
+        }
+        yaml.set(path, null);
+        if (yaml.isConfigurationSection("protected-regions")
+                && yaml.getConfigurationSection("protected-regions")
+                .getKeys(false)
+                .isEmpty()) {
+            yaml.set("protected-regions", null);
+        }
+        return saveLoaded(target, mapId, previous, yaml);
+    }
+
     private static void writeAdditionalSpawn(
             YamlConfiguration yaml,
             String teamPath,
@@ -149,6 +209,54 @@ public final class MapDefinitionEditor {
         }
         additional.set(spawnSlot - 2, locationValues(location, false));
         yaml.set(teamPath + ".additional-spawns", additional);
+    }
+
+    private YamlConfiguration readMap(
+            String relativeMapFile,
+            String mapId,
+            String expectedWorld
+    ) throws IOException, InvalidConfigurationException {
+        Path target = resolve(relativeMapFile);
+        byte[] previous = Files.readAllBytes(target);
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.loadFromString(new String(previous, StandardCharsets.UTF_8));
+        validateMapId(yaml, mapId);
+        String configuredWorld = yaml.getString("world.name");
+        if (!Objects.equals(configuredWorld, expectedWorld)) {
+            throw new IllegalArgumentException(
+                    "Stand in map world '" + configuredWorld + "' to edit its protection boxes");
+        }
+        return yaml;
+    }
+
+    private EditResult saveLoaded(
+            String relativeMapFile,
+            String mapId,
+            YamlConfiguration yaml
+    ) throws IOException {
+        Path target = resolve(relativeMapFile);
+        byte[] previous = Files.readAllBytes(target);
+        return saveLoaded(target, mapId, previous, yaml);
+    }
+
+    private EditResult saveLoaded(
+            Path target,
+            String mapId,
+            byte[] previous,
+            YamlConfiguration yaml
+    ) throws IOException {
+        Path backup = createBackup(target, mapId, previous);
+        writeAtomically(target, yaml.saveToString().getBytes(StandardCharsets.UTF_8));
+        pruneBackups(mapId);
+        return new EditResult(target, backup, previous);
+    }
+
+    private static void validateMapId(YamlConfiguration yaml, String mapId) {
+        String expectedId = yaml.getString("id");
+        if (!Objects.equals(mapId, expectedId)) {
+            throw new IllegalArgumentException(
+                    "Map file ID '" + expectedId + "' does not match active map '" + mapId + "'");
+        }
     }
 
     private static Map<String, Object> pointValues(
@@ -224,6 +332,17 @@ public final class MapDefinitionEditor {
                 && Double.compare(decimal, integer) == 0
                 ? integer
                 : null;
+    }
+
+    private static String protectedRegionId(String value) {
+        String checked = Objects.requireNonNull(value, "regionId")
+                .trim()
+                .toLowerCase(Locale.ROOT);
+        if (!checked.matches("[a-z0-9_-]{1,40}")) {
+            throw new IllegalArgumentException(
+                    "Protected region IDs use 1-40 lower-case letters, digits, '_' or '-'");
+        }
+        return checked;
     }
 
     public void restore(EditResult edit) throws IOException {

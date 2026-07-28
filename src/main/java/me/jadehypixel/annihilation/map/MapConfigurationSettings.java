@@ -55,6 +55,7 @@ public record MapConfigurationSettings(
                 map.text("world.name"),
                 center,
                 List.of(MapRegion.verticalColumn(minimumX, maximumX, minimumZ, maximumZ)),
+                protectedRegions(map),
                 map.integer("maximum-build-y"),
                 teams,
                 List.of());
@@ -123,6 +124,30 @@ public record MapConfigurationSettings(
                     List.of(region)));
         }
         return teams;
+    }
+
+    private static List<MapRegion> protectedRegions(ConfigurationDocument map) {
+        Object value = map.value("protected-regions").orElse(null);
+        if (value == null) {
+            return List.of();
+        }
+        if (!(value instanceof Map<?, ?> configured)) {
+            throw new IllegalArgumentException(
+                    map.spec().path() + ":protected-regions must be a section");
+        }
+        List<MapRegion> regions = new ArrayList<>();
+        for (Object key : configured.keySet()) {
+            String id = String.valueOf(key);
+            String prefix = "protected-regions." + id + ".";
+            regions.add(new MapRegion(
+                    integer(map, prefix + "minimum.x"),
+                    integer(map, prefix + "maximum.x"),
+                    integer(map, prefix + "minimum.y"),
+                    integer(map, prefix + "maximum.y"),
+                    integer(map, prefix + "minimum.z"),
+                    integer(map, prefix + "maximum.z")));
+        }
+        return regions;
     }
 
     private static MapPoint point(ConfigurationDocument document, String path) {

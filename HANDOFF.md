@@ -25,7 +25,7 @@ or after merging a milestone.
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
-| Map package/import/validation | `codex/playtest-regressions` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, and legacy-map clone recovery implemented; repaired clone entry and WorldEdit flow require live confirmation | Coordinate map schema additions with lobby/match owner |
+| Map package/import/validation | `codex/map-protection-boxes` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, legacy-map clone recovery, and named map-wide protected cuboids implemented; live map-edit/protection playtest pending | Coordinate map schema additions with lobby/match owner |
 | Isolated boss arena, portals, rewards, and stash | `codex/boss-loot-items` | Boss-loot milestone complete: fixed boss identities, typed 37-item registry, one-choice Boss Buff shop, fixed Legendary pools/catalogue, and executable item abilities; live multiplayer verification pending | Extend through `BossFactory`, `BossItemRuntime`, and registry definitions; final boss AI/maps remain deliberately deferred |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
 | Class-item cooldown presentation | `codex/class-item-cooldown-ui` | Ability-only READY state and whole-second countdown implemented across held and rejected-activation feedback; live client check pending | Merge without changing kit mechanics or item identities |

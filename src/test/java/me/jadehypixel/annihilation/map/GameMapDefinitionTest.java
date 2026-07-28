@@ -45,6 +45,25 @@ class GameMapDefinitionTest {
     }
 
     @Test
+    void mapWideProtectedRegionsProtectWithoutTeamOwnership() {
+        GameMapDefinition map = new GameMapDefinition(
+                "test",
+                "Test",
+                "test_world",
+                new MapPoint(0, 10, 0),
+                List.of(MapRegion.verticalColumn(-10, 10, -10, 10)),
+                List.of(new MapRegion(3, 5, 60, 65, 7, 9)),
+                115,
+                List.of(team(TeamId.RED)),
+                List.of());
+
+        assertTrue(map.isProtected(4, 62, 8));
+        assertFalse(map.isProtected(6, 62, 8));
+        assertEquals(List.of(new MapRegion(3, 5, 60, 65, 7, 9)),
+                map.protectedRegions());
+    }
+
+    @Test
     void nexusPointsOfInterestAreGeneratedForConfiguredTeams() {
         GameMapDefinition siege = siege();
 

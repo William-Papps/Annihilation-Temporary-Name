@@ -84,10 +84,11 @@ commands:
     permission: annihilation.admin.reload
   annimap:
     description: Configure map anchors and manage isolated map workshops.
-    usage: /annimap <setspawn|setdefender|setrift|nexuswand|status|workshop> [arguments]
+    usage: /annimap <setspawn|setdefender|setrift|nexuswand|protect|status|workshop> [arguments]
     aliases:
       - mapsetup
       - nexuswand
+      - protectwand
       - setredspawn
       - setbluespawn
       - setyellowspawn

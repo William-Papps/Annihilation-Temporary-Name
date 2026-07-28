@@ -74,4 +74,32 @@ class MapConfigurationSettingsTest {
                 List.of(new MapPoint(-164.5D, 82.0D, -118.5D)),
                 red.spawns());
     }
+
+    @Test
+    void loadsMapWideProtectedRegions() throws Exception {
+        ConfigurationManager manager = new ConfigurationManager(
+                directory, getClass().getClassLoader(), Logger.getAnonymousLogger());
+        assertTrue(manager.initialize().successful());
+        Path mapFile = directory.resolve("maps/siege-1v1.yml");
+        YamlConfiguration operator =
+                YamlConfiguration.loadConfiguration(mapFile.toFile());
+        operator.set("protected-regions.mid.minimum.x", 2940);
+        operator.set("protected-regions.mid.maximum.x", 2942);
+        operator.set("protected-regions.mid.minimum.y", 140);
+        operator.set("protected-regions.mid.maximum.y", 142);
+        operator.set("protected-regions.mid.minimum.z", 4060);
+        operator.set("protected-regions.mid.maximum.z", 4062);
+        operator.save(mapFile.toFile());
+
+        var reload = manager.reload();
+        assertTrue(reload.successful(), () -> reload.problems().toString());
+        assertTrue(reload.problems().isEmpty(), () -> reload.problems().toString());
+        GameMapDefinition map = MapConfigurationSettings
+                .from(manager.active())
+                .activeMap();
+
+        assertTrue(map.isProtected(2941, 141, 4061));
+        assertEquals(List.of(new MapRegion(2940, 2942, 140, 142, 4060, 4062)),
+                map.protectedRegions());
+    }
 }

@@ -120,7 +120,18 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
 - The directional Scout build migrated a schema-5 runtime copy to schema 6, verified `0.26` horizontal and `0.06` upward-only bonus values on disk, initialized all 40 classes on isolated Paper 1.21.11 without failure log entries, and shut down cleanly through authenticated RCON.
 - Scout contact now follows collision geometry: full 1×1×1 blocks accept only top/bottom faces, while partial shapes such as fences retain side grappling. Retained movement momentum can no longer oppose the hook's horizontal direction, and directly overhead anchors discard horizontal drift instead of launching the player backward.
 - Paper exposes block collision boxes in block-local coordinates. The Scout adapter now translates them into world coordinates before contact-distance and face checks, repairing the live-server failure that the earlier MockBukkit geometry did not reproduce.
-- Operators can configure the active arena in game with `/annimap`: four numbered safe spawn points per team, dedicated Defender warp spawns, authored Rift Walker enemy-territory landings, and Nexus blocks selected with a tagged stick. Match start and respawn select uniformly from the team's configured spawn points. Red/Blue shorthand commands such as `/setredspawn 2`, `/setreddefspawn`, and `/setredrift` call the same editor. Changes are validated, saved atomically to the active `maps/<id>.yml`, backed up with a ten-version retention limit, and applied immediately without creating a second map store.
+- Operators can configure the active arena in game with `/annimap`: four
+  numbered safe spawn points per team, dedicated Defender warp spawns, authored
+  Rift Walker enemy-territory landings, Nexus blocks selected with a tagged
+  stick, and named map-wide protection cuboids selected with
+  `/annimap protect wand` or `/annimap protect pos1/pos2`. Match start and
+  respawn select uniformly from the team's configured spawn points. Red/Blue
+  shorthand commands such as `/setredspawn 2`, `/setreddefspawn`, and
+  `/setredrift` call the same editor. Protection boxes save through
+  `/annimap protect save <id>` and remove through
+  `/annimap protect remove <id>`. Changes are validated, saved atomically to
+  the active `maps/<id>.yml`, backed up with a ten-version retention limit, and
+  applied immediately without creating a second map store.
 - Operators can now create an entirely void two- or four-team workshop world, clone any registered map into an isolated admin copy, replace a workshop's terrain from a registered template, edit it with WorldEdit, and publish the unloaded world as an operator-owned playable map. Publication strips player data, writes the template/map registry atomically with bounded backups, validates the complete configuration candidate, and never mutates the currently running arena. Moving a Nexus with the selector translates that team's existing protection box with it. Activation is explicit and takes effect only after a clean restart.
 - Portal wands now recognize workshop drafts as first-class edit targets.
   `/portalwand class <team>` stores the complete connected Nether Portal for

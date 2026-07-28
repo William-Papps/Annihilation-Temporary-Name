@@ -376,9 +376,13 @@ public final class ConfigurationManager {
         flatten("", defaults, defaultLeaves);
         flatten("", operator, operatorLeaves);
         operatorLeaves.forEach((path, value) -> {
-            if (!defaultLeaves.containsKey(path)) {
+            if (!defaultLeaves.containsKey(path)
+                    && !knownDynamicKey(spec.path(), path)) {
                 problems.add(ConfigurationProblem.warning(spec.path(), path,
                         "Unknown key; it is retained but no runtime consumer is guaranteed"));
+                return;
+            }
+            if (!defaultLeaves.containsKey(path)) {
                 return;
             }
             Object expected = defaultLeaves.get(path);
@@ -387,6 +391,14 @@ public final class ConfigurationManager {
                         "Expected " + typeName(expected) + " but found " + typeName(value)));
             }
         });
+    }
+
+    private static boolean knownDynamicKey(String file, String path) {
+        if (!file.startsWith("maps/")) {
+            return false;
+        }
+        return path.matches(
+                "protected-regions\\.[a-z0-9_-]{1,40}\\.(minimum|maximum)\\.(x|y|z)");
     }
 
     private static boolean compatibleType(Object expected, Object actual) {

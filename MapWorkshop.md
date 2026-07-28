@@ -165,6 +165,44 @@ Use `/annimap status` to confirm which workshop or active map is receiving
 edits. Portal definitions are stored with the workshop and publication
 automatically rewrites their world references to the playable arena world.
 
+## Set protected boxes
+
+Map-wide protected boxes block normal break and place attempts in the active
+arena after the map is reloaded, published, or activated. They are useful for
+spawn structures, decorations, portal frames, or any authored area that should
+not belong to one team's base protection.
+
+Get the selector:
+
+```text
+/annimap protect wand
+```
+
+Left-click a block for pos1 and right-click a block for pos2, then save the
+inclusive cuboid:
+
+```text
+/annimap protect save <id>
+```
+
+You can also set positions from where you are standing:
+
+```text
+/annimap protect pos1
+/annimap protect pos2
+/annimap protect save <id>
+```
+
+Remove a box from the map you are standing in with:
+
+```text
+/annimap protect remove <id>
+```
+
+Protection IDs use lower-case letters, numbers, `_`, or `-`. Workshop saves
+stay in that draft until publication; active-map saves hot-reload the current
+typed map settings.
+
 ## Publish and activate
 
 Save a validated draft as an official operator-owned playable map:

@@ -12,6 +12,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -31,10 +32,13 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -44,9 +48,9 @@ import java.util.function.Supplier;
 public final class MapSetupCommand implements TabExecutor, Listener {
     public static final String PERMISSION = "annihilation.admin.mapsetup";
     private static final String ROOT_USAGE =
-            "/annimap <setspawn|setdefender|setrift|nexuswand|status|workshop> [arguments]";
+            "/annimap <setspawn|setdefender|setrift|nexuswand|protect|status|workshop> [arguments]";
     private static final List<String> SUBCOMMANDS = List.of(
-            "setspawn", "setdefender", "setrift", "nexuswand", "status",
+            "setspawn", "setdefender", "setrift", "nexuswand", "protect", "status",
             "workshop");
     private static final List<String> TEAM_NAMES = Arrays.stream(TeamId.values())
             .map(team -> team.name().toLowerCase(Locale.ROOT))
@@ -59,6 +63,8 @@ public final class MapSetupCommand implements TabExecutor, Listener {
     private final Consumer<MapConfigurationSettings> onMapActivated;
     private final MapDefinitionEditor editor;
     private final NamespacedKey nexusWandTeamKey;
+    private final NamespacedKey protectionWandKey;
+    private final Map<UUID, ProtectionSelection> protectionSelections = new HashMap<>();
     private final MapSetupTargetProvider additionalTargets;
     private final TabExecutor workshopCommands;
 
@@ -79,6 +85,7 @@ public final class MapSetupCommand implements TabExecutor, Listener {
         this.workshopCommands = workshopCommands;
         editor = new MapDefinitionEditor(checkedPlugin.getDataFolder().toPath());
         nexusWandTeamKey = new NamespacedKey(checkedPlugin, "map_setup_nexus_team");
+        protectionWandKey = new NamespacedKey(checkedPlugin, "map_setup_protection_wand");
     }
 
     public MapSetupCommand(
@@ -151,6 +158,12 @@ public final class MapSetupCommand implements TabExecutor, Listener {
         }
         if ("nexuswand".equals(subcommand)) {
             return giveNexusWand(player, tail(args));
+        }
+        if ("protectwand".equalsIgnoreCase(label)) {
+            return giveProtectionWand(player, args);
+        }
+        if ("protect".equals(subcommand)) {
+            return protect(player, tail(args));
         }
         if (args.length >= 2 && args.length <= 3) {
             Optional<TeamId> team = parseTeam(args[1]);
@@ -249,15 +262,83 @@ public final class MapSetupCommand implements TabExecutor, Listener {
         return true;
     }
 
+    private boolean protect(Player player, String[] args) {
+        if (args.length == 0) {
+            sendProtectUsage(player);
+            return true;
+        }
+        String action = args[0].toLowerCase(Locale.ROOT);
+        return switch (action) {
+            case "wand" -> args.length == 1 ? giveProtectionWand(player, new String[0])
+                    : protectUsageResult(player);
+            case "pos1" -> args.length == 1
+                    ? setProtectionPosition(player, 1, player.getLocation())
+                    : protectUsageResult(player);
+            case "pos2" -> args.length == 1
+                    ? setProtectionPosition(player, 2, player.getLocation())
+                    : protectUsageResult(player);
+            case "clear" -> args.length == 1
+                    ? clearProtectionSelection(player)
+                    : protectUsageResult(player);
+            case "save" -> args.length == 2
+                    ? saveProtection(player, args[1])
+                    : protectUsageResult(player);
+            case "remove" -> args.length == 2
+                    ? removeProtection(player, args[1])
+                    : protectUsageResult(player);
+            case "status" -> args.length == 1
+                    ? sendProtectionSelection(player)
+                    : protectUsageResult(player);
+            default -> protectUsageResult(player);
+        };
+    }
+
+    private boolean giveProtectionWand(Player player, String[] args) {
+        if (args.length != 0) {
+            player.sendMessage(Component.text(
+                    "/annimap protect wand", NamedTextColor.YELLOW));
+            return true;
+        }
+        ItemStack wand = new ItemStack(Material.GOLDEN_AXE);
+        ItemMeta meta = wand.getItemMeta();
+        meta.itemName(Component.text("Protection Box Selector", NamedTextColor.GOLD));
+        meta.lore(List.of(
+                Component.text("Left-click a block for pos1.", NamedTextColor.GRAY),
+                Component.text("Right-click a block for pos2.", NamedTextColor.GRAY),
+                Component.text("Save with /annimap protect save <id>.", NamedTextColor.GRAY),
+                Component.text("Admin map setup item", NamedTextColor.DARK_GRAY)));
+        meta.getPersistentDataContainer().set(
+                protectionWandKey,
+                PersistentDataType.BYTE,
+                (byte) 1);
+        wand.setItemMeta(meta);
+        player.getInventory().addItem(wand).values().forEach(leftover ->
+                player.getWorld().dropItemNaturally(player.getLocation(), leftover));
+        player.sendMessage(Component.text(
+                "Given Protection Box selector. Left-click pos1, right-click pos2.",
+                NamedTextColor.GREEN));
+        return true;
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onNexusWandUse(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND
-                || event.getAction() != Action.RIGHT_CLICK_BLOCK
-                || event.getClickedBlock() == null) {
+                || event.getClickedBlock() == null
+                || (event.getAction() != Action.RIGHT_CLICK_BLOCK
+                && event.getAction() != Action.LEFT_CLICK_BLOCK)) {
             return;
         }
         ItemStack item = event.getItem();
         if (item == null || !item.hasItemMeta()) {
+            return;
+        }
+        if (item.getItemMeta().getPersistentDataContainer()
+                .has(protectionWandKey, PersistentDataType.BYTE)) {
+            handleProtectionWand(event);
+            return;
+        }
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK
+                || event.getClickedBlock() == null) {
             return;
         }
         String storedTeam = item.getItemMeta().getPersistentDataContainer().get(
@@ -289,6 +370,197 @@ public final class MapSetupCommand implements TabExecutor, Listener {
                 MapAnchorType.NEXUS,
                 1,
                 block.getLocation());
+    }
+
+    private void handleProtectionWand(PlayerInteractEvent event) {
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (!player.hasPermission(PERMISSION)) {
+            player.sendMessage(Component.text(
+                    "You do not have permission to edit maps.", NamedTextColor.RED));
+            return;
+        }
+        if (!isInEditableMap(player)) {
+            sendWrongWorld(player);
+            return;
+        }
+        int index = event.getAction() == Action.LEFT_CLICK_BLOCK ? 1 : 2;
+        setProtectionPosition(player, index, event.getClickedBlock().getLocation());
+    }
+
+    private boolean setProtectionPosition(Player player, int index, Location location) {
+        if (!isInEditableMap(player)) {
+            sendWrongWorld(player);
+            return true;
+        }
+        Location checked = Objects.requireNonNull(location, "location").clone();
+        ProtectionSelection current = protectionSelections.getOrDefault(
+                player.getUniqueId(), ProtectionSelection.empty());
+        ProtectionSelection updated = index == 1
+                ? current.withFirst(checked)
+                : current.withSecond(checked);
+        protectionSelections.put(player.getUniqueId(), updated);
+        player.sendMessage(Component.text(
+                "Protection pos" + index + " set to " + formatBlock(checked) + ".",
+                NamedTextColor.GREEN));
+        if (updated.complete()) {
+            player.sendMessage(Component.text(
+                    "Selection contains " + updated.blockCount()
+                            + " blocks. Save it with /annimap protect save <id>.",
+                    NamedTextColor.GRAY));
+        }
+        return true;
+    }
+
+    private boolean clearProtectionSelection(Player player) {
+        protectionSelections.remove(player.getUniqueId());
+        player.sendMessage(Component.text(
+                "Protection selection cleared.", NamedTextColor.GREEN));
+        return true;
+    }
+
+    private boolean sendProtectionSelection(Player player) {
+        ProtectionSelection selection = protectionSelections.get(player.getUniqueId());
+        if (selection == null) {
+            player.sendMessage(Component.text(
+                    "No protection selection set.", NamedTextColor.YELLOW));
+            return true;
+        }
+        player.sendMessage(Component.text(
+                "Protection selection: pos1 " + selection.first()
+                        .map(MapSetupCommand::formatBlock).orElse("unset")
+                        + ", pos2 " + selection.second()
+                        .map(MapSetupCommand::formatBlock).orElse("unset"),
+                NamedTextColor.GOLD));
+        return true;
+    }
+
+    private boolean saveProtection(Player player, String regionId) {
+        ProtectionSelection selection = protectionSelections.get(player.getUniqueId());
+        if (selection == null || !selection.complete()) {
+            player.sendMessage(Component.text(
+                    "Set pos1 and pos2 first with /annimap protect pos1/pos2 or the protection wand.",
+                    NamedTextColor.RED));
+            return true;
+        }
+        Location first = selection.first().orElseThrow();
+        Location second = selection.second().orElseThrow();
+        if (first.getWorld() == null
+                || second.getWorld() == null
+                || !first.getWorld().getName().equals(second.getWorld().getName())) {
+            player.sendMessage(Component.text(
+                    "Protection pos1 and pos2 must be in the same map world.",
+                    NamedTextColor.RED));
+            return true;
+        }
+        Optional<ProtectionEditTarget> target = protectionTarget(first.getWorld());
+        if (target.isEmpty()) {
+            sendWrongWorld(player);
+            return true;
+        }
+        persistProtection(player, target.orElseThrow(), regionId, first, second);
+        return true;
+    }
+
+    private boolean removeProtection(Player player, String regionId) {
+        Optional<ProtectionEditTarget> target = protectionTarget(player.getWorld());
+        if (target.isEmpty()) {
+            sendWrongWorld(player);
+            return true;
+        }
+        ProtectionEditTarget checkedTarget = target.orElseThrow();
+        MapDefinitionEditor.EditResult edit;
+        try {
+            edit = editor.removeProtectedRegion(
+                    checkedTarget.relativeMapFile(),
+                    checkedTarget.mapId(),
+                    regionId);
+        } catch (IOException | InvalidConfigurationException | RuntimeException exception) {
+            player.sendMessage(Component.text(
+                    "Could not remove the protection box: " + exception.getMessage(),
+                    NamedTextColor.RED));
+            return true;
+        }
+        if (checkedTarget.workshopTarget().isPresent()) {
+            additionalTargets.afterAnchorSaved(checkedTarget.workshopTarget().orElseThrow());
+            player.sendMessage(Component.text(
+                    "Removed protection box '" + regionId + "' from "
+                            + checkedTarget.displayName() + ".",
+                    NamedTextColor.GREEN));
+            player.sendMessage(Component.text(
+                    "Backup: " + edit.backup().getFileName(),
+                    NamedTextColor.DARK_GRAY));
+            return true;
+        }
+        ConfigurationReloadResult reload = configurations.reload();
+        if (!reload.successful()) {
+            rollback(player, edit);
+            return true;
+        }
+        onMapActivated.accept(MapConfigurationSettings.from(configurations.active()));
+        player.sendMessage(Component.text(
+                "Removed protection box '" + regionId + "' from "
+                        + checkedTarget.displayName() + ".",
+                NamedTextColor.GREEN));
+        player.sendMessage(Component.text(
+                "Backup: " + edit.backup().getFileName(),
+                NamedTextColor.DARK_GRAY));
+        return true;
+    }
+
+    private void persistProtection(
+            Player player,
+            ProtectionEditTarget target,
+            String regionId,
+            Location first,
+            Location second
+    ) {
+        MapDefinitionEditor.EditResult edit;
+        try {
+            edit = editor.writeProtectedRegion(
+                    target.relativeMapFile(),
+                    target.mapId(),
+                    regionId,
+                    first,
+                    second);
+        } catch (IOException | InvalidConfigurationException | RuntimeException exception) {
+            player.sendMessage(Component.text(
+                    "Could not save the protection box: " + exception.getMessage(),
+                    NamedTextColor.RED));
+            return;
+        }
+        if (target.workshopTarget().isPresent()) {
+            additionalTargets.afterAnchorSaved(target.workshopTarget().orElseThrow());
+            protectionSaved(player, target, regionId, edit);
+            return;
+        }
+        ConfigurationReloadResult reload = configurations.reload();
+        if (!reload.successful()) {
+            rollback(player, edit);
+            return;
+        }
+        try {
+            onMapActivated.accept(MapConfigurationSettings.from(configurations.active()));
+        } catch (RuntimeException exception) {
+            rollback(player, edit);
+            return;
+        }
+        protectionSaved(player, target, regionId, edit);
+    }
+
+    private void protectionSaved(
+            Player player,
+            ProtectionEditTarget target,
+            String regionId,
+            MapDefinitionEditor.EditResult edit
+    ) {
+        player.sendMessage(Component.text(
+                "Saved protection box '" + regionId + "' for "
+                        + target.displayName() + ".",
+                NamedTextColor.GREEN));
+        player.sendMessage(Component.text(
+                "Backup: " + edit.backup().getFileName(),
+                NamedTextColor.DARK_GRAY));
     }
 
     private void persist(
@@ -449,6 +721,29 @@ public final class MapSetupCommand implements TabExecutor, Listener {
         return additionalTargets.definition(player.getWorld());
     }
 
+    private Optional<ProtectionEditTarget> protectionTarget(World world) {
+        if (world == null) {
+            return Optional.empty();
+        }
+        MapConfigurationSettings settings = currentSettings.get();
+        GameMapDefinition active = settings.activeMap();
+        if (world.getName().equals(active.worldName())) {
+            ConfigurationDocument registry = configurations.active().require("maps.yml");
+            String mapFile = registry.text("maps." + active.id() + ".file");
+            return Optional.of(new ProtectionEditTarget(
+                    active.id(),
+                    active.displayName(),
+                    mapFile,
+                    Optional.empty()));
+        }
+        return additionalTargets.target(world)
+                .map(target -> new ProtectionEditTarget(
+                        target.id(),
+                        target.displayName(),
+                        target.relativeMapFile(),
+                        Optional.of(target)));
+    }
+
     private void sendWrongWorld(Player player) {
         player.sendMessage(Component.text(
                 "Stand in active map world '"
@@ -465,6 +760,17 @@ public final class MapSetupCommand implements TabExecutor, Listener {
     private static void sendSpawnUsage(Player player, String command) {
         player.sendMessage(Component.text(
                 "/" + command + " [1|2|3|4]",
+                NamedTextColor.YELLOW));
+    }
+
+    private static boolean protectUsageResult(Player player) {
+        sendProtectUsage(player);
+        return true;
+    }
+
+    private static void sendProtectUsage(Player player) {
+        player.sendMessage(Component.text(
+                "/annimap protect <wand|pos1|pos2|save <id>|remove <id>|status|clear>",
                 NamedTextColor.YELLOW));
     }
 
@@ -525,6 +831,13 @@ public final class MapSetupCommand implements TabExecutor, Listener {
                 Locale.ROOT, "%.2f,%.2f,%.2f", point.x(), point.y(), point.z());
     }
 
+    private static String formatBlock(Location location) {
+        return location.getWorld().getName() + " "
+                + location.getBlockX() + ","
+                + location.getBlockY() + ","
+                + location.getBlockZ();
+    }
+
     private static String formatSpawns(
             List<me.jadehypixel.annihilation.map.MapPoint> spawns
     ) {
@@ -553,6 +866,9 @@ public final class MapSetupCommand implements TabExecutor, Listener {
         if ("nexuswand".equalsIgnoreCase(alias)) {
             return args.length == 1 ? matching(TEAM_NAMES, args[0]) : List.of();
         }
+        if ("protectwand".equalsIgnoreCase(alias)) {
+            return List.of();
+        }
         Optional<Shortcut> shortcut = Shortcut.fromLabel(alias);
         if (shortcut.isPresent()) {
             return shortcut.orElseThrow().type() == MapAnchorType.SPAWN
@@ -573,6 +889,10 @@ public final class MapSetupCommand implements TabExecutor, Listener {
             return matching(SUBCOMMANDS, args[0]);
         }
         if (args.length == 2 && !"status".equalsIgnoreCase(args[0])) {
+            if ("protect".equalsIgnoreCase(args[0])) {
+                return matching(List.of("wand", "pos1", "pos2", "save",
+                        "remove", "status", "clear"), args[1]);
+            }
             return matching(TEAM_NAMES, args[1]);
         }
         if (args.length == 3
@@ -585,6 +905,54 @@ public final class MapSetupCommand implements TabExecutor, Listener {
     private static List<String> matching(List<String> options, String input) {
         String prefix = input.toLowerCase(Locale.ROOT);
         return options.stream().filter(option -> option.startsWith(prefix)).toList();
+    }
+
+    private record ProtectionSelection(
+            Optional<Location> first,
+            Optional<Location> second
+    ) {
+        private ProtectionSelection {
+            first = first.map(Location::clone);
+            second = second.map(Location::clone);
+        }
+
+        private static ProtectionSelection empty() {
+            return new ProtectionSelection(Optional.empty(), Optional.empty());
+        }
+
+        private ProtectionSelection withFirst(Location location) {
+            return new ProtectionSelection(Optional.of(location), second);
+        }
+
+        private ProtectionSelection withSecond(Location location) {
+            return new ProtectionSelection(first, Optional.of(location));
+        }
+
+        private boolean complete() {
+            return first.isPresent() && second.isPresent();
+        }
+
+        private long blockCount() {
+            Location a = first.orElseThrow();
+            Location b = second.orElseThrow();
+            return ((long) Math.abs(a.getBlockX() - b.getBlockX()) + 1L)
+                    * ((long) Math.abs(a.getBlockY() - b.getBlockY()) + 1L)
+                    * ((long) Math.abs(a.getBlockZ() - b.getBlockZ()) + 1L);
+        }
+    }
+
+    private record ProtectionEditTarget(
+            String mapId,
+            String displayName,
+            String relativeMapFile,
+            Optional<MapSetupTargetProvider.Target> workshopTarget
+    ) {
+        private ProtectionEditTarget {
+            Objects.requireNonNull(mapId, "mapId");
+            Objects.requireNonNull(displayName, "displayName");
+            Objects.requireNonNull(relativeMapFile, "relativeMapFile");
+            workshopTarget = Objects.requireNonNull(workshopTarget, "workshopTarget");
+        }
     }
 
     private record Shortcut(TeamId team, MapAnchorType type) {

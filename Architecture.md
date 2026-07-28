@@ -220,7 +220,20 @@ The active Siege 1v1 arena is loaded as the dedicated `annihilation_siege_1v1` w
 
 `maps/siege-1v1.yml` contains only anchors verified from the supplied build world: the playable rectangle and center, the map-specific Y=255 cap required by its elevated terrain, Red/Blue spawn marker stacks, End Stone Nexuses, protected base regions, and the two portal-frame centers. Yellow/Green are deliberately absent because this is a 1v1 arena. `supportsFourTeamMatch()` and `missingRequiredTeams()` expose that state, and startup logs it.
 
-`GameMapBootstrap` validates every configured team rather than embedding Red/Blue constants. A missing spawn floor, non-End-Stone Nexus, missing Nexus support, mismatched world, or incompatible template fails plugin enablement clearly instead of allowing a match over void. The monolithic compatibility layer resolves spawn, Nexus, bounds, protection, arena-center, and build-cap queries through the definition. `MapPortalDefinition` also owns the active boss-pad region and material, removing the final Coastal-specific portal coordinates from runtime code. Resource nodes, shops, Ender Furnaces, Witch spawns, and locator POIs will be attached to the same contract one audited system at a time.
+`GameMapBootstrap` validates every configured team rather than embedding Red/Blue
+constants. A missing spawn floor, non-End-Stone Nexus, missing Nexus support,
+mismatched world, or incompatible template fails plugin enablement clearly
+instead of allowing a match over void. The monolithic compatibility layer
+resolves spawn, Nexus, bounds, protection, arena-center, and build-cap queries
+through the definition. `protected-regions.<id>` adds named map-wide protected
+cuboids beside the per-team base regions; `/annimap protect` writes and removes
+those cuboids in the active map or a workshop draft, and
+`GameMapDefinition.isProtected` makes the normal break/place and class-region
+checks consume both sources. `MapPortalDefinition` also owns the active
+boss-pad region and material, removing the final Coastal-specific portal
+coordinates from runtime code. Resource nodes, shops, Ender Furnaces, Witch
+spawns, and locator POIs will be attached to the same contract one audited
+system at a time.
 
 `TeamMapDefinition` now separates one to four ordinary respawn points, Defender's safe Warp destination, Rift Walker's enemy-territory landing, and the Nexus block. Existing map YAML keeps its primary `spawn`; an optional three-entry `additional-spawns` list extends it without changing the legacy field type. The packaged compatibility default is an empty list, so an operator-published replacement that reuses a bundled map ID cannot inherit coordinates from the bundled terrain. Match start and respawn request a new uniform random point independently for each player. `MapSetupCommand` is an operator-facing adapter over that same schema. It accepts either `/annimap setspawn <team> [1|2|3|4]` or short team aliases with an optional slot, validates player-position anchors against solid floor and two-block clearance, and gives a persistent-data-tagged Nexus selector stick. `MapDefinitionEditor` confines writes to the plugin data directory, backfills unset alternative slots from the primary spawn, keeps bounded timestamped backups, writes through a sibling temporary file, and rolls back if the complete configuration bundle no longer validates. A successful edit republishes `MapConfigurationSettings` immediately; world/template changes remain restart-only and are outside this command.
 

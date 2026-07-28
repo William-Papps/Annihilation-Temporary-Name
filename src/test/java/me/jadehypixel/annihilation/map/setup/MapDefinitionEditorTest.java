@@ -170,4 +170,64 @@ class MapDefinitionEditorTest {
                 Map.of("x", 10.25D, "y", 70.0D, "z", -8.75D),
                 additional.get(2));
     }
+
+    @Test
+    void writesAndRemovesNamedProtectedRegion() throws Exception {
+        Path map = directory.resolve("maps/test.yml");
+        Files.createDirectories(map.getParent());
+        Files.writeString(map, """
+                id: test
+                world:
+                  name: arena
+                """);
+        MapDefinitionEditor editor = new MapDefinitionEditor(directory);
+
+        editor.writeProtectedRegion(
+                "maps/test.yml",
+                "test",
+                "spawn_box",
+                new Location(world, 10.0D, 70.0D, -8.0D),
+                new Location(world, 4.0D, 64.0D, -2.0D));
+
+        YamlConfiguration saved =
+                YamlConfiguration.loadConfiguration(map.toFile());
+        assertEquals(4, saved.getInt("protected-regions.spawn_box.minimum.x"));
+        assertEquals(10, saved.getInt("protected-regions.spawn_box.maximum.x"));
+        assertEquals(64, saved.getInt("protected-regions.spawn_box.minimum.y"));
+        assertEquals(70, saved.getInt("protected-regions.spawn_box.maximum.y"));
+        assertEquals(-8, saved.getInt("protected-regions.spawn_box.minimum.z"));
+        assertEquals(-2, saved.getInt("protected-regions.spawn_box.maximum.z"));
+
+        editor.removeProtectedRegion("maps/test.yml", "test", "spawn_box");
+
+        YamlConfiguration removed =
+                YamlConfiguration.loadConfiguration(map.toFile());
+        assertTrue(!removed.contains("protected-regions"));
+    }
+
+    @Test
+    void rejectsProtectedRegionWrongWorldOrInvalidId() throws Exception {
+        Path map = directory.resolve("maps/test.yml");
+        Files.createDirectories(map.getParent());
+        Files.writeString(map, """
+                id: test
+                world:
+                  name: arena
+                """);
+        WorldMock other = MockBukkit.getMock().addSimpleWorld("other");
+        MapDefinitionEditor editor = new MapDefinitionEditor(directory);
+
+        assertThrows(IllegalArgumentException.class, () -> editor.writeProtectedRegion(
+                "maps/test.yml",
+                "test",
+                "bad id",
+                new Location(world, 1, 64, 1),
+                new Location(world, 2, 64, 2)));
+        assertThrows(IllegalArgumentException.class, () -> editor.writeProtectedRegion(
+                "maps/test.yml",
+                "test",
+                "safe_id",
+                new Location(world, 1, 64, 1),
+                new Location(other, 2, 64, 2)));
+    }
 }

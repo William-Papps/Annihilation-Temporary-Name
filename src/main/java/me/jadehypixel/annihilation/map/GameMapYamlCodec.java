@@ -37,9 +37,29 @@ public final class GameMapYamlCodec {
                 center,
                 List.of(MapRegion.verticalColumn(
                         minimumX, maximumX, minimumZ, maximumZ)),
+                protectedRegions(checked),
                 integer(checked, "maximum-build-y"),
                 teams(checked),
                 List.of());
+    }
+
+    private static List<MapRegion> protectedRegions(YamlConfiguration yaml) {
+        ConfigurationSection section = yaml.getConfigurationSection("protected-regions");
+        if (section == null || section.getKeys(false).isEmpty()) {
+            return List.of();
+        }
+        List<MapRegion> regions = new ArrayList<>();
+        for (String id : section.getKeys(false)) {
+            String prefix = "protected-regions." + id + ".";
+            regions.add(new MapRegion(
+                    integer(yaml, prefix + "minimum.x"),
+                    integer(yaml, prefix + "maximum.x"),
+                    integer(yaml, prefix + "minimum.y"),
+                    integer(yaml, prefix + "maximum.y"),
+                    integer(yaml, prefix + "minimum.z"),
+                    integer(yaml, prefix + "maximum.z")));
+        }
+        return regions;
     }
 
     private static List<TeamMapDefinition> teams(YamlConfiguration yaml) {

@@ -23,6 +23,7 @@ public final class GameMapDefinition {
     private final String worldName;
     private final MapPoint center;
     private final List<MapRegion> playableRegions;
+    private final List<MapRegion> protectedRegions;
     private final int maximumBuildY;
     private final Map<TeamId, TeamMapDefinition> teams;
     private final List<MapPointOfInterest> pointsOfInterest;
@@ -33,6 +34,7 @@ public final class GameMapDefinition {
             String worldName,
             MapPoint center,
             List<MapRegion> playableRegions,
+            List<MapRegion> protectedRegions,
             int maximumBuildY,
             List<TeamMapDefinition> teams,
             List<MapPointOfInterest> pointsOfInterest
@@ -46,6 +48,8 @@ public final class GameMapDefinition {
         if (this.playableRegions.isEmpty()) {
             throw new IllegalArgumentException("A game map needs at least one playable region");
         }
+        this.protectedRegions = List.copyOf(Objects.requireNonNull(
+                protectedRegions, "protectedRegions"));
         this.maximumBuildY = maximumBuildY;
 
         EnumMap<TeamId, TeamMapDefinition> indexedTeams = new EnumMap<>(TeamId.class);
@@ -76,6 +80,28 @@ public final class GameMapDefinition {
             });
         }
         this.pointsOfInterest = checkedPoints;
+    }
+
+    public GameMapDefinition(
+            String id,
+            String displayName,
+            String worldName,
+            MapPoint center,
+            List<MapRegion> playableRegions,
+            int maximumBuildY,
+            List<TeamMapDefinition> teams,
+            List<MapPointOfInterest> pointsOfInterest
+    ) {
+        this(
+                id,
+                displayName,
+                worldName,
+                center,
+                playableRegions,
+                List.of(),
+                maximumBuildY,
+                teams,
+                pointsOfInterest);
     }
 
     public String id() {
@@ -116,7 +142,12 @@ public final class GameMapDefinition {
     }
 
     public boolean isProtected(int x, int y, int z) {
-        return teams.values().stream().anyMatch(team -> team.isProtected(x, y, z));
+        return protectedRegions.stream().anyMatch(region -> region.contains(x, y, z))
+                || teams.values().stream().anyMatch(team -> team.isProtected(x, y, z));
+    }
+
+    public List<MapRegion> protectedRegions() {
+        return protectedRegions;
     }
 
     public List<MapPointOfInterest> pointsOfInterest() {
