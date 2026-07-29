@@ -280,6 +280,33 @@ public final class HostedGameService implements AutoCloseable {
         return true;
     }
 
+    /**
+     * Closes an unstarted Hosted game when none of its retained members are
+     * currently connected. Retained membership still supports reconnects
+     * while at least one player remains online.
+     */
+    public synchronized boolean closeIfNoOnlineLobbyPlayers(UUID gameId) {
+        GameInstance game = games.find(
+                        Objects.requireNonNull(gameId, "gameId"))
+                .filter(candidate ->
+                        candidate.category() == GameCategory.HOSTED)
+                .filter(candidate ->
+                        candidate.lifecycle() == GameLifecycleState.LOBBY)
+                .orElse(null);
+        if (game == null) {
+            return false;
+        }
+        boolean anyoneOnline = java.util.stream.Stream.concat(
+                        game.participants().stream(),
+                        game.spectators().stream())
+                .anyMatch(online);
+        if (anyoneOnline) {
+            return false;
+        }
+        destroy(game);
+        return true;
+    }
+
     public synchronized List<GameInstance> hostedBy(UUID hostId) {
         UUID checkedHost = Objects.requireNonNull(hostId, "hostId");
         return games.games(GameCategory.HOSTED).stream()

@@ -581,13 +581,19 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
   not yet backed by a per-game boss lifecycle, so P4+ Hosted sidebars show
   `Boss: Unavailable` (or `Not Configured` to administrators) instead of
   leaking the Public encounter.
+- Viewer-specific TAB visibility treats Public voting and the active Public
+  arena as one group, isolates every Hosted game by UUID, and isolates the
+  shared main lobby. This is a local multi-game isolation rule rather than a
+  sourced Shotbow mechanic; live proxy/client verification remains.
 
 ### Milestone 6–7 staged Hosted behavior
 
 - Hosted creation is real through the pregame boundary: confirmation clones a
   registered map into a unique disposable world, and browser access, UUID
-  whitelist, host reconnect grace, cancellation and cleanup are scoped to that
-  `GameInstance`. Drafts, creation cooldowns, reconnect deadlines and
+  whitelist, conditional host reconnect grace, cancellation and cleanup are
+  scoped to that `GameInstance`. The final pregame disconnect immediately
+  destroys the empty instance; grace applies only while another retained
+  member remains online. Drafts, creation cooldowns, reconnect deadlines and
   whitelists are process-local; a restart deliberately cleans disposable
   lobbies rather than attempting unsafe partial recovery.
 - Hosted pregame staging clones the configured `VotingLobby` terrain and uses

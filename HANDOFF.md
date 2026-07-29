@@ -30,8 +30,8 @@ lifecycle, root configuration version 10 and one-click deployment changes.
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
-| Instance-scoped sidebar | `codex/multi-game-m1` | Shotbow-inspired retained sessions, five contexts, per-game targeted refresh, authoritative Public boss display and configured public address implemented; live visual check pending | Extend `scoreboard/` records/renderers and publish instance events; connect Hosted boss status only through a real per-game lifecycle |
-| Multi-game instance migration | `codex/multi-game-m1` | Milestones 1–8 plus playable Hosted runtime, isolated pregame/arena/boss world ownership, live GUI rebinding and empty-lobby cleanup implemented and automated-test validated | Live two-Hosted-game Paper playtest; coordinate high-conflict plugin bootstrap edits |
+| Instance-scoped sidebar and TAB | `codex/multi-game-m1` | Retained five-context sidebars plus route/instance-scoped viewer TAB visibility implemented; Yellow/Green team metadata no longer aborts scoreboard creation; live visual check pending | Extend `scoreboard/` records/renderers and `presentation/playerlist/`; connect Hosted boss status only through a real per-game lifecycle |
+| Multi-game instance migration | `codex/multi-game-m1` | Milestones 1–8 plus playable Hosted runtime, isolated worlds, clean `/lobby`, one-click rule refresh, authoritative Public readiness and final-disconnect pregame cleanup implemented | Live two-Hosted-game Paper playtest; coordinate high-conflict plugin bootstrap edits |
 | Map package/import/validation | `codex/map-protection-boxes` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, legacy-map clone recovery, and named map-wide full-height protection footprints implemented; live map-edit/protection playtest pending | Coordinate map schema additions with lobby/match owner |
 | Isolated boss arena, portals, rewards, and stash | `codex/boss-loot-items` | Boss-loot milestone complete: fixed boss identities, typed 37-item registry, one-choice Boss Buff shop, fixed Legendary pools/catalogue, and executable item abilities; live multiplayer verification pending | Extend through `BossFactory`, `BossItemRuntime`, and registry definitions; final boss AI/maps remain deliberately deferred |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
@@ -50,6 +50,22 @@ lifecycle, root configuration version 10 and one-click deployment changes.
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
 ## Recently completed
+
+- Fixed the live sidebar/team exception that aborted join, Hosted modifier and
+  `/lobby` handlers when Yellow/Green metadata was copied. TAB now lists only
+  the same main-lobby/Public/Hosted scope, with Public voting and arena grouped
+  together. `/lobby` clears match/class/combat ownership before returning to
+  main lobby. Public readiness honors `start.minimum-per-team` against online
+  instance assignments, so the local Red/Blue match starts at one player each.
+  Hosted rule refresh publishes on the first click, and an empty unstarted
+  Hosted game is destroyed after its final disconnect rather than leaving
+  stale Blaze Rod controls. The warning-enabled clean composite build passes
+  959 plugin tests (957 passing and the two existing Builder skips), all 62
+  anticheat tests, and all 12 Discord tests. The 12,395,238-byte plugin JAR has
+  SHA-256
+  `758AB08DD0051E98B43956D6167606CE17CA92BC9AAB679A967B9313C1C5CBE0`.
+  Live multi-client TAB/sidebar, two-player start, Hosted cleanup and repeated
+  `/lobby` checks remain.
 
 - The Annihilation sidebar now has one retained session per viewer and exact
   main-lobby, voting/team-selection, active and spectating layouts. It renders

@@ -99,6 +99,13 @@ spectating views. Match state changes target the owning instance; one shared
 task touches only sessions currently displaying an absolute boss cooldown.
 The address is never inferred from a bind or backend address.
 
+`PlayerListVisibilityService` owns viewer-specific Paper TAB-list visibility.
+It resolves every player through `PlayerRoutingService` and the authoritative
+instance registry, coalesces same-tick route changes, and lists only players in
+the same scope. Main lobby is isolated; Public voting and its active arena
+share one Public scope; every Hosted game has its own UUID scope. The service
+uses `listPlayer`/`unlistPlayer`, so it does not hide same-world entities.
+
 ## Hosted creation and staging boundary
 
 `HostedGameDraftService` owns one short-lived draft per host. Map and
@@ -124,8 +131,9 @@ clone non-combat and immutable; `HostedLobbyProtectionListener` also keeps the
 already-provisioned arena immutable before start. `/lobby` releases all domain
 ownership before routing the player to the shared main lobby. If that explicit
 leave empties an unstarted Hosted lobby, cancellation immediately unloads and
-deletes its auxiliary and arena worlds. Disconnects retain membership for the
-existing reconnect-grace policy.
+deletes its auxiliary and arena worlds. A disconnect retains membership only
+while another member remains online; the final disconnect immediately destroys
+an unstarted lobby, preventing stale host controls on reconnect.
 
 `HostedGuiSessionRegistry` owns one explicit open-inventory session per
 viewer, including GUI type, game/draft scope, page/filter state, rendered
@@ -200,6 +208,12 @@ voting, late-join staging, active play and spectating. `PublicVotingService`
 owns the single next-game ballot unlocked at Public Phase 3; the browser reads
 that session through an immutable external-entry projection, so map voting and
 active-game staging never share state.
+
+Public countdown readiness is calculated from the Public `GameInstance` team
+assignments and currently-online UUIDs, not the server's shared Bukkit
+scoreboard. `lobby.yml` supplies the validated minimum per configured team and
+defaults to one, allowing the local two-team test map to begin with one Red and
+one Blue player.
 
 `PublicGameJoinService` owns late-join team/class staging and one-use admission.
 It withholds the class loadout until both selections validate. Ordinary

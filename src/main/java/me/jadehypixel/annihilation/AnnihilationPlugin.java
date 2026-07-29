@@ -83,6 +83,7 @@ import me.jadehypixel.annihilation.game.GamePhase;
 import me.jadehypixel.annihilation.game.GlobalGameplaySettings;
 import me.jadehypixel.annihilation.game.EnchantingLevelCharge;
 import me.jadehypixel.annihilation.game.NexusTarget;
+import me.jadehypixel.annihilation.game.PublicGameReadiness;
 import me.jadehypixel.annihilation.game.WorldEnvironmentPolicy;
 import me.jadehypixel.annihilation.game.WorldEnvironmentSettings;
 import me.jadehypixel.annihilation.game.instance.GameCategory;
@@ -175,6 +176,8 @@ import me.jadehypixel.annihilation.rank.RankService;
 import me.jadehypixel.annihilation.rank.RankUpPresentationListener;
 import me.jadehypixel.annihilation.rank.RankXpService;
 import me.jadehypixel.annihilation.rank.RankXpDataField;
+import me.jadehypixel.annihilation.presentation.playerlist.PlayerListScope;
+import me.jadehypixel.annihilation.presentation.playerlist.PlayerListVisibilityService;
 import me.jadehypixel.annihilation.scoreboard.AnnihilationScoreboardService;
 import me.jadehypixel.annihilation.scoreboard.BossScoreboardView;
 import me.jadehypixel.annihilation.scoreboard.ScoreboardContext;
@@ -428,7 +431,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private volatile ScoreboardSettings scoreboardSettings;
     private AnnihilationScoreboardService scoreboardService;
     private final PlayerRoutingService playerRoutes =
-            new PlayerRoutingService();
+            new PlayerRoutingService(this::playerRouteChanged);
+    private PlayerListVisibilityService playerListVisibility;
     private final PublicVotingService publicVoting =
             new PublicVotingService();
     private final SpawnProtectionService spawnProtection =
@@ -1198,6 +1202,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     @Override
     public void onDisable() {
         if (!runtimeInitialized) {
+            if (playerListVisibility != null) {
+                playerListVisibility.close();
+                playerListVisibility = null;
+            }
             if (scoreboardService != null) {
                 scoreboardService.close();
                 scoreboardService = null;
@@ -1264,6 +1272,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             stashGui.close();
         }
         endRoundToLobby(false);
+        if (playerListVisibility != null) {
+            playerListVisibility.close();
+            playerListVisibility = null;
+        }
         if (scoreboardService != null) {
             scoreboardService.close();
             scoreboardService = null;
@@ -1573,6 +1585,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 () -> scoreboardSettings,
                 () -> serverPresentationSettings,
                 this::copyPluginTeams);
+        playerListVisibility = new PlayerListVisibilityService(
+                this, this::playerListScope);
     }
 
     private void openGameBrowser(Player player) {
@@ -2397,31 +2411,48 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private boolean handleLobby(Player player) {
+        UUID playerId = player.getUniqueId();
         GameInstance leavingGame = gameInstances.findByPlayer(
-                player.getUniqueId()).orElse(null);
-        Set<UUID> queueScopes = teamQueues.position(player.getUniqueId())
+                playerId).orElse(null);
+        Set<UUID> queueScopes = teamQueues.position(playerId)
                 .map(position -> Set.of(position.scopeId()))
                 .orElse(Set.of());
-        teamQueues.remove(player.getUniqueId());
-        gameInstances.findByPlayer(player.getUniqueId())
+        player.closeInventory();
+        if (classFramework != null) {
+            classFramework.players().deactivate(
+                    playerId, UnequipReason.ROUND_END);
+        }
+        teamQueues.remove(playerId);
+        gameInstances.findByPlayer(playerId)
                 .ifPresent(game ->
-                        game.rejoins().remove(player.getUniqueId()));
-        publicJoins.cancel(player.getUniqueId());
-        publicVoting.leave(player.getUniqueId());
-        spawnProtection.revoke(player.getUniqueId());
+                        game.rejoins().remove(playerId));
+        publicJoins.cancel(playerId);
+        publicVoting.leave(playerId);
+        spawnProtection.revoke(playerId);
+        combatTaggedUntil.remove(playerId);
         removeFromTeams(player);
         boolean closedEmptyHostedLobby = false;
         if (leavingGame != null
                 && leavingGame.category() == GameCategory.HOSTED) {
-            closedEmptyHostedLobby =
-                    hostedGames.closeIfEmptyLobby(leavingGame.id());
-            if (!closedEmptyHostedLobby) {
-                hostedUiChanged(leavingGame);
+            try {
+                closedEmptyHostedLobby =
+                        hostedGames.closeIfEmptyLobby(leavingGame.id());
+                if (!closedEmptyHostedLobby) {
+                    hostedUiChanged(leavingGame);
+                }
+            } catch (RuntimeException failure) {
+                getLogger().log(
+                        Level.SEVERE,
+                        "Could not clean empty Hosted game "
+                                + leavingGame.displayId()
+                                + " after " + player.getName()
+                                + " used /lobby",
+                        failure);
             }
         }
-        mapVotes.remove(player.getUniqueId());
+        mapVotes.remove(playerId);
         playerRoutes.transition(
-                player.getUniqueId(), PlayerRoute.mainLobby());
+                playerId, PlayerRoute.mainLobby());
         teleport(player, lobbySpawn());
         giveLobbyItems(player);
         player.sendMessage(Component.text("You returned to the lobby.", NamedTextColor.GRAY));
@@ -3195,12 +3226,12 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         player.sendMessage(Component.text(message, NamedTextColor.RED));
     }
 
-    private static String scoreboardTeamName(TeamId team) {
+    static String scoreboardTeamName(TeamId team) {
         return switch (Objects.requireNonNull(team, "team")) {
             case RED -> RED_TEAM;
             case BLUE -> BLUE_TEAM;
-            case YELLOW, GREEN -> throw new IllegalArgumentException(
-                    "The current Public map supports Red and Blue only");
+            case YELLOW -> "annihilation_yellow";
+            case GREEN -> "annihilation_green";
         };
     }
 
@@ -4667,7 +4698,22 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             if (assignedGame != null
                     && assignedGame.category()
                     == GameCategory.HOSTED) {
-                hostedUiChanged(assignedGame);
+                try {
+                    boolean closed = assignedGame.lifecycle()
+                            == GameLifecycleState.LOBBY
+                            && hostedGames.closeIfNoOnlineLobbyPlayers(
+                            assignedGame.id());
+                    if (!closed) {
+                        hostedUiChanged(assignedGame);
+                    }
+                } catch (RuntimeException failure) {
+                    getLogger().log(
+                            Level.SEVERE,
+                            "Could not clean empty Hosted game "
+                                    + assignedGame.displayId()
+                                    + " after its final player disconnected",
+                            failure);
+                }
             }
             updateSidebar();
         });
@@ -7250,7 +7296,14 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private boolean teamsReady() {
-        return countOnlinePlayersOnTeam(RED_TEAM) > 0 && countOnlinePlayersOnTeam(BLUE_TEAM) > 0;
+        return publicGame != null
+                && PublicGameReadiness.teamsReady(
+                publicGame,
+                gameplaySettings.minimumPlayersPerTeam(),
+                playerId -> {
+                    Player player = Bukkit.getPlayer(playerId);
+                    return player != null && player.isOnline();
+                });
     }
 
     private void startGame() {
@@ -7929,6 +7982,54 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         if (scoreboardService != null) {
             scoreboardService.refreshContext(ScoreboardContext.MAIN_LOBBY);
         }
+    }
+
+    private void playerRouteChanged(UUID playerId) {
+        if (playerListVisibility != null
+                && Bukkit.isPrimaryThread()
+                && isEnabled()) {
+            playerListVisibility.requestRefresh();
+        }
+    }
+
+    private PlayerListScope playerListScope(Player player) {
+        Optional<PlayerRoute> route = playerRoutes.route(
+                player.getUniqueId());
+        if (route.filter(candidate -> candidate.context()
+                == PlayerContext.MAIN_LOBBY).isPresent()) {
+            return PlayerListScope.mainLobby();
+        }
+        if (route.isPresent()) {
+            PlayerRoute current = route.orElseThrow();
+            Optional<GameInstance> targeted = current.targetId()
+                    .flatMap(gameInstances::find);
+            if (targeted.isPresent()) {
+                GameInstance game = targeted.orElseThrow();
+                return game.category() == GameCategory.PUBLIC
+                        ? PlayerListScope.publicGame()
+                        : PlayerListScope.hostedGame(game.id());
+            }
+            if (current.context() == PlayerContext.PUBLIC_VOTING) {
+                return PlayerListScope.publicGame();
+            }
+        }
+        Optional<GameInstance> assigned = gameInstances.findByPlayer(
+                player.getUniqueId());
+        if (assigned.isPresent()) {
+            GameInstance game = assigned.orElseThrow();
+            return game.category() == GameCategory.PUBLIC
+                    ? PlayerListScope.publicGame()
+                    : PlayerListScope.hostedGame(game.id());
+        }
+        if (isInLobbyWorld(player)) {
+            return PlayerListScope.mainLobby();
+        }
+        if (shouldShowVotingSidebar(player)
+                || mapSettings.activeMap().worldName().equals(
+                player.getWorld().getName())) {
+            return PlayerListScope.publicGame();
+        }
+        return PlayerListScope.otherWorld(player.getWorld().getUID());
     }
 
     private SidebarView sidebarView(Player player) {

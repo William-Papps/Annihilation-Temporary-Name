@@ -285,6 +285,31 @@ class HostedGameServiceTest {
         assertFalse(game.whitelist().contains(invited));
     }
 
+    @Test
+    void closesLobbyAsSoonAsItsLastOnlineMemberDisconnects() {
+        Harness harness = new Harness();
+        UUID host = UUID.randomUUID();
+        GameInstance game = harness.create(host);
+
+        assertTrue(harness.service.closeIfNoOnlineLobbyPlayers(game.id()));
+        assertTrue(harness.games.find(game.id()).isEmpty());
+        assertEquals(List.of(game.id()), harness.cleaned);
+        assertEquals(List.of(game.id()), harness.destroyed);
+    }
+
+    @Test
+    void keepsLobbyWhileAnyRetainedMemberIsOnline() {
+        Harness harness = new Harness();
+        UUID host = UUID.randomUUID();
+        GameInstance game = harness.create(host);
+        harness.online.add(host);
+
+        assertFalse(harness.service.closeIfNoOnlineLobbyPlayers(game.id()));
+        assertTrue(harness.games.find(game.id()).isPresent());
+        assertTrue(harness.cleaned.isEmpty());
+        assertTrue(harness.destroyed.isEmpty());
+    }
+
     private static final class Harness {
         private final MutableClock clock = new MutableClock();
         private final GameInstanceManager games =

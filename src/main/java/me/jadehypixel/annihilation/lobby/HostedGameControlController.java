@@ -418,8 +418,8 @@ public final class HostedGameControlController implements Listener {
                 || result == HostedGameRuleService.ChangeResult.ADDED
                 || result == HostedGameRuleService.ChangeResult.REMOVED
                 || result == HostedGameRuleService.ChangeResult.CONFIRMED) {
-            changed.run();
             publish(game, HostedGameStateChangeType.FULL_REFRESH, host);
+            changed.run();
             return;
         }
         host.sendActionBar(Component.text(

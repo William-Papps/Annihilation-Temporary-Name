@@ -66,7 +66,9 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   team-selection, active and spectating contexts from the owning
   `GameInstance`; phase and Nexus changes refresh only that game's viewers,
   and one shared one-second task updates visible authoritative boss
-  cooldowns. The permanent configured public address is
+  cooldowns. Viewer-specific TAB lists isolate the main lobby and every Hosted
+  game while treating Public voting and the active Public arena as one player
+  group. The permanent configured public address is
   `play.anniheaven.net` and no networking value is inferred. Phase 3 now opens
   exactly one next-game ballot while the active match continues. Ongoing-game
   entry uses explicit team/class staging, phase-aware cutoffs, one-use loadout
@@ -89,11 +91,14 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   is reused by another match. The host is a normal participant and receives Hosted team/class
   selectors alongside instance-scoped controls for visibility, invitations
   and confirmed cancellation. Reconnect grace preserves an unstarted lobby
-  for five minutes before safe cleanup.
+  only while another member remains online; the final disconnect destroys the
+  empty pregame instance immediately.
   `/lobby` fully releases the player's match membership, team, rejoin and
-  staging state. An unstarted Hosted lobby closes and destroys its worlds as
-  soon as its final member explicitly leaves; disconnects still use the
-  configured host reconnect grace. Every Hosted inventory now uses an explicit lifecycle-managed GUI session.
+  staging state, active class and combat tag before returning them to the main
+  lobby, so the player can enter another game cleanly. An unstarted Hosted
+  lobby closes and destroys its worlds as soon as its final member leaves or
+  disconnects. Every Hosted inventory now uses an explicit lifecycle-managed
+  GUI session.
   Map/visibility choices, review values, rules, Nexus HP, modifiers, kit bans,
   captain progress, whitelist/team summaries, team readiness and `/games`
   entries update in the already-open inventory. Stable holder matching handles
@@ -101,6 +106,9 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   the client after each render. Same-tick changes are
   coalesced, unrelated instances are not scanned, and monotonic draft/game
   revisions reject stale clicks before they can mutate authority state.
+  Successful Hosted rule changes publish their refreshed state before
+  presentation callbacks, so a modifier selection takes effect on the first
+  click.
   Hosts can now configure validated per-instance Nexus HP, temporary all-kit
   access, host or team-captain global bans, bans per team, late joining, and
   both initial modifier definitions. Teams/captains and bans are authority-

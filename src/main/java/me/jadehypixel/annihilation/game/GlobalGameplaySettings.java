@@ -12,6 +12,7 @@ import java.util.Objects;
 /** Typed settings still consumed by the legacy match adapter during incremental extraction. */
 public record GlobalGameplaySettings(
         int lobbyCapacity,
+        int minimumPlayersPerTeam,
         int maximumNexusHealth,
         Material activeNexusMaterial,
         Material destroyedNexusMaterial,
@@ -64,6 +65,7 @@ public record GlobalGameplaySettings(
         String powers = boss + "powers.";
         return new GlobalGameplaySettings(
                 lobby.integer("capacity"),
+                lobby.integer("start.minimum-per-team"),
                 nexus.integer("maximum-health"),
                 material(nexus, "blocks.active"),
                 material(nexus, "blocks.destroyed"),
