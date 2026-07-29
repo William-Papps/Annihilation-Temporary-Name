@@ -33,8 +33,8 @@ public final class HostedGuiSessionRegistry {
         HostedGuiSession session = byViewer.get(
                 Objects.requireNonNull(viewerId, "viewerId"));
         if (session != null
-                && session.inventory() == Objects.requireNonNull(
-                inventory, "inventory")) {
+                && session.matches(Objects.requireNonNull(
+                inventory, "inventory"))) {
             byViewer.remove(viewerId);
         }
     }

@@ -90,4 +90,33 @@ class GameInstanceManagerTest {
         assertTrue(visibilityChanged > joined);
         assertTrue(game.uiRevision() > visibilityChanged);
     }
+
+    @Test
+    void allHostedWorldsResolveToExactlyOneOwningGame() {
+        UUID hostId = UUID.randomUUID();
+        GameInstanceManager games = new GameInstanceManager();
+        GameInstance game = games.register(
+                GameInstance.builder(GameCategory.HOSTED)
+                        .displayId("isolated-worlds")
+                        .mapTemplateId("siege-1v1")
+                        .worldId("anni_siege_game")
+                        .stagingWorldId("anni_lobby_game")
+                        .bossWorldId("anni_boss_game")
+                        .hostId(hostId)
+                        .lifecycle(GameLifecycleState.LOBBY)
+                        .build());
+
+        assertEquals(game, games.findByWorld(
+                "anni_siege_game").orElseThrow());
+        assertEquals(game, games.findByWorld(
+                "anni_lobby_game").orElseThrow());
+        assertEquals(game, games.findByWorld(
+                "anni_boss_game").orElseThrow());
+
+        games.remove(game.id());
+
+        assertTrue(games.findByWorld("anni_siege_game").isEmpty());
+        assertTrue(games.findByWorld("anni_lobby_game").isEmpty());
+        assertTrue(games.findByWorld("anni_boss_game").isEmpty());
+    }
 }

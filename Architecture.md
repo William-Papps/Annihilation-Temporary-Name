@@ -62,10 +62,14 @@ world, and only then removes registry indexes. Cleanup refusal therefore
 cannot silently orphan a registered live world.
 
 The current Public adapter receives a unique `anni_<map>_<game>` clone and
-replaces it after a completed match. Hosted pregame lobbies use the same
-transactional clone boundary. A Hosted match continues using its own clone
-through gameplay, then routes its players out and destroys only that clone
-after the terminal presentation callback.
+replaces it after a completed match. A Hosted aggregate owns three disjoint
+world identities: `anni_lobby_<game>`, `anni_<map>_<game>` and
+`anni_boss_<game>`. `HostedAuxiliaryWorldManager` snapshots the configured
+pregame and authored boss sources once, installs player-data-free disposable
+clones, and unloads before bounded deletion. Boss cloning activates when the
+configured source exists; it never falls back to the Public boss world.
+Provisioning and every terminal path roll back or destroy the whole Hosted
+world set rather than only its arena.
 
 The complete audit, invariants and milestone boundaries are in
 `MultiGameArchitecture.md`.
@@ -108,25 +112,28 @@ stored host UUID matches the sender.
 
 `HostedGameControlController`, `HostedGameCommand` and `HostedLobbyItems`
 provide GUI, command and protected-item adapters over that service.
-Hosted `LOBBY` participants physically stage at the configured `VotingLobby`
-spawn. `PlayerRoutingService` and `GameInstanceManager` retain their Hosted
-game UUID, so shared-world proximity cannot merge teams, class selections,
-sidebars, controls or Public voting counts. The general lobby policies keep
-the shared world non-combat and immutable; `HostedLobbyProtectionListener`
-also keeps each already-provisioned arena immutable before start. Cancellation
-first routes online members to the main lobby and releases all ownership, then
-unloads and deletes only that disposable arena.
+Hosted `LOBBY` participants physically stage at the configured voting
+coordinates inside their game's unique pregame clone.
+`PlayerRoutingService` and `GameInstanceManager` index the arena, pregame and
+boss world IDs to the same Hosted aggregate. Lobby policies keep each staging
+clone non-combat and immutable; `HostedLobbyProtectionListener` also keeps the
+already-provisioned arena immutable before start. `/lobby` releases all domain
+ownership before routing the player to the shared main lobby. If that explicit
+leave empties an unstarted Hosted lobby, cancellation immediately unloads and
+deletes its auxiliary and arena worlds. Disconnects retain membership for the
+existing reconnect-grace policy.
 
 `HostedGuiSessionRegistry` owns one explicit open-inventory session per
 viewer, including GUI type, game/draft scope, page/filter state, rendered
-revision, timestamps and the exact inventory identity. Close and quit events
+revision, timestamps and the stable custom-holder identity. Close and quit events
 remove sessions. `HostedGameUiUpdateService` receives typed revisioned changes,
 coalesces changes by scope within one server tick and refreshes only affected
 sessions on the primary thread. Browser sessions observe game changes through
 their viewer-authorized directory projection; draft sessions never receive
-unrelated game changes. Render callbacks mutate the existing top inventory,
-preserving the cursor, bottom inventory and current page without close/reopen
-flicker. Failed refreshes log viewer/type/scope and receive one safe full-
+unrelated game changes. Render callbacks bind Paper's current wrapper, mutate
+the existing top inventory, preserve the cursor, bottom inventory and current
+page without close/reopen flicker, and synchronize the result to the client.
+Failed refreshes log viewer/type/scope and receive one safe full-
 refresh attempt.
 
 `GameInstance.uiRevision` and the existing draft revision are monotonic stale-

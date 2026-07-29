@@ -7,6 +7,7 @@ import me.jadehypixel.annihilation.game.instance.GameLifecycleState;
 import me.jadehypixel.annihilation.game.instance.GameTaskScope;
 import me.jadehypixel.annihilation.game.instance.GameVisibility;
 import me.jadehypixel.annihilation.map.GameWorldManager;
+import me.jadehypixel.annihilation.map.HostedAuxiliaryWorldManager;
 import me.jadehypixel.annihilation.map.MapTemplate;
 import me.jadehypixel.annihilation.map.MapTemplateRegistry;
 
@@ -130,6 +131,10 @@ public final class HostedGameService implements AutoCloseable {
                 .displayId(displayId)
                 .mapTemplateId(map.id())
                 .worldId(GameWorldManager.worldIdFor(map.id(), gameId))
+                .stagingWorldId(
+                        HostedAuxiliaryWorldManager.worldIdFor(gameId))
+                .bossWorldId(
+                        HostedAuxiliaryWorldManager.bossWorldIdFor(gameId))
                 .hostId(checkedHost)
                 .visibility(draft.visibility())
                 .configuredTeams(map.definition().teams().keySet())
@@ -252,6 +257,27 @@ public final class HostedGameService implements AutoCloseable {
 
     public synchronized void leaveLobby(UUID playerId) {
         games.releasePlayer(Objects.requireNonNull(playerId, "playerId"));
+    }
+
+    /**
+     * Closes an unstarted Hosted game after its final member explicitly
+     * leaves. Disconnects remain governed by host reconnect grace.
+     */
+    public synchronized boolean closeIfEmptyLobby(UUID gameId) {
+        GameInstance game = games.find(
+                Objects.requireNonNull(gameId, "gameId"))
+                .filter(candidate ->
+                        candidate.category() == GameCategory.HOSTED)
+                .filter(candidate ->
+                        candidate.lifecycle() == GameLifecycleState.LOBBY)
+                .orElse(null);
+        if (game == null
+                || !game.participants().isEmpty()
+                || !game.spectators().isEmpty()) {
+            return false;
+        }
+        destroy(game);
+        return true;
     }
 
     public synchronized List<GameInstance> hostedBy(UUID hostId) {

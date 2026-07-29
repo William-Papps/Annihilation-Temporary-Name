@@ -2,6 +2,7 @@ package me.jadehypixel.annihilation.lobby.hostedui;
 
 import org.bukkit.Bukkit;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,7 @@ import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HostedGameUiUpdateServiceTest {
     private ServerMock server;
@@ -114,6 +116,40 @@ class HostedGameUiUpdateServiceTest {
 
         assertEquals(0, refreshes.get());
         assertEquals(0, sessions.size());
+    }
+
+    @Test
+    void sessionRebindsPaperWrappersWithTheSameMenuHolder() {
+        TestHolder holder = new TestHolder();
+        Inventory original = Bukkit.createInventory(holder, 9);
+        holder.inventory = original;
+        Inventory paperWrapper = Bukkit.createInventory(holder, 9);
+        HostedGuiSession session = new HostedGuiSession(
+                UUID.randomUUID(),
+                HostedGuiType.HOST_CONTROLS,
+                HostedGuiScope.game(UUID.randomUUID()),
+                original,
+                0,
+                null,
+                "",
+                1L,
+                Instant.EPOCH,
+                (ignored, refresh) -> {
+                });
+
+        assertTrue(session.matches(paperWrapper));
+        session.bindInventory(paperWrapper);
+
+        assertSame(paperWrapper, session.inventory());
+    }
+
+    private static final class TestHolder implements InventoryHolder {
+        private Inventory inventory;
+
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
     }
 
     private HostedGuiSession track(

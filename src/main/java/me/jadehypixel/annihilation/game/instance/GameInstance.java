@@ -54,6 +54,8 @@ public final class GameInstance implements AutoCloseable {
     private final GameRewardPolicy rewardPolicy;
     private final String mapTemplateId;
     private final String worldId;
+    private final String stagingWorldId;
+    private final String bossWorldId;
     private final UUID hostId;
     private final GamePhaseState phases;
     private final GameTeamState teams;
@@ -84,6 +86,22 @@ public final class GameInstance implements AutoCloseable {
         rewardPolicy = GameRewardPolicy.forCategory(category);
         mapTemplateId = requireId(builder.mapTemplateId, "mapTemplateId");
         worldId = requireId(builder.worldId, "worldId");
+        stagingWorldId = builder.stagingWorldId == null
+                ? null
+                : requireId(builder.stagingWorldId, "stagingWorldId");
+        bossWorldId = builder.bossWorldId == null
+                ? null
+                : requireId(builder.bossWorldId, "bossWorldId");
+        if (worldId.equals(stagingWorldId)) {
+            throw new IllegalArgumentException(
+                    "Arena and staging worlds must be different");
+        }
+        if (bossWorldId != null
+                && (worldId.equals(bossWorldId)
+                || Objects.equals(stagingWorldId, bossWorldId))) {
+            throw new IllegalArgumentException(
+                    "Arena, staging and boss worlds must be different");
+        }
         hostId = builder.hostId;
         visibility = Objects.requireNonNull(builder.visibility, "visibility");
         phases = Objects.requireNonNull(builder.phases, "phases");
@@ -137,6 +155,14 @@ public final class GameInstance implements AutoCloseable {
 
     public String worldId() {
         return worldId;
+    }
+
+    public Optional<String> stagingWorldId() {
+        return Optional.ofNullable(stagingWorldId);
+    }
+
+    public Optional<String> bossWorldId() {
+        return Optional.ofNullable(bossWorldId);
     }
 
     public Optional<UUID> hostId() {
@@ -399,6 +425,8 @@ public final class GameInstance implements AutoCloseable {
         private String displayId;
         private String mapTemplateId;
         private String worldId;
+        private String stagingWorldId;
+        private String bossWorldId;
         private UUID hostId;
         private GameVisibility visibility = GameVisibility.PUBLIC;
         private GamePhaseState phases = new GamePhaseState();
@@ -434,6 +462,16 @@ public final class GameInstance implements AutoCloseable {
 
         public Builder worldId(String worldId) {
             this.worldId = worldId;
+            return this;
+        }
+
+        public Builder stagingWorldId(String stagingWorldId) {
+            this.stagingWorldId = stagingWorldId;
+            return this;
+        }
+
+        public Builder bossWorldId(String bossWorldId) {
+            this.bossWorldId = bossWorldId;
             return this;
         }
 

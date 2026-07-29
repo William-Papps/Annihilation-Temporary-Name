@@ -2,6 +2,7 @@ package me.jadehypixel.annihilation.lobby.hostedui;
 
 import me.jadehypixel.annihilation.team.TeamId;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -13,7 +14,8 @@ public final class HostedGuiSession {
     private final UUID viewerId;
     private final HostedGuiType guiType;
     private final HostedGuiScope scope;
-    private final Inventory inventory;
+    private final InventoryHolder inventoryHolder;
+    private Inventory inventory;
     private final RefreshHandler refreshHandler;
     private final Instant openedAt;
     private int page;
@@ -38,6 +40,7 @@ public final class HostedGuiSession {
         this.guiType = Objects.requireNonNull(guiType, "guiType");
         this.scope = Objects.requireNonNull(scope, "scope");
         this.inventory = Objects.requireNonNull(inventory, "inventory");
+        this.inventoryHolder = inventory.getHolder();
         if (page < 0) {
             throw new IllegalArgumentException("page cannot be negative");
         }
@@ -69,6 +72,29 @@ public final class HostedGuiSession {
 
     public Inventory inventory() {
         return inventory;
+    }
+
+    /**
+     * Matches Paper inventory wrappers by their stable menu holder.
+     * Holder-less test or legacy inventories fall back to object identity.
+     */
+    public boolean matches(Inventory candidate) {
+        if (candidate == null) {
+            return false;
+        }
+        return inventory == candidate
+                || inventoryHolder != null
+                && candidate.getHolder() == inventoryHolder;
+    }
+
+    public void bindInventory(Inventory inventory) {
+        Inventory checked = Objects.requireNonNull(
+                inventory, "inventory");
+        if (!matches(checked)) {
+            throw new IllegalArgumentException(
+                    "Inventory does not belong to this Hosted GUI session");
+        }
+        this.inventory = checked;
     }
 
     public int page() {

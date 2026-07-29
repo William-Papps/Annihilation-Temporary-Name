@@ -496,19 +496,18 @@ public final class HostedGameWizardController implements Listener {
                         List.of(
                                 "Map: " + mapName,
                                 "Visibility: " + draft.visibility().name(),
-                                "Nexus HP: server default",
-                                "Kit rules: server default",
-                                "Modifiers: server defaults",
-                                "Late joining: server default",
                                 "\u2714 Ready to create",
-                                "World is created only after confirmation")));
+                                "Game rules become available",
+                                "after this lobby is created.")));
         int confirmSlot = menu.contentSlots().getLast();
         actions.put(confirmSlot, "confirm");
         inventory.setItem(confirmSlot, taggedItem(
                 Material.LIME_CONCRETE,
                 "Create Hosted Lobby",
                 NamedTextColor.GREEN,
-                List.of("Clone an isolated map world"),
+                List.of(
+                        "Create isolated lobby and map worlds",
+                        "Then configure rules from inside"),
                 "confirm",
                 draft,
                 true));

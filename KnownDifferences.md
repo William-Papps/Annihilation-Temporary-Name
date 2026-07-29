@@ -557,8 +557,11 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
   gameplay now has independent phase, Nexus, region, death/respawn, class,
   combat, resource, presentation and terminal ownership. The remaining
   singleton Public boss director is intentionally not shared with Hosted
-  matches; Hosted games currently use the documented Nexus modifiers rather
-  than Public boss encounters.
+  matches. When the authored boss source world exists, every Hosted aggregate
+  provisions and owns an isolated `anni_boss_<game>` clone alongside its
+  pregame and arena clones. The Hosted encounter/portal runtime is not yet
+  connected to that reserved clone, so Hosted games currently use the
+  documented Nexus modifiers rather than Public boss encounters.
 
 ### Milestone 3 staged behavior
 
@@ -586,8 +589,8 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
   `GameInstance`. Drafts, creation cooldowns, reconnect deadlines and
   whitelists are process-local; a restart deliberately cleans disposable
   lobbies rather than attempting unsafe partial recovery.
-- Hosted pregame staging deliberately reuses the configured shared
-  `VotingLobby` spawn rather than a map-authored arena anchor. Players remain
+- Hosted pregame staging clones the configured `VotingLobby` terrain and uses
+  its configured coordinates rather than a map-authored arena anchor. Players remain
   in Adventure mode under lobby mutation/combat/hunger protection, while
   route-targeted items and sidebars isolate each Hosted game's controls,
   team/class choices and membership. This is an owner-selected private-server
@@ -617,9 +620,10 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
   access to the instance whitelist, which affects later admission without
   ejecting active players. This is an owner-selected Hosted-game policy, not a
   sourced Shotbow mechanic.
-- The creation wizard still confirms map and visibility before provisioning
-  the disposable arena; Hosted rules are then edited from the shared protected
-  `VotingLobby`.
+- The creation wizard confirms only map and visibility before provisioning
+  the disposable world set; Hosted rules are then edited from the game's
+  protected pregame clone. It no longer previews post-creation defaults that
+  cannot be changed inside the draft.
   The specification's suggested single pre-provision review of every rule is
   not yet implemented, although all stored values and mutations are validated.
 - `double_nexus_damage_phase_5` and `phase_5_nexus_bleed` have registered,

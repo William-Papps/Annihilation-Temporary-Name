@@ -66,9 +66,9 @@ World names and host presence never determine the category.
 5. **Rejoin (implemented):** one-use state snapshots, safe restoration and
    zero-player abandonment grace.
 6. **Hosted creation (implemented):** revision-checked expiring draft wizard,
-   configured limits/cooldown, visibility, instance whitelist, shared
-   `VotingLobby` physical staging with instance-isolated routes and controls,
-   reconnect grace and host-scoped controls.
+   configured limits/cooldown, visibility, instance whitelist, unique
+   per-game voting-lobby/map/boss world identities, reconnect grace and
+   host-scoped controls.
 7. **Hosted rules and runtime (implemented):** per-team
    Nexus HP, temporary kit access, host/captain kit bans, captains, late-join
    preference, modifier registry/hooks, complete start validation and isolated
@@ -109,9 +109,12 @@ class/boss portal metadata are retargeted in memory to the clone. The separate
 boss dimension is deliberately not retargeted. Completing the Public match or
 disabling the plugin unloads and deletes the clone.
 
-Hosted pregame lobbies and running Hosted matches use this boundary. Starting
-a second match creates another clone and runtime state; no mutable world,
-phase, Nexus or task scope is shared.
+Hosted pregame lobbies and running Hosted matches use this boundary.
+`HostedAuxiliaryWorldManager` additionally clones the configured voting lobby
+and any installed authored boss source to unique `anni_lobby_<game>` and
+`anni_boss_<game>` folders. Starting a second match therefore creates another
+pregame, arena and available boss clone; no mutable world, phase, Nexus or
+task scope is shared.
 
 ## Milestone 3 lobby presentation
 
@@ -138,8 +141,9 @@ current page in place when a visible game is created, removed or changes
 visibility, population or lifecycle.
 
 The browser represents and revalidates authorized Hosted instances. Milestone
-6 routes `LOBBY` entries to the shared `VotingLobby` spawn while preserving
-their Hosted instance target in the route ledger. Running entries begin the
+6 routes `LOBBY` entries to the configured voting coordinates in that game's
+private pregame clone while preserving its Hosted instance target in the route
+ledger. Running entries begin the
 validated late-join team/class transaction when enabled, while an
 owner-specific rejoin row restores a retained match snapshot.
 
@@ -219,22 +223,25 @@ whitelisted instances are visible/joinable only to their host, invited UUIDs,
 or `annihilation.hosted.whitelist.bypass`. This list is process-local instance
 state and is unrelated to Paper's global whitelist.
 
-The host and authorized guests enter the shared `VotingLobby` in Adventure
-mode. Their targeted route, scoreboard and protected items identify only that
-Hosted game, and Public voting population counts exclude them. Both host and
+The host and authorized guests enter their Hosted game's private voting-lobby
+clone in Adventure mode. Their targeted route, scoreboard and protected items
+identify only that Hosted game, and Public voting population counts exclude
+them. Both host and
 guests can select their own Hosted team and class; the host remains a normal
 participant while also receiving controls to toggle visibility, manage the
 whitelist and cancel with a confirmation screen. Cancellation evacuates
-participants before transactional arena destruction. An offline host retains
+participants before transactional destruction of its pregame, arena and
+available boss clones. An explicit `/lobby` leave destroys an unstarted game
+when its final member is released. An offline host retains
 the unstarted lobby for the configured five-minute grace; reconnecting cancels
 the instance-owned task.
 
 Controls now expose live teams/captains plus a seven-option Hosted-rules
-screen. Draft and game revisions, holder identity and PDC action metadata
+screen. Draft and game revisions, stable holder identity and PDC action metadata
 protect every mutation. The event-driven Hosted GUI registry refreshes all
 viewers of the affected instance in place and coalesces same-tick updates;
 there is no polling task. Nexus controls, rule toggles, review and start
-validation update immediately. The paginated kit-ban GUI is shared by hosts
+validation update immediately without close/reopen. The paginated kit-ban GUI is shared by hosts
 and captains, displays global ownership/progress and revalidates every toggle
 and confirmation.
 Hosts can use the matching `/hostgame` commands for custom HP, exact team and

@@ -5,6 +5,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.Inventory;
 
 import java.time.Clock;
 import java.util.EnumSet;
@@ -143,15 +144,19 @@ public final class HostedGameUiUpdateService
             boolean forced
     ) {
         Player player = playerLookup.apply(session.viewerId());
+        Inventory openInventory = player == null
+                ? null
+                : player.getOpenInventory().getTopInventory();
         if (player == null
                 || !player.isOnline()
-                || player.getOpenInventory().getTopInventory()
-                != session.inventory()) {
+                || !session.matches(openInventory)) {
             sessions.remove(session.viewerId());
             return;
         }
         try {
+            session.bindInventory(openInventory);
             session.refresh(refresh, clock.instant());
+            player.updateInventory();
         } catch (RuntimeException firstFailure) {
             logger.log(
                     Level.WARNING,

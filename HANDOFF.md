@@ -30,7 +30,7 @@ lifecycle, root configuration version 9 and one-click deployment changes.
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
-| Multi-game instance migration | `codex/multi-game-m1` | Milestones 1–8 plus playable isolated Hosted phase/Nexus/combat/resource/presentation/late-join/rejoin/end runtime implemented and automated-test validated | Live concurrent Public/Hosted Paper playtest; coordinate high-conflict plugin bootstrap edits |
+| Multi-game instance migration | `codex/multi-game-m1` | Milestones 1–8 plus playable Hosted runtime, isolated pregame/arena/boss world ownership, live GUI rebinding and empty-lobby cleanup implemented and automated-test validated | Live two-Hosted-game Paper playtest; coordinate high-conflict plugin bootstrap edits |
 | Map package/import/validation | `codex/map-protection-boxes` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, legacy-map clone recovery, and named map-wide full-height protection footprints implemented; live map-edit/protection playtest pending | Coordinate map schema additions with lobby/match owner |
 | Isolated boss arena, portals, rewards, and stash | `codex/boss-loot-items` | Boss-loot milestone complete: fixed boss identities, typed 37-item registry, one-choice Boss Buff shop, fixed Legendary pools/catalogue, and executable item abilities; live multiplayer verification pending | Extend through `BossFactory`, `BossItemRuntime`, and registry definitions; final boss AI/maps remain deliberately deferred |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
@@ -49,6 +49,19 @@ lifecycle, root configuration version 9 and one-click deployment changes.
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
 ## Recently completed
+
+- Hosted games now receive unique `anni_lobby_<game>` and
+  `anni_<map>_<game>` clones, plus `anni_boss_<game>` when the authored boss
+  source exists. All three identities are indexed to one aggregate, and
+  cancellation, completion, abandonment, admin stop and terminal cleanup use
+  the same teardown path. `/lobby` fully releases membership and closes an
+  unstarted Hosted lobby after its final explicit leave. The creation review
+  shows only draft-editable map/visibility choices. Open Hosted GUIs rebind
+  Paper inventory wrappers by stable holder and synchronize refreshed
+  contents to the client. The warning-enabled clean composite build passes
+  944 plugin tests (942 passing and the two existing Builder skips), all 62
+  anticheat tests and all 12 Discord tests. Live two-game world/portal/UI
+  verification remains.
 
 - Hosted inventories now have event-driven, in-place live updates. Explicit
   sessions retain the viewer, GUI/scope, exact inventory, page/filter and
@@ -78,12 +91,12 @@ lifecycle, root configuration version 9 and one-click deployment changes.
   A live Paper check should still verify the post-start command suggestions,
   normal class inventory and whitelist-gated late join.
 
-- Hosted creation now places the host and authorized guests at the configured
-  `VotingLobby` spawn instead of inside the disposable arena before start.
-  Their routes, sidebars and protected controls remain instance-scoped; the
-  host remains a normal participant and both host and guests receive working
-  Hosted team/class selectors. Public voting counts explicitly exclude Hosted
-  pregame occupants of the shared world. The focused Hosted service tests and
+- The earlier Hosted staging milestone placed host and guests at the
+  configured `VotingLobby` coordinates instead of inside the disposable arena.
+  The newer isolation change above now uses those coordinates inside a unique
+  per-game clone. Routes, sidebars and protected controls remain instance-
+  scoped; the host remains a normal participant and both host and guests
+  receive working Hosted team/class selectors. The focused Hosted service tests and
   root clean build passed (995 tests, 0 failures, 2 skipped); the resulting
   plugin JAR SHA-256 is
   `B80B9BA57577BAADFF8467BC74A3F893A8213F9A9E2D431DB582D502891BF476`.
@@ -406,11 +419,12 @@ On 24 July 2026:
 ## Next agreed objective
 
 The next multi-game checkpoint is live concurrent Paper verification and
-hardening: run one Public and at least two Hosted matches at once, exercise
-late join/rejoin/abandonment/Nexus victory, inspect disposable-world cleanup,
-and reconcile any listener that still reveals singleton assumptions. A
-verified four-team map and Hosted boss-arena policy remain separate future
-content decisions.
+hardening: run one Public and at least two Hosted matches at once, verify
+different pregame/arena/boss world names, exercise `/lobby`, live settings,
+late join/rejoin/abandonment/Nexus victory, and inspect disposable-world
+cleanup. The per-game boss clone exists when its authored source is installed;
+connecting Hosted boss encounters/portals to that clone and a verified
+four-team map remain future gameplay work.
 
 ## Active branch ownership
 

@@ -66,6 +66,14 @@ class HostedGameServiceTest {
         assertEquals(Set.of(hostId), game.participants());
         assertTrue(game.worldId().startsWith(
                 "anni_siege-1v1_"));
+        assertTrue(game.stagingWorldId().orElseThrow()
+                .startsWith("anni_lobby_"));
+        assertTrue(game.bossWorldId().orElseThrow()
+                .startsWith("anni_boss_"));
+        assertFalse(game.worldId().equals(
+                game.stagingWorldId().orElseThrow()));
+        assertFalse(game.worldId().equals(
+                game.bossWorldId().orElseThrow()));
         assertEquals(List.of(game.id()), harness.provisioned);
         assertTrue(harness.drafts.current(hostId).isEmpty());
     }
@@ -129,6 +137,28 @@ class HostedGameServiceTest {
         assertTrue(harness.games.findByPlayer(hostId).isEmpty());
         assertTrue(harness.games.findByPlayer(guestId).isEmpty());
         assertEquals(GameLifecycleState.ENDED, game.lifecycle());
+    }
+
+    @Test
+    void finalExplicitLobbyLeaveClosesOnlyTheEmptyHostedGame() {
+        Harness harness = new Harness();
+        UUID hostId = UUID.randomUUID();
+        UUID guestId = UUID.randomUUID();
+        GameInstance game = harness.create(hostId);
+        assertEquals(
+                HostedGameService.JoinStatus.JOINED,
+                harness.service.joinLobby(
+                        guestId, game.id(), false));
+
+        harness.service.leaveLobby(hostId);
+        assertFalse(harness.service.closeIfEmptyLobby(game.id()));
+        assertTrue(harness.games.find(game.id()).isPresent());
+
+        harness.service.leaveLobby(guestId);
+        assertTrue(harness.service.closeIfEmptyLobby(game.id()));
+        assertTrue(harness.games.find(game.id()).isEmpty());
+        assertEquals(List.of(game.id()), harness.cleaned);
+        assertEquals(List.of(game.id()), harness.destroyed);
     }
 
     @Test

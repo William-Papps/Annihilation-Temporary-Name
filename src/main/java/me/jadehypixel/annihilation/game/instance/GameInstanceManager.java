@@ -32,14 +32,18 @@ public final class GameInstanceManager implements AutoCloseable {
             throw new IllegalArgumentException(
                     "Duplicate game display ID " + checked.displayId());
         }
-        if (byWorldId.containsKey(checked.worldId())) {
-            throw new IllegalArgumentException(
-                    "Mutable world '" + checked.worldId()
-                            + "' is already owned by another game");
+        List<String> ownedWorlds = ownedWorlds(checked);
+        for (String worldId : ownedWorlds) {
+            if (byWorldId.containsKey(worldId)) {
+                throw new IllegalArgumentException(
+                        "Mutable world '" + worldId
+                                + "' is already owned by another game");
+            }
         }
         byId.put(checked.id(), checked);
         byDisplayId.put(checked.displayId(), checked.id());
-        byWorldId.put(checked.worldId(), checked.id());
+        ownedWorlds.forEach(worldId ->
+                byWorldId.put(worldId, checked.id()));
         return checked;
     }
 
@@ -121,7 +125,7 @@ public final class GameInstanceManager implements AutoCloseable {
             return Optional.empty();
         }
         byDisplayId.remove(game.displayId());
-        byWorldId.remove(game.worldId());
+        ownedWorlds(game).forEach(byWorldId::remove);
         List<UUID> ownedPlayers = new ArrayList<>();
         gameByPlayer.forEach((playerId, ownerId) -> {
             if (ownerId.equals(game.id())) {
@@ -166,6 +170,14 @@ public final class GameInstanceManager implements AutoCloseable {
             throw new IllegalArgumentException("Unknown game UUID " + gameId);
         }
         return game;
+    }
+
+    private static List<String> ownedWorlds(GameInstance game) {
+        List<String> result = new ArrayList<>();
+        result.add(game.worldId());
+        game.stagingWorldId().ifPresent(result::add);
+        game.bossWorldId().ifPresent(result::add);
+        return List.copyOf(result);
     }
 
     private void claim(GameInstance game, UUID playerId) {

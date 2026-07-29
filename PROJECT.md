@@ -78,17 +78,23 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   now create a Hosted lobby through a revision-checked map/visibility/review
   wizard. Only confirmation clones and registers its disposable map world.
   Public or instance-whitelisted access is enforced by UUID without touching
-  Paper's server whitelist. Hosts and authorized guests stage together in the
-  shared non-combat `VotingLobby`, while their route, team/class choices,
-  sidebar, controls and membership remain bound to only their Hosted
-  instance. The host is a normal participant and receives Hosted team/class
+  Paper's server whitelist. Every Hosted game now owns a unique clone of the
+  configured voting lobby, a unique playable map clone and, when the authored
+  boss source exists, a unique boss-world clone. Hosts and authorized guests
+  stage only in their game's pregame world; no Hosted lobby or mutable arena
+  is reused by another match. The host is a normal participant and receives Hosted team/class
   selectors alongside instance-scoped controls for visibility, invitations
   and confirmed cancellation. Reconnect grace preserves an unstarted lobby
   for five minutes before safe cleanup.
-  Every Hosted inventory now uses an explicit lifecycle-managed GUI session.
+  `/lobby` fully releases the player's match membership, team, rejoin and
+  staging state. An unstarted Hosted lobby closes and destroys its worlds as
+  soon as its final member explicitly leaves; disconnects still use the
+  configured host reconnect grace. Every Hosted inventory now uses an explicit lifecycle-managed GUI session.
   Map/visibility choices, review values, rules, Nexus HP, modifiers, kit bans,
   captain progress, whitelist/team summaries, team readiness and `/games`
-  entries update in the already-open inventory. Same-tick changes are
+  entries update in the already-open inventory. Stable holder matching handles
+  Paper inventory wrappers, and the refreshed inventory is synchronized to
+  the client after each render. Same-tick changes are
   coalesced, unrelated instances are not scanned, and monotonic draft/game
   revisions reject stale clicks before they can mutate authority state.
   Hosts can now configure validated per-instance Nexus HP, temporary all-kit
