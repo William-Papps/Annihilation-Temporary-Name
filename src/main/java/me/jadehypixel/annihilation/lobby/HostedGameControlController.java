@@ -9,6 +9,12 @@ import me.jadehypixel.annihilation.game.instance.GameLifecycleState;
 import me.jadehypixel.annihilation.game.instance.GameVisibility;
 import me.jadehypixel.annihilation.game.modifier.GameModifierId;
 import me.jadehypixel.annihilation.game.modifier.GameModifierRegistry;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGameStateChange;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGameStateChangeType;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGameUiUpdateService;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGuiScope;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGuiSession;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGuiType;
 import me.jadehypixel.annihilation.map.MapTemplateRegistry;
 import me.jadehypixel.annihilation.presentation.MenuDefinition;
 import net.kyori.adventure.text.Component;
@@ -22,6 +28,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -37,8 +44,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Level;
+import java.time.Clock;
 
 /** Host-only controls for one pregame Hosted instance. */
 public final class HostedGameControlController implements Listener {
@@ -49,8 +58,12 @@ public final class HostedGameControlController implements Listener {
     private final Supplier<MenuDefinition> menuDefinition;
     private final Function<UUID, String> playerName;
     private final Runnable changed;
+    private final Consumer<Player> kitBanMenu;
+    private final HostedGameUiUpdateService updates;
+    private final Clock clock;
     private final NamespacedKey actionKey;
     private final NamespacedKey gameIdKey;
+    private final NamespacedKey revisionKey;
 
     public HostedGameControlController(
             JavaPlugin plugin,
@@ -59,7 +72,10 @@ public final class HostedGameControlController implements Listener {
             MapTemplateRegistry maps,
             Supplier<MenuDefinition> menuDefinition,
             Function<UUID, String> playerName,
-            Runnable changed
+            Runnable changed,
+            Consumer<Player> kitBanMenu,
+            HostedGameUiUpdateService updates,
+            Clock clock
     ) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.hostedGames = Objects.requireNonNull(
@@ -71,8 +87,14 @@ public final class HostedGameControlController implements Listener {
         this.playerName = Objects.requireNonNull(
                 playerName, "playerName");
         this.changed = Objects.requireNonNull(changed, "changed");
+        this.kitBanMenu = Objects.requireNonNull(
+                kitBanMenu, "kitBanMenu");
+        this.updates = Objects.requireNonNull(updates, "updates");
+        this.clock = Objects.requireNonNull(clock, "clock");
         actionKey = new NamespacedKey(plugin, "hosted_control_action");
         gameIdKey = new NamespacedKey(plugin, "hosted_control_game");
+        revisionKey = new NamespacedKey(
+                plugin, "hosted_control_revision");
     }
 
     public void open(Player host) {
@@ -117,7 +139,10 @@ public final class HostedGameControlController implements Listener {
         String action = holder.actions().get(event.getRawSlot());
         if (action == null
                 || !matches(
-                event.getCurrentItem(), action, holder.gameId())) {
+                event.getCurrentItem(),
+                action,
+                holder.gameId(),
+                holder.revision())) {
             return;
         }
         GameInstance game = hostedGames.controlledBy(
@@ -133,7 +158,20 @@ public final class HostedGameControlController implements Listener {
                     NamedTextColor.RED));
             return;
         }
-        dispatch(player, game, action);
+        if (holder.revision() != game.uiRevision()) {
+            updates.refreshNow(
+                    player.getUniqueId(), game.uiRevision());
+            player.sendActionBar(Component.text(
+                    "This setting changed. The menu was refreshed.",
+                    NamedTextColor.YELLOW));
+            player.playSound(
+                    player.getLocation(),
+                    org.bukkit.Sound.ENTITY_VILLAGER_NO,
+                    0.5F,
+                    1.0F);
+            return;
+        }
+        dispatch(player, game, action, event.getClick());
     }
 
     @EventHandler
@@ -147,7 +185,8 @@ public final class HostedGameControlController implements Listener {
     private void dispatch(
             Player host,
             GameInstance game,
-            String action
+            String action,
+            ClickType click
     ) {
         switch (action) {
             case "toggle-visibility" -> {
@@ -161,44 +200,47 @@ public final class HostedGameControlController implements Listener {
                 if (result
                         == HostedGameService.HostChangeStatus.UPDATED) {
                     changed.run();
-                    openControls(host, game);
+                    publish(
+                            game,
+                            HostedGameStateChangeType
+                                    .VISIBILITY_CHANGED,
+                            host);
                 } else {
                     host.closeInventory();
                     sendChangeFailure(host, result);
                 }
             }
             case "whitelist" -> {
-                host.closeInventory();
-                sendWhitelist(host, game);
+                openWhitelist(host, game);
             }
             case "teams" -> {
-                host.closeInventory();
-                host.sendMessage(Component.text(
-                        "Team assignments: " + game.teams().assignments(),
-                        NamedTextColor.AQUA));
-                host.sendMessage(Component.text(
-                        "Captains: " + game.kitBans().captains(),
-                        NamedTextColor.AQUA));
-                host.sendMessage(Component.text(
-                        "Use /hostgame team <player> <team> and "
-                                + "/hostgame captain <team> <player>.",
-                        NamedTextColor.YELLOW));
+                openTeams(host, game);
             }
             case "rules" -> {
                 openRules(host, game);
             }
             case "start" -> start(host, game);
-            case "rule-nexus" -> changeNexusPreset(host, game);
+            case "rule-nexus" ->
+                    changeNexusHealth(host, game, click);
             case "rule-kits" -> apply(host, game,
                     rules.setAllKitsUnlocked(
                             host.getUniqueId(),
                             game.id(),
                             !game.kitRules().allKitsUnlocked()));
-            case "rule-ban-mode" -> apply(host, game,
-                    rules.setBanMode(
-                            host.getUniqueId(),
-                            game.id(),
-                            nextBanMode(game.kitBans().mode())));
+            case "rule-ban-mode" -> {
+                if (click.isShiftClick()
+                        && game.kitBans().mode()
+                        != KitBanMode.NONE) {
+                    kitBanMenu.accept(host);
+                } else {
+                    apply(host, game,
+                            rules.setBanMode(
+                                    host.getUniqueId(),
+                                    game.id(),
+                                    nextBanMode(
+                                            game.kitBans().mode())));
+                }
+            }
             case "rule-ban-count" -> changeBanCount(host, game);
             case "rule-double" -> toggleModifier(
                     host, game,
@@ -214,12 +256,21 @@ public final class HostedGameControlController implements Listener {
             case "cancel" -> openCancelConfirmation(host, game);
             case "cancel-confirm" -> cancel(host, game);
             case "cancel-back" -> openControls(host, game);
+            case "back-controls" -> openControls(host, game);
             default -> {
             }
         }
     }
 
     private void openRules(Player host, GameInstance game) {
+        openScreen(host, game, Screen.RULES);
+    }
+
+    private void renderRules(
+            Inventory inventory,
+            ControlHolder holder,
+            GameInstance game
+    ) {
         MenuDefinition menu = menuDefinition.get();
         List<Integer> slots = menu.contentSlots();
         if (slots.size() < 7) {
@@ -227,72 +278,110 @@ public final class HostedGameControlController implements Listener {
                     "Hosted rules menu requires seven content slots");
         }
         Map<Integer, String> actions = new LinkedHashMap<>();
-        ControlHolder holder = new ControlHolder(
-                host.getUniqueId(), game.id(), actions);
-        Inventory inventory = Bukkit.createInventory(
-                holder, menu.size(), Component.text("Hosted Game Rules"));
+        clear(inventory);
         int nexus = game.nexuses().snapshot().values().stream()
                 .findFirst().orElseThrow().startingHealth();
         addAction(inventory, actions, slots.get(0),
                 Material.BEACON, "Nexus Health: " + nexus,
                 NamedTextColor.LIGHT_PURPLE,
-                List.of("Cycle 25 / 50 / 75 / 100 / 150",
-                        "Custom: /hostgame nexus <health>"),
-                "rule-nexus", game.id());
+                List.of(
+                        "Left-click: +5",
+                        "Right-click: -5",
+                        "Shift-left: +25",
+                        "Shift-right: -25",
+                        "Range: " + hostedGames.settings()
+                                .minimumNexusHealth()
+                                + "-" + hostedGames.settings()
+                                .maximumNexusHealth()),
+                "rule-nexus", game);
+        boolean allKits = game.kitRules().allKitsUnlocked();
         addAction(inventory, actions, slots.get(1),
-                Material.CHEST, "Kit Access",
-                NamedTextColor.AQUA,
-                List.of(game.kitRules().allKitsUnlocked()
-                        ? "All registered kits unlocked"
-                        : "Normal owned/access rules"),
-                "rule-kits", game.id());
+                allKits ? Material.LIME_DYE : Material.GRAY_DYE,
+                "Kit Access",
+                allKits ? NamedTextColor.GREEN : NamedTextColor.GRAY,
+                List.of(stateLine(allKits),
+                        allKits
+                                ? "Every registered kit is available."
+                                : "Players use their normal kit access."),
+                "rule-kits", game, allKits);
         addAction(inventory, actions, slots.get(2),
                 Material.BARRIER, "Ban Mode",
                 NamedTextColor.RED,
                 List.of(game.kitBans().mode().name(),
-                        "Cycle none / host / captains"),
-                "rule-ban-mode", game.id());
+                        "Click: cycle none / host / captains",
+                        "Shift-click: manage active bans"),
+                "rule-ban-mode", game);
         addAction(inventory, actions, slots.get(3),
                 Material.PAPER, "Captain Bans Per Team",
                 NamedTextColor.YELLOW,
                 List.of(Integer.toString(game.kitBans().bansPerTeam()),
                         "Captains use /hostgame ban <kit>"),
-                "rule-ban-count", game.id());
+                "rule-ban-count", game);
+        boolean doubleDamage = game.modifiers().contains(
+                GameModifierRegistry.DOUBLE_NEXUS_DAMAGE_PHASE_5.value());
         addAction(inventory, actions, slots.get(4),
-                Material.DIAMOND_PICKAXE, "Double Phase-5 Nexus Damage",
-                NamedTextColor.GOLD,
-                List.of(enabled(game,
-                        GameModifierRegistry.DOUBLE_NEXUS_DAMAGE_PHASE_5)),
-                "rule-double", game.id());
+                doubleDamage ? Material.DIAMOND_PICKAXE
+                        : Material.STONE_PICKAXE,
+                "Double Phase-5 Nexus Damage",
+                doubleDamage ? NamedTextColor.GREEN
+                        : NamedTextColor.GRAY,
+                List.of(stateLine(doubleDamage),
+                        "Nexus attacks deal 2x damage in Phase 5."),
+                "rule-double", game, doubleDamage);
+        boolean bleed = game.modifiers().contains(
+                GameModifierRegistry.PHASE_5_NEXUS_BLEED.value());
         addAction(inventory, actions, slots.get(5),
                 Material.REDSTONE, "Phase-5 Nexus Bleed",
-                NamedTextColor.DARK_RED,
-                List.of(enabled(game,
-                        GameModifierRegistry.PHASE_5_NEXUS_BLEED)),
-                "rule-bleed", game.id());
+                bleed ? NamedTextColor.GREEN : NamedTextColor.GRAY,
+                List.of(stateLine(bleed),
+                        "Living Nexuses lose 1 HP every 2 minutes",
+                        "from Phase 5."),
+                "rule-bleed", game, bleed);
+        boolean lateJoin = game.allowLateJoining();
         addAction(inventory, actions, slots.get(6),
-                Material.ENDER_PEARL, "Late Joining",
-                NamedTextColor.GREEN,
-                List.of(game.allowLateJoining() ? "Enabled" : "Disabled"),
-                "rule-latejoin", game.id());
+                lateJoin ? Material.ENDER_PEARL : Material.ENDER_EYE,
+                "Late Joining",
+                lateJoin ? NamedTextColor.GREEN : NamedTextColor.GRAY,
+                List.of(stateLine(lateJoin),
+                        lateJoin
+                                ? "Players may join after the match starts."
+                                : "The roster locks when the match starts."),
+                "rule-latejoin", game, lateJoin);
         holder.replaceActions(actions);
-        host.openInventory(inventory);
+        holder.revision(game.uiRevision());
     }
 
-    private void changeNexusPreset(Player host, GameInstance game) {
+    private void changeNexusHealth(
+            Player host,
+            GameInstance game,
+            ClickType click
+    ) {
         int current = game.nexuses().snapshot().values().stream()
                 .findFirst().orElseThrow().startingHealth();
-        int[] presets = {25, 50, 75, 100, 150};
-        int next = presets[0];
-        for (int preset : presets) {
-            if (preset > current) {
-                next = preset;
-                break;
-            }
+        int delta = switch (click) {
+            case SHIFT_LEFT -> 25;
+            case SHIFT_RIGHT -> -25;
+            case RIGHT -> -5;
+            default -> 5;
+        };
+        int next = Math.max(
+                hostedGames.settings().minimumNexusHealth(),
+                Math.min(
+                        hostedGames.settings().maximumNexusHealth(),
+                        current + delta));
+        if (next == current) {
+            host.sendActionBar(Component.text(
+                    "Starting Nexus Health is already at its limit.",
+                    NamedTextColor.RED));
+            feedback(host, false);
+            return;
         }
         try {
             apply(host, game, rules.setNexusHealth(
                     host.getUniqueId(), game.id(), next));
+            host.sendActionBar(Component.text(
+                    "Starting Nexus Health: " + next + " HP",
+                    NamedTextColor.GREEN));
         } catch (IllegalArgumentException exception) {
             host.sendMessage(Component.text(
                     exception.getMessage(), NamedTextColor.RED));
@@ -325,17 +414,20 @@ public final class HostedGameControlController implements Listener {
             HostedGameRuleService.ChangeResult result
     ) {
         if (result == HostedGameRuleService.ChangeResult.UPDATED
-                || result == HostedGameRuleService.ChangeResult.NO_CHANGE) {
+                || result == HostedGameRuleService.ChangeResult.NO_CHANGE
+                || result == HostedGameRuleService.ChangeResult.ADDED
+                || result == HostedGameRuleService.ChangeResult.REMOVED
+                || result == HostedGameRuleService.ChangeResult.CONFIRMED) {
             changed.run();
-            openRules(host, game);
+            publish(game, HostedGameStateChangeType.FULL_REFRESH, host);
             return;
         }
-        host.closeInventory();
-        host.sendMessage(Component.text(
+        host.sendActionBar(Component.text(
                 "Hosted rule change rejected: "
                         + result.name().toLowerCase()
                         .replace('_', ' '),
                 NamedTextColor.RED));
+        feedback(host, false);
     }
 
     private static KitBanMode nextBanMode(KitBanMode current) {
@@ -346,15 +438,15 @@ public final class HostedGameControlController implements Listener {
         };
     }
 
-    private static String enabled(
-            GameInstance game,
-            GameModifierId id
-    ) {
-        return game.modifiers().contains(id.value())
-                ? "Enabled" : "Disabled";
+    private void openControls(Player host, GameInstance game) {
+        openScreen(host, game, Screen.CONTROLS);
     }
 
-    private void openControls(Player host, GameInstance game) {
+    private void renderControls(
+            Inventory inventory,
+            ControlHolder holder,
+            GameInstance game
+    ) {
         MenuDefinition menu = menuDefinition.get();
         if (menu.contentSlots().size() < 7) {
             throw new IllegalStateException(
@@ -362,10 +454,7 @@ public final class HostedGameControlController implements Listener {
         }
         List<Integer> slots = menu.contentSlots();
         Map<Integer, String> actions = new LinkedHashMap<>();
-        ControlHolder holder = new ControlHolder(
-                host.getUniqueId(), game.id(), actions);
-        Inventory inventory = Bukkit.createInventory(
-                holder, menu.size(), menu.title());
+        clear(inventory);
         String mapName = maps.require(
                 game.mapTemplateId()).displayName();
         inventory.setItem(slots.get(0), plainItem(
@@ -389,7 +478,7 @@ public final class HostedGameControlController implements Listener {
                         "Public uses no server whitelist",
                         "Whitelisted access is instance-only"),
                 "toggle-visibility",
-                game.id());
+                game);
         addAction(
                 inventory,
                 actions,
@@ -401,7 +490,7 @@ public final class HostedGameControlController implements Listener {
                         game.whitelist().size() + " invited players",
                         "Click for command help and current list"),
                 "whitelist",
-                game.id());
+                game);
         addAction(
                 inventory,
                 actions,
@@ -415,7 +504,7 @@ public final class HostedGameControlController implements Listener {
                         game.kitBans().captains().size()
                                 + " captains assigned"),
                 "teams",
-                game.id());
+                game);
         addAction(
                 inventory,
                 actions,
@@ -431,17 +520,34 @@ public final class HostedGameControlController implements Listener {
                         "Modifiers: "
                                 + game.modifiers().enabled().size()),
                 "rules",
-                game.id());
+                game);
+        HostedGameRuleService.StartValidation validation =
+                rules.validateStart(
+                        holder.hostId(), game.id(), false);
+        List<String> startLore = new ArrayList<>();
+        if (validation.ready()) {
+            startLore.add("✓ Ready to start");
+            startLore.add("All Hosted rules are valid.");
+        } else {
+            startLore.add("✗ Cannot start yet");
+            validation.issues().stream()
+                    .map(HostedGameControlController::issueText)
+                    .forEach(startLore::add);
+        }
         addAction(
                 inventory,
                 actions,
                 slots.get(5),
-                Material.LIME_CONCRETE,
-                "Start Game",
-                NamedTextColor.YELLOW,
-                List.of("Validate every instance-owned rule"),
+                validation.ready()
+                        ? Material.LIME_CONCRETE
+                        : Material.RED_CONCRETE,
+                validation.ready() ? "Start Game" : "Cannot Start",
+                validation.ready()
+                        ? NamedTextColor.GREEN : NamedTextColor.RED,
+                startLore,
                 "start",
-                game.id());
+                game,
+                validation.ready());
         addAction(
                 inventory,
                 actions,
@@ -451,9 +557,9 @@ public final class HostedGameControlController implements Listener {
                 NamedTextColor.RED,
                 List.of("Requires confirmation"),
                 "cancel",
-                game.id());
+                game);
         holder.replaceActions(actions);
-        host.openInventory(inventory);
+        holder.revision(game.uiRevision());
     }
 
     private void start(Player host, GameInstance game) {
@@ -461,9 +567,12 @@ public final class HostedGameControlController implements Listener {
                 host.getUniqueId(), game.id(), false);
         if (result.status()
                 == HostedGameRuleService.StartStatus.INVALID) {
-            host.sendMessage(Component.text(
-                    "Cannot start: " + result.validation().issues(),
+            host.sendActionBar(Component.text(
+                    "Cannot start yet. Review the red checklist.",
                     NamedTextColor.RED));
+            updates.refreshNow(
+                    host.getUniqueId(), game.uiRevision());
+            feedback(host, false);
             return;
         }
         if (result.status()
@@ -478,6 +587,10 @@ public final class HostedGameControlController implements Listener {
                 == HostedGameRuleService.StartStatus.STARTED) {
             host.closeInventory();
             changed.run();
+            updates.publish(HostedGameStateChange.game(
+                    game.id(),
+                    HostedGameStateChangeType.GAME_STATE_CHANGED,
+                    game.uiRevision()));
             return;
         }
         host.sendMessage(Component.text(
@@ -489,14 +602,17 @@ public final class HostedGameControlController implements Listener {
             Player host,
             GameInstance game
     ) {
+        openScreen(host, game, Screen.CANCEL_CONFIRMATION);
+    }
+
+    private void renderCancelConfirmation(
+            Inventory inventory,
+            ControlHolder holder,
+            GameInstance game
+    ) {
         MenuDefinition menu = menuDefinition.get();
         Map<Integer, String> actions = new LinkedHashMap<>();
-        ControlHolder holder = new ControlHolder(
-                host.getUniqueId(), game.id(), actions);
-        Inventory inventory = Bukkit.createInventory(
-                holder,
-                menu.size(),
-                Component.text("Cancel Hosted Lobby?"));
+        clear(inventory);
         int backSlot = menu.contentSlots().get(2);
         int confirmSlot = menu.contentSlots().get(4);
         addAction(
@@ -508,7 +624,7 @@ public final class HostedGameControlController implements Listener {
                 NamedTextColor.GREEN,
                 List.of(),
                 "cancel-back",
-                game.id());
+                game);
         addAction(
                 inventory,
                 actions,
@@ -520,9 +636,9 @@ public final class HostedGameControlController implements Listener {
                         "Returns all online members to lobby",
                         "Unloads and deletes the isolated world"),
                 "cancel-confirm",
-                game.id());
+                game);
         holder.replaceActions(actions);
-        host.openInventory(inventory);
+        holder.revision(game.uiRevision());
     }
 
     private void cancel(Player host, GameInstance game) {
@@ -535,6 +651,10 @@ public final class HostedGameControlController implements Listener {
                         "Hosted lobby cancelled and cleaned up.",
                         NamedTextColor.GREEN));
                 changed.run();
+                updates.publish(HostedGameStateChange.game(
+                        game.id(),
+                        HostedGameStateChangeType.GAME_DELETED,
+                        game.uiRevision()));
                 return;
             }
             host.closeInventory();
@@ -556,20 +676,236 @@ public final class HostedGameControlController implements Listener {
         }
     }
 
-    private void sendWhitelist(Player host, GameInstance game) {
-        host.sendMessage(Component.text(
-                "Use /hostgame whitelist add <player> or "
-                        + "/hostgame whitelist remove <player>.",
-                NamedTextColor.YELLOW));
+    private void openWhitelist(Player host, GameInstance game) {
+        openScreen(host, game, Screen.WHITELIST);
+    }
+
+    private void renderWhitelist(
+            Inventory inventory,
+            ControlHolder holder,
+            GameInstance game
+    ) {
+        MenuDefinition menu = menuDefinition.get();
+        clear(inventory);
+        Map<Integer, String> actions = new LinkedHashMap<>();
         List<String> names = game.whitelist().stream()
                 .map(playerName)
                 .sorted(String.CASE_INSENSITIVE_ORDER)
                 .toList();
-        host.sendMessage(Component.text(
-                names.isEmpty()
-                        ? "Instance whitelist: empty"
-                        : "Instance whitelist: " + String.join(", ", names),
-                NamedTextColor.GRAY));
+        List<String> lore = new ArrayList<>();
+        lore.add(game.whitelist().size() + " invited player(s)");
+        if (names.isEmpty()) {
+            lore.add("No players are currently invited.");
+        } else {
+            names.stream().limit(12).forEach(lore::add);
+            if (names.size() > 12) {
+                lore.add("...and " + (names.size() - 12) + " more");
+            }
+        }
+        lore.add("");
+        lore.add("/hostgame whitelist add <player>");
+        lore.add("/hostgame whitelist remove <player>");
+        inventory.setItem(menu.contentSlots().get(2), plainItem(
+                Material.NAME_TAG,
+                "Instance Whitelist",
+                NamedTextColor.GREEN,
+                lore));
+        addAction(
+                inventory,
+                actions,
+                menu.contentSlots().get(6),
+                Material.ARROW,
+                "Back to Controls",
+                NamedTextColor.YELLOW,
+                List.of(),
+                "back-controls",
+                game);
+        holder.replaceActions(actions);
+        holder.revision(game.uiRevision());
+    }
+
+    private void openTeams(Player host, GameInstance game) {
+        openScreen(host, game, Screen.TEAMS);
+    }
+
+    private void renderTeams(
+            Inventory inventory,
+            ControlHolder holder,
+            GameInstance game
+    ) {
+        MenuDefinition menu = menuDefinition.get();
+        clear(inventory);
+        Map<Integer, String> actions = new LinkedHashMap<>();
+        List<Integer> slots = menu.contentSlots();
+        int index = 0;
+        for (var team : game.teams().configuredTeams()) {
+            if (index >= Math.max(0, slots.size() - 1)) {
+                break;
+            }
+            List<String> lore = new ArrayList<>();
+            lore.add("Players: "
+                    + game.teams().teamSizes().getOrDefault(team, 0));
+            UUID captain = game.kitBans().captains().get(team);
+            lore.add("Captain: " + (captain == null
+                    ? "not assigned" : playerName.apply(captain)));
+            game.teams().assignments().entrySet().stream()
+                    .filter(entry -> entry.getValue().equals(team))
+                    .map(Map.Entry::getKey)
+                    .map(playerName)
+                    .sorted(String.CASE_INSENSITIVE_ORDER)
+                    .limit(8)
+                    .forEach(lore::add);
+            inventory.setItem(slots.get(index++), plainItem(
+                    Material.PLAYER_HEAD,
+                    team.name() + " Team",
+                    NamedTextColor.AQUA,
+                    lore));
+        }
+        if (slots.size() > index) {
+            inventory.setItem(slots.get(index), plainItem(
+                    Material.PAPER,
+                    "Team Commands",
+                    NamedTextColor.YELLOW,
+                    List.of(
+                            "/hostgame team <player> <team>",
+                            "/hostgame captain <team> <player>")));
+        }
+        addAction(
+                inventory,
+                actions,
+                slots.get(slots.size() - 1),
+                Material.ARROW,
+                "Back to Controls",
+                NamedTextColor.YELLOW,
+                List.of(),
+                "back-controls",
+                game);
+        holder.replaceActions(actions);
+        holder.revision(game.uiRevision());
+    }
+
+    private void openScreen(
+            Player host,
+            GameInstance game,
+            Screen screen
+    ) {
+        MenuDefinition menu = menuDefinition.get();
+        ControlHolder holder = new ControlHolder(
+                host.getUniqueId(),
+                game.id(),
+                screen,
+                game.uiRevision(),
+                Map.of());
+        Inventory inventory = Bukkit.createInventory(
+                holder, menu.size(), screen.title(menu));
+        render(inventory, holder, game);
+        host.openInventory(inventory);
+        updates.track(new HostedGuiSession(
+                host.getUniqueId(),
+                screen.guiType(),
+                HostedGuiScope.game(game.id()),
+                inventory,
+                0,
+                null,
+                "",
+                game.uiRevision(),
+                clock.instant(),
+                (session, refresh) -> {
+                    GameInstance current = hostedGames.controlledBy(
+                                    session.viewerId())
+                            .filter(candidate ->
+                                    candidate.id().equals(game.id()))
+                            .filter(candidate -> candidate.lifecycle()
+                                    == GameLifecycleState.LOBBY)
+                            .orElse(null);
+                    if (current == null) {
+                        renderUnavailable(
+                                session.inventory(), holder);
+                        return;
+                    }
+                    render(session.inventory(), holder, current);
+                }));
+    }
+
+    private void render(
+            Inventory inventory,
+            ControlHolder holder,
+            GameInstance game
+    ) {
+        switch (holder.screen()) {
+            case CONTROLS ->
+                    renderControls(inventory, holder, game);
+            case RULES -> renderRules(inventory, holder, game);
+            case WHITELIST ->
+                    renderWhitelist(inventory, holder, game);
+            case TEAMS -> renderTeams(inventory, holder, game);
+            case CANCEL_CONFIRMATION ->
+                    renderCancelConfirmation(inventory, holder, game);
+        }
+    }
+
+    private void renderUnavailable(
+            Inventory inventory,
+            ControlHolder holder
+    ) {
+        clear(inventory);
+        holder.replaceActions(Map.of());
+        inventory.setItem(inventory.getSize() / 2, plainItem(
+                Material.BARRIER,
+                "Hosted Lobby Unavailable",
+                NamedTextColor.RED,
+                List.of("This game started, ended, or was cancelled.")));
+    }
+
+    private void publish(
+            GameInstance game,
+            HostedGameStateChangeType type,
+            Player actor
+    ) {
+        updates.publish(HostedGameStateChange.game(
+                game.id(), type, game.uiRevision()));
+        updates.refreshNow(actor.getUniqueId(), game.uiRevision());
+        actor.sendActionBar(Component.text(
+                "Hosted setting updated.", NamedTextColor.GREEN));
+        feedback(actor, true);
+    }
+
+    private static void feedback(Player player, boolean success) {
+        player.playSound(
+                player.getLocation(),
+                success
+                        ? org.bukkit.Sound.UI_BUTTON_CLICK
+                        : org.bukkit.Sound.ENTITY_VILLAGER_NO,
+                0.5F,
+                success ? 1.25F : 0.9F);
+    }
+
+    private static String stateLine(boolean value) {
+        return value ? "✓ Enabled" : "✗ Disabled";
+    }
+
+    private static String issueText(
+            HostedGameRuleService.StartIssue issue
+    ) {
+        return switch (issue) {
+            case NOT_EDITABLE -> "Hosted settings are locked.";
+            case MAP_UNAVAILABLE -> "The selected map is unavailable.";
+            case WORLD_UNAVAILABLE -> "The game world is not ready.";
+            case INVALID_NEXUS_CONFIGURATION ->
+                    "The map's team/Nexus setup is incomplete.";
+            case MINIMUM_PLAYERS ->
+                    "Every configured team needs a player.";
+            case CAPTAIN_BANS ->
+                    "Team captains must finish their bans.";
+            case INVALID_KIT_SELECTION ->
+                    "One or more selected kits are unavailable.";
+            case INVALID_NEXUS_HEALTH ->
+                    "Nexus health is outside the allowed range.";
+        };
+    }
+
+    private static void clear(Inventory inventory) {
+        inventory.clear();
     }
 
     private void addAction(
@@ -581,15 +917,39 @@ public final class HostedGameControlController implements Listener {
             NamedTextColor color,
             List<String> lore,
             String action,
-            UUID gameId
+            GameInstance game
+    ) {
+        addAction(
+                inventory, actions, slot, material, name, color,
+                lore, action, game, false);
+    }
+
+    private void addAction(
+            Inventory inventory,
+            Map<Integer, String> actions,
+            int slot,
+            Material material,
+            String name,
+            NamedTextColor color,
+            List<String> lore,
+            String action,
+            GameInstance game,
+            boolean glowing
     ) {
         actions.put(slot, action);
         ItemStack item = plainItem(material, name, color, lore);
         ItemMeta meta = item.getItemMeta();
+        meta.setEnchantmentGlintOverride(glowing);
         meta.getPersistentDataContainer().set(
                 actionKey, PersistentDataType.STRING, action);
         meta.getPersistentDataContainer().set(
-                gameIdKey, PersistentDataType.STRING, gameId.toString());
+                gameIdKey,
+                PersistentDataType.STRING,
+                game.id().toString());
+        meta.getPersistentDataContainer().set(
+                revisionKey,
+                PersistentDataType.LONG,
+                game.uiRevision());
         item.setItemMeta(meta);
         inventory.setItem(slot, item);
     }
@@ -615,7 +975,8 @@ public final class HostedGameControlController implements Listener {
     private boolean matches(
             ItemStack item,
             String action,
-            UUID gameId
+            UUID gameId,
+            long revision
     ) {
         if (item == null || !item.hasItemMeta()) {
             return false;
@@ -625,7 +986,11 @@ public final class HostedGameControlController implements Listener {
                 actionKey, PersistentDataType.STRING))
                 && gameId.toString().equals(
                 meta.getPersistentDataContainer().get(
-                        gameIdKey, PersistentDataType.STRING));
+                        gameIdKey, PersistentDataType.STRING))
+                && Objects.equals(
+                revision,
+                meta.getPersistentDataContainer().get(
+                        revisionKey, PersistentDataType.LONG));
     }
 
     private static boolean validHost(Player host, GameInstance game) {
@@ -654,15 +1019,21 @@ public final class HostedGameControlController implements Listener {
             implements InventoryHolder {
         private final UUID hostId;
         private final UUID gameId;
+        private final Screen screen;
+        private long revision;
         private Map<Integer, String> actions;
 
         private ControlHolder(
                 UUID hostId,
                 UUID gameId,
+                Screen screen,
+                long revision,
                 Map<Integer, String> actions
         ) {
             this.hostId = Objects.requireNonNull(hostId, "hostId");
             this.gameId = Objects.requireNonNull(gameId, "gameId");
+            this.screen = Objects.requireNonNull(screen, "screen");
+            this.revision = revision;
             this.actions = Map.copyOf(Objects.requireNonNull(
                     actions, "actions"));
         }
@@ -673,6 +1044,18 @@ public final class HostedGameControlController implements Listener {
 
         private UUID gameId() {
             return gameId;
+        }
+
+        private Screen screen() {
+            return screen;
+        }
+
+        private long revision() {
+            return revision;
+        }
+
+        private void revision(long revision) {
+            this.revision = revision;
         }
 
         private Map<Integer, String> actions() {
@@ -687,6 +1070,37 @@ public final class HostedGameControlController implements Listener {
         @Override
         public Inventory getInventory() {
             return null;
+        }
+    }
+
+    private enum Screen {
+        CONTROLS,
+        RULES,
+        WHITELIST,
+        TEAMS,
+        CANCEL_CONFIRMATION;
+
+        private HostedGuiType guiType() {
+            return switch (this) {
+                case CONTROLS -> HostedGuiType.HOST_CONTROLS;
+                case RULES -> HostedGuiType.HOST_RULES;
+                case WHITELIST -> HostedGuiType.HOST_WHITELIST;
+                case TEAMS -> HostedGuiType.HOST_TEAMS;
+                case CANCEL_CONFIRMATION ->
+                        HostedGuiType.HOST_CANCEL_CONFIRMATION;
+            };
+        }
+
+        private Component title(MenuDefinition menu) {
+            return switch (this) {
+                case CONTROLS -> menu.title();
+                case RULES -> Component.text("Hosted Game Rules");
+                case WHITELIST ->
+                        Component.text("Hosted Whitelist");
+                case TEAMS -> Component.text("Hosted Teams");
+                case CANCEL_CONFIRMATION ->
+                        Component.text("Cancel Hosted Lobby?");
+            };
         }
     }
 }

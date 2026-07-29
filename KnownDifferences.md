@@ -598,10 +598,20 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
   is temporary to the owning instance, and bans win over both temporary and
   ordinary access. Host-selected and captain modes are implemented; captain
   bans are globally unique and exact-count confirmation gates validation.
-- The rule GUI cycles the requested Nexus presets, kit access, ban mode/count,
-  two initial modifiers and late joining. Custom HP, player/team/captain
-  targeting and exact kit bans use `/hostgame`; a dedicated paginated captain
-  kit-ban inventory is not yet implemented.
+- The live rule GUI provides bounded click-based Nexus adjustment, kit access,
+  ban mode/count, two initial modifiers and late joining. Hosts and captains
+  have a paginated, revision-checked kit-ban inventory through `/hostgame ban`;
+  exact player/team/captain targeting remains command-backed and its live GUI
+  summaries update when those commands mutate the game.
+- `GameInstance` has no configured team-capacity contract or separate
+  ready/unready flag. Hosted team menus therefore show the authoritative
+  player count and treat a valid selected kit as readiness, but cannot display
+  a truthful `current/maximum` capacity or an independent ready toggle.
+- No Hosted creation or pregame state currently exposes a visible start
+  countdown, voting countdown, or reconnect-grace countdown in these
+  inventories. The update service intentionally schedules no polling task;
+  a future timed value must add a viewer-scoped task capped at one refresh per
+  second rather than a global per-tick refresh.
 - Match start removes host setup controls and makes the host an ordinary
   participant. All live configuration is immutable except add/remove/list
   access to the instance whitelist, which affects later admission without

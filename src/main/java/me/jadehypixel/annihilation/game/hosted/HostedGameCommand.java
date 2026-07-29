@@ -30,10 +30,11 @@ public final class HostedGameCommand
     private final Consumer<Player> defaultAction;
     private final Consumer<Player> creator;
     private final Consumer<Player> controls;
+    private final Consumer<Player> kitBanMenu;
     private final Function<String, Optional<UUID>> playerResolver;
     private final Function<UUID, String> playerName;
     private final Function<String, Optional<ClassId>> classResolver;
-    private final Runnable changed;
+    private final Consumer<GameInstance> changed;
 
     public HostedGameCommand(
             HostedGameService hostedGames,
@@ -41,10 +42,11 @@ public final class HostedGameCommand
             Consumer<Player> defaultAction,
             Consumer<Player> creator,
             Consumer<Player> controls,
+            Consumer<Player> kitBanMenu,
             Function<String, Optional<UUID>> playerResolver,
             Function<UUID, String> playerName,
             Function<String, Optional<ClassId>> classResolver,
-            Runnable changed
+            Consumer<GameInstance> changed
     ) {
         this.hostedGames = Objects.requireNonNull(
                 hostedGames, "hostedGames");
@@ -53,6 +55,8 @@ public final class HostedGameCommand
                 defaultAction, "defaultAction");
         this.creator = Objects.requireNonNull(creator, "creator");
         this.controls = Objects.requireNonNull(controls, "controls");
+        this.kitBanMenu = Objects.requireNonNull(
+                kitBanMenu, "kitBanMenu");
         this.playerResolver = Objects.requireNonNull(
                 playerResolver, "playerResolver");
         this.playerName = Objects.requireNonNull(
@@ -326,9 +330,13 @@ public final class HostedGameCommand
     }
 
     private boolean handleBan(Player player, String[] args) {
+        if (args.length == 1) {
+            kitBanMenu.accept(player);
+            return true;
+        }
         if (args.length != 2) {
             player.sendMessage(Component.text(
-                    "Use /hostgame ban <kit>.",
+                    "Use /hostgame ban [kit].",
                     NamedTextColor.YELLOW));
             return true;
         }
@@ -513,7 +521,7 @@ public final class HostedGameCommand
                 host.getUniqueId(), game.id(), force);
         if (result.status()
                 == HostedGameRuleService.StartStatus.STARTED) {
-            changed.run();
+            changed.accept(game);
             host.sendMessage(Component.text(
                     "Hosted game started.", NamedTextColor.GREEN));
         } else if (result.status()
@@ -545,7 +553,8 @@ public final class HostedGameCommand
                 || result == HostedGameRuleService.ChangeResult.REMOVED
                 || result == HostedGameRuleService.ChangeResult.CONFIRMED
                 || result == HostedGameRuleService.ChangeResult.NO_CHANGE) {
-            changed.run();
+            hostedGames.currentHosted(player.getUniqueId())
+                    .ifPresent(changed);
             player.sendMessage(Component.text(
                     result == HostedGameRuleService.ChangeResult.NO_CHANGE
                             ? "That setting was already selected."
@@ -620,7 +629,7 @@ public final class HostedGameCommand
                         game.id(),
                         target.orElseThrow());
         if (result == HostedGameService.HostChangeStatus.UPDATED) {
-            changed.run();
+            changed.accept(game);
             host.sendMessage(Component.text(
                     args[1].equalsIgnoreCase("add")
                             ? "Added "
@@ -669,7 +678,7 @@ public final class HostedGameCommand
                 hostedGames.setVisibility(
                         host.getUniqueId(), game.id(), visibility);
         if (result == HostedGameService.HostChangeStatus.UPDATED) {
-            changed.run();
+            changed.accept(game);
             host.sendMessage(Component.text(
                     "Hosted visibility is now " + visibility.name() + ".",
                     NamedTextColor.GREEN));

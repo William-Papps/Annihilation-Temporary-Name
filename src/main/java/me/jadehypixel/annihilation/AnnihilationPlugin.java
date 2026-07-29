@@ -124,6 +124,7 @@ import me.jadehypixel.annihilation.lobby.GameBrowserController;
 import me.jadehypixel.annihilation.lobby.GameBrowserDirectory;
 import me.jadehypixel.annihilation.lobby.GameBrowserEntry;
 import me.jadehypixel.annihilation.lobby.HostedGameControlController;
+import me.jadehypixel.annihilation.lobby.HostedKitBanController;
 import me.jadehypixel.annihilation.lobby.HostedGameWizardController;
 import me.jadehypixel.annihilation.lobby.HostedLobbyItems;
 import me.jadehypixel.annihilation.lobby.HostedLobbyProtectionListener;
@@ -132,6 +133,13 @@ import me.jadehypixel.annihilation.lobby.LobbyItemProtectionListener;
 import me.jadehypixel.annihilation.lobby.LobbyScoreboardRenderer;
 import me.jadehypixel.annihilation.lobby.LobbyScoreboardView;
 import me.jadehypixel.annihilation.lobby.LobbySetupCommand;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGameUiUpdateService;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGameStateChange;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGameStateChangeType;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGuiScope;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGuiSession;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGuiSessionRegistry;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGuiType;
 import me.jadehypixel.annihilation.nexus.NexusRepairResult;
 import me.jadehypixel.annihilation.nexus.NexusHealthService;
 import me.jadehypixel.annihilation.nexus.NexusSnapshot;
@@ -401,6 +409,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private GameBrowserController gameBrowserController;
     private HostedGameWizardController hostedGameWizard;
     private HostedGameControlController hostedGameControls;
+    private HostedKitBanController hostedKitBans;
+    private HostedGuiSessionRegistry hostedGuiSessions;
+    private HostedGameUiUpdateService hostedGuiUpdates;
     private HostedGameDraftService hostedGameDrafts;
     private HostedGameService hostedGames;
     private HostedGameRuleService hostedRules;
@@ -726,10 +737,32 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         selectedClasses.forEach((uuid, classId) -> classFramework.players().select(uuid, classId));
         ensureWorldLoaded(mapSettings.lobbyWorld());
         ensureWorldLoaded(mapSettings.votingWorld());
+        hostedGuiSessions = new HostedGuiSessionRegistry();
+        hostedGuiUpdates = new HostedGameUiUpdateService(
+                hostedGuiSessions,
+                new HostedGameUiUpdateService.TickScheduler() {
+                    @Override
+                    public void nextTick(Runnable action) {
+                        Bukkit.getScheduler().runTask(
+                                AnnihilationPlugin.this, action);
+                    }
+
+                    @Override
+                    public boolean primaryThread() {
+                        return Bukkit.isPrimaryThread();
+                    }
+                },
+                Bukkit::getPlayer,
+                Clock.systemUTC(),
+                getLogger());
         initializeLobbyPresentation();
         hostedDraftCleanupTask = Bukkit.getScheduler().runTaskTimer(
                 this,
-                hostedGames::expireDrafts,
+                () -> {
+                    if (hostedGames.expireDrafts() > 0) {
+                        hostedGuiUpdates.refreshOpenDrafts();
+                    }
+                },
                 20L * 30L,
                 20L * 30L);
         configureWorldRules();
@@ -753,11 +786,12 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 this::openHostedGameEntry,
                 hostedGameWizard::open,
                 hostedGameControls::open,
+                hostedKitBans::open,
                 this::findKnownHostedPlayer,
                 playerId -> playerNames.getOrDefault(
                         playerId, playerId.toString()),
                 value -> Optional.ofNullable(parseClassId(value)),
-                this::updateSidebar);
+                this::hostedUiChanged);
         getCommand("hostgame").setExecutor(hostedGameCommand);
         getCommand("hostgame").setTabCompleter(hostedGameCommand);
         getCommand("nexusreset").setExecutor(this);
@@ -928,6 +962,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 hostedGameWizard, this);
         getServer().getPluginManager().registerEvents(
                 hostedGameControls, this);
+        getServer().getPluginManager().registerEvents(
+                hostedKitBans, this);
+        getServer().getPluginManager().registerEvents(
+                hostedGuiUpdates, this);
         getServer().getPluginManager().registerEvents(
                 new HostedLobbyProtectionListener(gameInstances), this);
         getServer().getPluginManager().registerEvents(adminModeService, this);
@@ -1198,9 +1236,15 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             hostedGames.close();
             hostedGames = null;
         }
+        if (hostedGuiUpdates != null) {
+            hostedGuiUpdates.close();
+            hostedGuiUpdates = null;
+            hostedGuiSessions = null;
+        }
         hostedGameDrafts = null;
         hostedGameWizard = null;
         hostedGameControls = null;
+        hostedKitBans = null;
         hostedLobbyItems = null;
         if (publicJoins != null) {
             publicJoins.clear();
@@ -1387,7 +1431,19 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 playerId -> playerNames.getOrDefault(
                         playerId, playerId.toString()),
                 this::selectVotingFromBrowser,
-                this::selectGameFromBrowser);
+                this::selectGameFromBrowser,
+                hostedGuiUpdates,
+                Clock.systemUTC());
+        hostedKitBans = new HostedKitBanController(
+                this,
+                hostedGames,
+                hostedRules,
+                () -> classFramework.registry().all().stream()
+                        .map(annihilationClass ->
+                                annihilationClass.metadata())
+                        .toList(),
+                hostedGuiUpdates,
+                Clock.systemUTC());
         hostedGameControls = new HostedGameControlController(
                 this,
                 hostedGames,
@@ -1396,7 +1452,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 () -> menuDefinitionService.require("hosted-controls"),
                 playerId -> playerNames.getOrDefault(
                         playerId, playerId.toString()),
-                this::updateSidebar);
+                this::updateSidebar,
+                hostedKitBans::open,
+                hostedGuiUpdates,
+                Clock.systemUTC());
         hostedGameWizard = new HostedGameWizardController(
                 this,
                 hostedGameDrafts,
@@ -1410,7 +1469,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                         "hosted-visibility"),
                 () -> menuDefinitionService.require("hosted-review"),
                 this::enterCreatedHostedLobby,
-                hostedGameControls::open);
+                hostedGameControls::open,
+                hostedGuiUpdates,
+                Clock.systemUTC());
         hostedLobbyItems = new HostedLobbyItems(
                 lobbyItemKey,
                 hostedLobbyActionKey,
@@ -1523,6 +1584,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
         if (!enterHostedLobby(player, game)) {
             hostedGames.leaveLobby(player.getUniqueId());
+            hostedUiChanged(game);
             restorePersistentClassSelection(player.getUniqueId());
             playerRoutes.transition(
                     player.getUniqueId(), PlayerRoute.mainLobby());
@@ -1537,6 +1599,12 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 "Joined the Hosted pregame lobby. "
                         + "Choose your team and class.",
                 NamedTextColor.GREEN));
+        if (hostedGuiUpdates != null) {
+            hostedGuiUpdates.publish(HostedGameStateChange.game(
+                    game.id(),
+                    HostedGameStateChangeType.PLAYER_JOINED,
+                    game.uiRevision()));
+        }
     }
 
     private void beginHostedLateJoin(
@@ -1609,7 +1677,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         player.sendMessage(Component.text(
                 "Choose a team and kit before entering the Hosted match.",
                 NamedTextColor.GREEN));
-        updateSidebar();
+        hostedUiChanged(game);
     }
 
     private void completeHostedLateJoin(
@@ -1712,6 +1780,12 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private void cleanupHostedLobby(GameInstance game) {
+        if (hostedGuiUpdates != null) {
+            hostedGuiUpdates.publish(HostedGameStateChange.game(
+                    game.id(),
+                    HostedGameStateChangeType.GAME_DELETED,
+                    game.uiRevision()));
+        }
         Set<UUID> members = new HashSet<>(game.participants());
         members.addAll(game.spectators());
         for (UUID playerId : members) {
@@ -2186,7 +2260,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                         + " Team for this Hosted game. Now choose a kit.",
                 teamColor(requested)));
         openKitGui(player);
-        updateSidebar();
+        hostedUiChanged(game);
     }
 
     private void selectHostedLateJoinTeam(
@@ -2217,6 +2291,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private boolean handleLobby(Player player) {
+        GameInstance leavingGame = gameInstances.findByPlayer(
+                player.getUniqueId()).orElse(null);
         Set<UUID> queueScopes = teamQueues.position(player.getUniqueId())
                 .map(position -> Set.of(position.scopeId()))
                 .orElse(Set.of());
@@ -2228,6 +2304,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         publicVoting.leave(player.getUniqueId());
         spawnProtection.revoke(player.getUniqueId());
         removeFromTeams(player);
+        if (leavingGame != null
+                && leavingGame.category() == GameCategory.HOSTED) {
+            hostedUiChanged(leavingGame);
+        }
         mapVotes.remove(player.getUniqueId());
         playerRoutes.transition(
                 player.getUniqueId(), PlayerRoute.mainLobby());
@@ -3676,10 +3756,40 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
 
-        if (event.getInventory().getHolder() instanceof TeamGuiHolder) {
+        if (event.getInventory().getHolder()
+                instanceof TeamGuiHolder holder) {
             event.setCancelled(true);
-            if (event.getWhoClicked() instanceof Player player) {
-                handleTeamClick(player, event.getSlot());
+            if (event.getWhoClicked() instanceof Player player
+                    && event.getRawSlot() >= 0
+                    && event.getRawSlot()
+                    < event.getView().getTopInventory().getSize()
+                    && holder.viewerId().equals(
+                    player.getUniqueId())) {
+                if (holder.gameId() != null) {
+                    GameInstance current = gameInstances.find(
+                            holder.gameId()).orElse(null);
+                    if (current == null
+                            || current.uiRevision()
+                            != holder.revision()) {
+                        if (current != null
+                                && hostedGuiUpdates != null) {
+                            hostedGuiUpdates.refreshNow(
+                                    player.getUniqueId(),
+                                    current.uiRevision());
+                        }
+                        player.sendActionBar(Component.text(
+                                "Team availability changed. "
+                                        + "The menu was refreshed.",
+                                NamedTextColor.YELLOW));
+                        player.playSound(
+                                player.getLocation(),
+                                Sound.ENTITY_VILLAGER_NO,
+                                0.5F,
+                                1.0F);
+                        return;
+                    }
+                }
+                handleTeamClick(player, event.getRawSlot());
             }
             return;
         }
@@ -4369,6 +4479,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         UUID playerId = player.getUniqueId();
+        GameInstance assignedGame = gameInstances.findByPlayer(
+                playerId).orElse(null);
         hostedGames.hostDisconnected(playerId);
         Optional<GameInstance> activeGame = gameInstances
                 .findByPlayer(playerId)
@@ -4429,6 +4541,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             publicVoting.current().ifPresent(voting ->
                     processTeamQueues(voting.id()));
             updatePublicAbandonment();
+            if (assignedGame != null
+                    && assignedGame.category()
+                    == GameCategory.HOSTED) {
+                hostedUiChanged(assignedGame);
+            }
             updateSidebar();
         });
     }
@@ -4774,6 +4891,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             player.sendMessage(Component.text(
                     "Selected Hosted kit: " + metadata.displayName(),
                     getClassColor(classId)));
+            hostedUiChanged(hostedGame);
             if (hostedGame.lifecycle()
                     == GameLifecycleState.RUNNING) {
                 completeHostedLateJoin(player, hostedGame);
@@ -7672,6 +7790,17 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
     }
 
+    private void hostedUiChanged(GameInstance game) {
+        updateSidebar();
+        if (hostedGuiUpdates == null || game == null) {
+            return;
+        }
+        hostedGuiUpdates.publish(HostedGameStateChange.game(
+                game.id(),
+                HostedGameStateChangeType.FULL_REFRESH,
+                game.uiRevision()));
+    }
+
     private void copyPluginTeams(Scoreboard scoreboard) {
         Team red = scoreboard.registerNewTeam(RED_TEAM);
         red.displayName(Component.text("Red", NamedTextColor.RED));
@@ -8210,8 +8339,126 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private void openTeamGui(Player player) {
-        Inventory inventory = menuDefinitionService.create(new TeamGuiHolder(), "team-selector");
+        GameInstance hosted = hostedPregameStaging(player)
+                .or(() -> hostedLateJoinStaging(player))
+                .orElse(null);
+        TeamGuiHolder holder = hosted == null
+                ? new TeamGuiHolder(
+                player.getUniqueId(), null, 0L)
+                : new TeamGuiHolder(
+                player.getUniqueId(),
+                hosted.id(),
+                hosted.uiRevision());
+        Inventory inventory = menuDefinitionService.create(
+                holder, "team-selector");
+        if (hosted != null) {
+            renderHostedTeamSelector(inventory, holder, hosted);
+        }
         player.openInventory(inventory);
+        if (hosted != null && hostedGuiUpdates != null) {
+            GameInstance scopedGame = hosted;
+            hostedGuiUpdates.track(new HostedGuiSession(
+                    player.getUniqueId(),
+                    HostedGuiType.HOST_TEAMS,
+                    HostedGuiScope.game(hosted.id()),
+                    inventory,
+                    0,
+                    null,
+                    "",
+                    hosted.uiRevision(),
+                    Clock.systemUTC().instant(),
+                    (session, refresh) -> {
+                        GameInstance current = gameInstances.find(
+                                scopedGame.id()).orElse(null);
+                        if (current == null) {
+                            renderHostedTeamUnavailable(
+                                    session.inventory(), holder);
+                        } else {
+                            renderHostedTeamSelector(
+                                    session.inventory(),
+                                    holder,
+                                    current);
+                        }
+                    }));
+        }
+    }
+
+    private void renderHostedTeamUnavailable(
+            Inventory inventory,
+            TeamGuiHolder holder
+    ) {
+        inventory.clear();
+        holder.revision(-1L);
+        inventory.setItem(inventory.getSize() / 2, shopEntryItem(
+                Material.BARRIER,
+                "Hosted Game Unavailable",
+                NamedTextColor.RED,
+                "This Hosted Game no longer exists.",
+                NamedTextColor.GRAY));
+    }
+
+    private void renderHostedTeamSelector(
+            Inventory inventory,
+            TeamGuiHolder holder,
+            GameInstance game
+    ) {
+        MenuDefinition menu =
+                menuDefinitionService.require("team-selector");
+        for (MenuDefinition.Entry entry : menu.entries().values()) {
+            String action = entry.item().action();
+            if (!action.startsWith("join:")) {
+                continue;
+            }
+            TeamId team;
+            try {
+                team = TeamId.valueOf(action.substring(
+                        "join:".length()).toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException ignored) {
+                continue;
+            }
+            ItemStack item = inventory.getItem(entry.slot());
+            if (item == null) {
+                continue;
+            }
+            int players = game.teams().teamSizes()
+                    .getOrDefault(team, 0);
+            long ready = game.teams().assignments().entrySet()
+                    .stream()
+                    .filter(assignment ->
+                            assignment.getValue() == team)
+                    .map(Map.Entry::getKey)
+                    .filter(game.kitRules().selections()::containsKey)
+                    .count();
+            UUID captain = game.kitBans().captains().get(team);
+            boolean selected = game.teams().teamOf(
+                    holder.viewerId()).filter(team::equals).isPresent();
+            ItemMeta meta = item.getItemMeta();
+            List<Component> lore = new ArrayList<>();
+            lore.add(Component.text(
+                    "Players: " + players,
+                    NamedTextColor.GRAY));
+            lore.add(Component.text(
+                    "Ready: " + ready + "/" + players,
+                    NamedTextColor.GRAY));
+            lore.add(Component.text(
+                    "Captain: " + (captain == null
+                            ? "not assigned"
+                            : playerNames.getOrDefault(
+                            captain, captain.toString())),
+                    NamedTextColor.GRAY));
+            lore.add(Component.text(
+                    selected ? "\u2714 Selected" : "Click to join",
+                    selected
+                            ? NamedTextColor.GREEN
+                            : NamedTextColor.YELLOW));
+            meta.lore(lore.stream()
+                    .map(line -> line.decoration(
+                            TextDecoration.ITALIC, false))
+                    .toList());
+            meta.setEnchantmentGlintOverride(selected);
+            item.setItemMeta(meta);
+        }
+        holder.revision(game.uiRevision());
     }
 
     private void handleTeamClick(Player player, int slot) {
@@ -9428,6 +9675,37 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private static final class TeamGuiHolder implements InventoryHolder {
+        private final UUID viewerId;
+        private final UUID gameId;
+        private long revision;
+
+        private TeamGuiHolder(
+                UUID viewerId,
+                UUID gameId,
+                long revision
+        ) {
+            this.viewerId = Objects.requireNonNull(
+                    viewerId, "viewerId");
+            this.gameId = gameId;
+            this.revision = revision;
+        }
+
+        private UUID viewerId() {
+            return viewerId;
+        }
+
+        private UUID gameId() {
+            return gameId;
+        }
+
+        private long revision() {
+            return revision;
+        }
+
+        private void revision(long revision) {
+            this.revision = revision;
+        }
+
         @Override
         public Inventory getInventory() {
             return null;

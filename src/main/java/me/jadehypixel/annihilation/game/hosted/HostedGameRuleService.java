@@ -79,6 +79,7 @@ public final class HostedGameRuleService {
             return ChangeResult.NO_CHANGE;
         }
         game.nexuses().resetStartingHealth(checked);
+        game.markUiChanged();
         return ChangeResult.UPDATED;
     }
 
@@ -95,6 +96,7 @@ public final class HostedGameRuleService {
             return ChangeResult.NO_CHANGE;
         }
         game.kitRules().setAllKitsUnlocked(unlocked);
+        game.markUiChanged();
         return ChangeResult.UPDATED;
     }
 
@@ -113,6 +115,7 @@ public final class HostedGameRuleService {
         }
         game.kitBans().setMode(checked);
         game.kitRules().replaceBannedKits(Set.of());
+        game.markUiChanged();
         return ChangeResult.UPDATED;
     }
 
@@ -131,6 +134,7 @@ public final class HostedGameRuleService {
         }
         game.kitBans().setBansPerTeam(checked);
         game.kitRules().replaceBannedKits(Set.of());
+        game.markUiChanged();
         return ChangeResult.UPDATED;
     }
 
@@ -147,6 +151,7 @@ public final class HostedGameRuleService {
             return ChangeResult.NO_CHANGE;
         }
         game.kitBans().setCaptainConfirmationRequired(required);
+        game.markUiChanged();
         return ChangeResult.UPDATED;
     }
 
@@ -180,9 +185,11 @@ public final class HostedGameRuleService {
             return ChangeResult.WRONG_MODE;
         }
         if (game.kitRules().unban(checked)) {
+            game.markUiChanged();
             return ChangeResult.REMOVED;
         }
         game.kitRules().ban(checked);
+        game.markUiChanged();
         return ChangeResult.ADDED;
     }
 
@@ -203,6 +210,9 @@ public final class HostedGameRuleService {
         boolean changed = enabled
                 ? game.modifiers().enable(modifierId.value())
                 : game.modifiers().disable(modifierId.value());
+        if (changed) {
+            game.markUiChanged();
+        }
         return changed ? ChangeResult.UPDATED : ChangeResult.NO_CHANGE;
     }
 
@@ -276,6 +286,7 @@ public final class HostedGameRuleService {
         }
         game.kitBans().assignCaptain(checkedTeam, checkedPlayer);
         syncCaptainBans(game);
+        game.markUiChanged();
         return ChangeResult.UPDATED;
     }
 
@@ -301,6 +312,7 @@ public final class HostedGameRuleService {
         if (toggled == GameKitBanState.ToggleResult.ADDED
                 || toggled == GameKitBanState.ToggleResult.REMOVED) {
             syncCaptainBans(game);
+            game.markUiChanged();
         }
         return switch (toggled) {
             case ADDED -> ChangeResult.ADDED;
@@ -327,7 +339,10 @@ public final class HostedGameRuleService {
             return ChangeResult.NOT_CAPTAIN;
         }
         return switch (game.kitBans().confirm(team.orElseThrow())) {
-            case CONFIRMED -> ChangeResult.CONFIRMED;
+            case CONFIRMED -> {
+                game.markUiChanged();
+                yield ChangeResult.CONFIRMED;
+            }
             case INCOMPLETE -> ChangeResult.INCOMPLETE_BANS;
             case NO_CAPTAIN -> ChangeResult.NOT_CAPTAIN;
         };
@@ -347,12 +362,15 @@ public final class HostedGameRuleService {
             return ChangeResult.NOT_PARTICIPANT;
         }
         ClassId checkedClass = requireRegistered(classId);
-        return game.kitRules().select(
+        boolean selected = game.kitRules().select(
                 checkedPlayer,
                 checkedClass,
-                normalKitAccess.test(checkedPlayer, checkedClass))
-                ? ChangeResult.UPDATED
-                : ChangeResult.KIT_UNAVAILABLE;
+                normalKitAccess.test(checkedPlayer, checkedClass));
+        if (selected) {
+            game.markUiChanged();
+        }
+        return selected
+                ? ChangeResult.UPDATED : ChangeResult.KIT_UNAVAILABLE;
     }
 
     public ChangeResult selectLateJoinKit(
@@ -378,12 +396,15 @@ public final class HostedGameRuleService {
             return ChangeResult.NOT_PARTICIPANT;
         }
         ClassId checkedClass = requireRegistered(classId);
-        return game.kitRules().select(
+        boolean selected = game.kitRules().select(
                 checkedPlayer,
                 checkedClass,
-                normalKitAccess.test(checkedPlayer, checkedClass))
-                ? ChangeResult.UPDATED
-                : ChangeResult.KIT_UNAVAILABLE;
+                normalKitAccess.test(checkedPlayer, checkedClass));
+        if (selected) {
+            game.markUiChanged();
+        }
+        return selected
+                ? ChangeResult.UPDATED : ChangeResult.KIT_UNAVAILABLE;
     }
 
     public StartValidation validateStart(

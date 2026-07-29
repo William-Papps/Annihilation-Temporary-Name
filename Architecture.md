@@ -117,6 +117,26 @@ also keeps each already-provisioned arena immutable before start. Cancellation
 first routes online members to the main lobby and releases all ownership, then
 unloads and deletes only that disposable arena.
 
+`HostedGuiSessionRegistry` owns one explicit open-inventory session per
+viewer, including GUI type, game/draft scope, page/filter state, rendered
+revision, timestamps and the exact inventory identity. Close and quit events
+remove sessions. `HostedGameUiUpdateService` receives typed revisioned changes,
+coalesces changes by scope within one server tick and refreshes only affected
+sessions on the primary thread. Browser sessions observe game changes through
+their viewer-authorized directory projection; draft sessions never receive
+unrelated game changes. Render callbacks mutate the existing top inventory,
+preserving the cursor, bottom inventory and current page without close/reopen
+flicker. Failed refreshes log viewer/type/scope and receive one safe full-
+refresh attempt.
+
+`GameInstance.uiRevision` and the existing draft revision are monotonic stale-
+click boundaries. Hosted controls, team selection, the creation wizard and
+the paginated host/captain kit-ban selector resolve authoritative state and
+compare the rendered revision before acting. Rules, membership, teams, class
+readiness, captains, bans, whitelist, visibility and lifecycle mutations
+advance the game revision and publish a scoped update. Start validation is
+recomputed during rendering rather than retained in a long-lived GUI cache.
+
 `HostedGameRuleService` is the single pregame authority boundary for custom
 Nexus HP, temporary kit access, host/captain bans, team/captain assignments,
 late joining, modifiers, and start validation. `GameKitBanState` owns captain

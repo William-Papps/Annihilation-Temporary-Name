@@ -1,5 +1,9 @@
 package me.jadehypixel.annihilation.lobby;
 
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGameUiUpdateService;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGuiScope;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGuiSession;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGuiType;
 import me.jadehypixel.annihilation.presentation.MenuDefinition;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -25,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.time.Clock;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -38,6 +43,8 @@ public final class GameBrowserController implements Listener {
     private final Function<UUID, String> playerName;
     private final BiConsumer<Player, GameBrowserEntry> votingSelection;
     private final BiConsumer<Player, GameBrowserEntry> gameSelection;
+    private final HostedGameUiUpdateService updates;
+    private final Clock clock;
     private final NamespacedKey actionKey;
     private final NamespacedKey gameIdKey;
 
@@ -48,7 +55,9 @@ public final class GameBrowserController implements Listener {
             Predicate<Player> visibilityBypass,
             Function<UUID, String> playerName,
             BiConsumer<Player, GameBrowserEntry> votingSelection,
-            BiConsumer<Player, GameBrowserEntry> gameSelection
+            BiConsumer<Player, GameBrowserEntry> gameSelection,
+            HostedGameUiUpdateService updates,
+            Clock clock
     ) {
         JavaPlugin checkedPlugin = Objects.requireNonNull(plugin, "plugin");
         this.directory = Objects.requireNonNull(directory, "directory");
@@ -61,6 +70,8 @@ public final class GameBrowserController implements Listener {
                 votingSelection, "votingSelection");
         this.gameSelection = Objects.requireNonNull(
                 gameSelection, "gameSelection");
+        this.updates = Objects.requireNonNull(updates, "updates");
+        this.clock = Objects.requireNonNull(clock, "clock");
         actionKey = new NamespacedKey(checkedPlugin, "game_browser_action");
         gameIdKey = new NamespacedKey(checkedPlugin, "game_browser_game_id");
     }
@@ -68,30 +79,33 @@ public final class GameBrowserController implements Listener {
     public void open(Player player) {
         Player checkedPlayer = Objects.requireNonNull(player, "player");
         MenuDefinition menu = menuDefinition.get();
-        List<GameBrowserEntry> entries = directory.entriesFor(
-                checkedPlayer.getUniqueId(),
-                visibilityBypass.test(checkedPlayer));
-        List<Integer> slots = menu.contentSlots();
-        Map<Integer, GameBrowserEntry> visible = new LinkedHashMap<>();
-        int maximum = Math.min(entries.size(), slots.size());
-        for (int index = 0; index < maximum; index++) {
-            int slot = slots.get(index);
-            GameBrowserEntry entry = entries.get(index);
-            visible.put(slot, entry);
-        }
         BrowserHolder holder = new BrowserHolder(
-                checkedPlayer.getUniqueId(), Map.copyOf(visible));
+                checkedPlayer.getUniqueId());
         Inventory inventory = Bukkit.createInventory(
                 holder, menu.size(), menu.title());
-        for (Map.Entry<Integer, GameBrowserEntry> displayed
-                : visible.entrySet()) {
-            GameBrowserEntry entry = displayed.getValue();
-            inventory.setItem(displayed.getKey(), icon(entry));
-        }
-        if (entries.isEmpty() && !slots.isEmpty()) {
-            inventory.setItem(slots.getFirst(), emptyIcon());
-        }
+        render(checkedPlayer, holder, inventory, 0);
         checkedPlayer.openInventory(inventory);
+        updates.track(new HostedGuiSession(
+                checkedPlayer.getUniqueId(),
+                HostedGuiType.GAME_BROWSER,
+                HostedGuiScope.browser(),
+                inventory,
+                holder.page(),
+                null,
+                "",
+                0L,
+                clock.instant(),
+                (session, refresh) -> {
+                    Player viewer = Bukkit.getPlayer(session.viewerId());
+                    if (viewer != null) {
+                        render(
+                                viewer,
+                                holder,
+                                session.inventory(),
+                                session.page());
+                        session.page(holder.page());
+                    }
+                }));
     }
 
     @EventHandler
@@ -108,6 +122,21 @@ public final class GameBrowserController implements Listener {
                 >= event.getView().getTopInventory().getSize()) {
             return;
         }
+        String navigation = holder.navigation().get(event.getRawSlot());
+        if (navigation != null) {
+            if (navigation.equals("previous")) {
+                holder.page(Math.max(0, holder.page() - 1));
+            } else if (navigation.equals("next")) {
+                holder.page(holder.page() + 1);
+            }
+            updates.refreshNow(player.getUniqueId(), 0L);
+            player.playSound(
+                    player.getLocation(),
+                    org.bukkit.Sound.UI_BUTTON_CLICK,
+                    0.5F,
+                    1.2F);
+            return;
+        }
         GameBrowserEntry expected = holder.entries().get(event.getRawSlot());
         if (expected == null || !matches(event.getCurrentItem(), expected)) {
             return;
@@ -115,10 +144,15 @@ public final class GameBrowserController implements Listener {
         boolean bypass = visibilityBypass.test(player);
         if (!directory.isCurrent(
                 expected, player.getUniqueId(), bypass)) {
-            player.closeInventory();
-            player.sendMessage(Component.text(
-                    "That game is no longer available.",
+            updates.refreshNow(player.getUniqueId(), 0L);
+            player.sendActionBar(Component.text(
+                    "That game changed. The browser was refreshed.",
                     NamedTextColor.RED));
+            player.playSound(
+                    player.getLocation(),
+                    org.bukkit.Sound.ENTITY_VILLAGER_NO,
+                    0.5F,
+                    1.0F);
             return;
         }
         player.closeInventory();
@@ -127,6 +161,53 @@ public final class GameBrowserController implements Listener {
             case JOIN_GAME, REJOIN ->
                     gameSelection.accept(player, expected);
         }
+    }
+
+    private void render(
+            Player player,
+            BrowserHolder holder,
+            Inventory inventory,
+            int requestedPage
+    ) {
+        MenuDefinition menu = menuDefinition.get();
+        List<GameBrowserEntry> entries = directory.entriesFor(
+                player.getUniqueId(), visibilityBypass.test(player));
+        List<Integer> slots = menu.contentSlots();
+        int pageSize = Math.max(1, slots.size());
+        int pageCount = Math.max(
+                1, (entries.size() + pageSize - 1) / pageSize);
+        int page = Math.min(
+                Math.max(0, requestedPage), pageCount - 1);
+        Map<Integer, GameBrowserEntry> visible =
+                new LinkedHashMap<>();
+        slots.forEach(slot -> inventory.setItem(slot, null));
+        int start = page * pageSize;
+        int maximum = Math.min(entries.size(), start + pageSize);
+        for (int index = start; index < maximum; index++) {
+            int slot = slots.get(index - start);
+            GameBrowserEntry entry = entries.get(index);
+            visible.put(slot, entry);
+            inventory.setItem(slot, icon(entry));
+        }
+        if (entries.isEmpty() && !slots.isEmpty()) {
+            inventory.setItem(slots.getFirst(), emptyIcon());
+        }
+        Map<Integer, String> navigation = new LinkedHashMap<>();
+        int previousSlot = menu.size() - 9;
+        int nextSlot = menu.size() - 1;
+        inventory.setItem(previousSlot, null);
+        inventory.setItem(nextSlot, null);
+        if (page > 0) {
+            navigation.put(previousSlot, "previous");
+            inventory.setItem(previousSlot, navigationIcon(
+                    Material.ARROW, "Previous Page"));
+        }
+        if (page + 1 < pageCount) {
+            navigation.put(nextSlot, "next");
+            inventory.setItem(nextSlot, navigationIcon(
+                    Material.ARROW, "Next Page"));
+        }
+        holder.replace(page, visible, navigation);
     }
 
     @EventHandler
@@ -217,6 +298,19 @@ public final class GameBrowserController implements Listener {
         return item;
     }
 
+    private static ItemStack navigationIcon(
+            Material material,
+            String name
+    ) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text(
+                        name, NamedTextColor.YELLOW)
+                .decoration(TextDecoration.ITALIC, false));
+        item.setItemMeta(meta);
+        return item;
+    }
+
     private static String typeName(GameBrowserEntry entry) {
         return switch (entry.type()) {
             case REJOIN -> "Rejoin Game";
@@ -226,13 +320,46 @@ public final class GameBrowserController implements Listener {
         };
     }
 
-    private record BrowserHolder(
-            UUID viewerId,
-            Map<Integer, GameBrowserEntry> entries
-    ) implements InventoryHolder {
-        private BrowserHolder {
-            Objects.requireNonNull(viewerId, "viewerId");
-            entries = Objects.requireNonNull(entries, "entries");
+    private static final class BrowserHolder
+            implements InventoryHolder {
+        private final UUID viewerId;
+        private int page;
+        private Map<Integer, GameBrowserEntry> entries = Map.of();
+        private Map<Integer, String> navigation = Map.of();
+
+        private BrowserHolder(UUID viewerId) {
+            this.viewerId = Objects.requireNonNull(
+                    viewerId, "viewerId");
+        }
+
+        private UUID viewerId() {
+            return viewerId;
+        }
+
+        private int page() {
+            return page;
+        }
+
+        private void page(int page) {
+            this.page = Math.max(0, page);
+        }
+
+        private Map<Integer, GameBrowserEntry> entries() {
+            return entries;
+        }
+
+        private Map<Integer, String> navigation() {
+            return navigation;
+        }
+
+        private void replace(
+                int page,
+                Map<Integer, GameBrowserEntry> entries,
+                Map<Integer, String> navigation
+        ) {
+            this.page = page;
+            this.entries = Map.copyOf(entries);
+            this.navigation = Map.copyOf(navigation);
         }
 
         @Override

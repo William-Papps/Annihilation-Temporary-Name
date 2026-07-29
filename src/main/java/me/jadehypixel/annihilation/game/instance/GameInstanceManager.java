@@ -82,6 +82,7 @@ public final class GameInstanceManager implements AutoCloseable {
         game.addParticipant(playerId);
         game.teams().assign(playerId, team);
         game.recordParticipantTeam(playerId, team);
+        game.markUiChanged();
     }
 
     public synchronized void assignStagingParticipant(UUID gameId, UUID playerId) {
@@ -89,6 +90,7 @@ public final class GameInstanceManager implements AutoCloseable {
         claim(game, playerId);
         game.addParticipant(playerId);
         game.teams().remove(playerId);
+        game.markUiChanged();
     }
 
     public synchronized void assignSpectator(UUID gameId, UUID playerId) {

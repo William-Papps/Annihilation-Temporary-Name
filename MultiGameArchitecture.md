@@ -133,6 +133,9 @@ rendering. `GameBrowserController` uses an owner-bound custom
 and a registry/lifecycle/visibility recheck at click time. All browser clicks
 and drags are cancelled, including player-inventory shift and number-key
 paths. A removed or changed instance makes the icon stale and non-actionable.
+Open browsers are registered by exact inventory identity and re-render their
+current page in place when a visible game is created, removed or changes
+visibility, population or lifecycle.
 
 The browser represents and revalidates authorized Hosted instances. Milestone
 6 routes `LOBBY` entries to the shared `VotingLobby` spawn while preserving
@@ -226,10 +229,17 @@ participants before transactional arena destruction. An offline host retains
 the unstarted lobby for the configured five-minute grace; reconnecting cancels
 the instance-owned task.
 
-Controls now expose teams/captains plus a seven-option Hosted-rules screen.
+Controls now expose live teams/captains plus a seven-option Hosted-rules
+screen. Draft and game revisions, holder identity and PDC action metadata
+protect every mutation. The event-driven Hosted GUI registry refreshes all
+viewers of the affected instance in place and coalesces same-tick updates;
+there is no polling task. Nexus controls, rule toggles, review and start
+validation update immediately. The paginated kit-ban GUI is shared by hosts
+and captains, displays global ownership/progress and revalidates every toggle
+and confirmation.
 Hosts can use the matching `/hostgame` commands for custom HP, exact team and
 captain assignment, kit names, and modifier IDs. Captains select globally
-unique bans with `/hostgame ban <kit>` and confirm with
+unique bans with `/hostgame ban [kit]` and confirm with
 `/hostgame confirmbans`.
 
 Start validates every instance-owned prerequisite before calling a typed

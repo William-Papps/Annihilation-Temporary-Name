@@ -1,0 +1,25 @@
+package me.jadehypixel.annihilation.lobby.hostedui;
+
+/** UI-relevant Hosted state mutations. */
+public enum HostedGameStateChangeType {
+    MAP_CHANGED,
+    VISIBILITY_CHANGED,
+    NEXUS_HP_CHANGED,
+    KIT_UNLOCK_RULE_CHANGED,
+    KIT_BAN_CHANGED,
+    MODIFIER_CHANGED,
+    LATE_JOIN_CHANGED,
+    PLAYER_JOINED,
+    PLAYER_LEFT,
+    PLAYER_READY_CHANGED,
+    TEAM_CHANGED,
+    CAPTAIN_CHANGED,
+    CAPTAIN_BAN_PROGRESS_CHANGED,
+    WHITELIST_CHANGED,
+    VALIDATION_CHANGED,
+    GAME_STATE_CHANGED,
+    HOST_CHANGED,
+    GAME_CREATED,
+    GAME_DELETED,
+    FULL_REFRESH
+}

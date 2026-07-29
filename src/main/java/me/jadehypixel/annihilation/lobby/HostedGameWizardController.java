@@ -4,6 +4,12 @@ import me.jadehypixel.annihilation.game.hosted.HostedGameDraftService;
 import me.jadehypixel.annihilation.game.hosted.HostedGameService;
 import me.jadehypixel.annihilation.game.instance.GameInstance;
 import me.jadehypixel.annihilation.game.instance.GameVisibility;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGameStateChange;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGameStateChangeType;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGameUiUpdateService;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGuiScope;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGuiSession;
+import me.jadehypixel.annihilation.lobby.hostedui.HostedGuiType;
 import me.jadehypixel.annihilation.map.MapTemplate;
 import me.jadehypixel.annihilation.map.MapTemplateRegistry;
 import me.jadehypixel.annihilation.presentation.MenuDefinition;
@@ -26,6 +32,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.time.Duration;
+import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +55,8 @@ public final class HostedGameWizardController implements Listener {
     private final Supplier<MenuDefinition> reviewMenu;
     private final BiConsumer<Player, GameInstance> created;
     private final java.util.function.Consumer<Player> existingControls;
+    private final HostedGameUiUpdateService updates;
+    private final Clock clock;
     private final NamespacedKey actionKey;
     private final NamespacedKey draftIdKey;
     private final NamespacedKey revisionKey;
@@ -62,7 +71,9 @@ public final class HostedGameWizardController implements Listener {
             Supplier<MenuDefinition> visibilityMenu,
             Supplier<MenuDefinition> reviewMenu,
             BiConsumer<Player, GameInstance> created,
-            java.util.function.Consumer<Player> existingControls
+            java.util.function.Consumer<Player> existingControls,
+            HostedGameUiUpdateService updates,
+            Clock clock
     ) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.drafts = Objects.requireNonNull(drafts, "drafts");
@@ -78,6 +89,8 @@ public final class HostedGameWizardController implements Listener {
         this.created = Objects.requireNonNull(created, "created");
         this.existingControls = Objects.requireNonNull(
                 existingControls, "existingControls");
+        this.updates = Objects.requireNonNull(updates, "updates");
+        this.clock = Objects.requireNonNull(clock, "clock");
         actionKey = new NamespacedKey(plugin, "hosted_wizard_action");
         draftIdKey = new NamespacedKey(plugin, "hosted_wizard_draft");
         revisionKey = new NamespacedKey(plugin, "hosted_wizard_revision");
@@ -139,10 +152,29 @@ public final class HostedGameWizardController implements Listener {
                     holder.snapshot().id(),
                     holder.snapshot().revision());
         } catch (HostedGameDraftService.StaleDraftException exception) {
-            player.closeInventory();
-            player.sendMessage(Component.text(
-                    "That Hosted game draft expired or changed.",
-                    NamedTextColor.RED));
+            HostedGameDraftService.Snapshot authoritative =
+                    drafts.current(holder.hostId())
+                            .filter(snapshot -> snapshot.id().equals(
+                                    holder.snapshot().id()))
+                            .orElse(null);
+            if (authoritative == null) {
+                renderUnavailable(
+                        event.getView().getTopInventory(),
+                        holder);
+            } else {
+                holder.snapshot(authoritative);
+                updates.refreshNow(
+                        player.getUniqueId(),
+                        authoritative.revision());
+            }
+            player.sendActionBar(Component.text(
+                    "This setting changed. The menu was refreshed.",
+                    NamedTextColor.YELLOW));
+            player.playSound(
+                    player.getLocation(),
+                    org.bukkit.Sound.ENTITY_VILLAGER_NO,
+                    0.5F,
+                    1.0F);
             return;
         }
         dispatch(player, current, action);
@@ -169,7 +201,16 @@ public final class HostedGameWizardController implements Listener {
                                 draft.id(),
                                 draft.revision(),
                                 action.substring("map:".length()));
-                openVisibility(player, updated);
+                publishDraft(
+                        updated, HostedGameStateChangeType.MAP_CHANGED);
+                updates.refreshNow(
+                        player.getUniqueId(), updated.revision());
+                feedback(
+                        player,
+                        "Map selected: "
+                                + maps.require(updated.mapId()
+                                .orElseThrow()).displayName(),
+                        true);
                 return;
             }
             if (action.startsWith("visibility:")) {
@@ -180,10 +221,21 @@ public final class HostedGameWizardController implements Listener {
                                 draft.revision(),
                                 GameVisibility.valueOf(action.substring(
                                         "visibility:".length())));
-                openReview(player, updated);
+                publishDraft(
+                        updated,
+                        HostedGameStateChangeType.VISIBILITY_CHANGED);
+                updates.refreshNow(
+                        player.getUniqueId(), updated.revision());
+                feedback(
+                        player,
+                        "Visibility: " + updated.visibility().name(),
+                        true);
                 return;
             }
             switch (action) {
+                case "next:visibility" ->
+                        openVisibility(player, draft);
+                case "next:review" -> openReview(player, draft);
                 case "back:map" -> openMap(player, draft);
                 case "back:visibility" ->
                         openVisibility(player, draft);
@@ -192,6 +244,8 @@ public final class HostedGameWizardController implements Listener {
                             player.getUniqueId(),
                             draft.id(),
                             draft.revision());
+                    updates.removeScope(
+                            HostedGuiScope.draft(draft.id()));
                     player.closeInventory();
                     player.sendMessage(Component.text(
                             "Hosted game draft cancelled.",
@@ -202,10 +256,19 @@ public final class HostedGameWizardController implements Listener {
                 }
             }
         } catch (HostedGameDraftService.StaleDraftException exception) {
-            player.closeInventory();
-            player.sendMessage(Component.text(
-                    "That Hosted game draft expired or changed.",
-                    NamedTextColor.RED));
+            HostedGameDraftService.Snapshot authoritative =
+                    drafts.current(player.getUniqueId())
+                            .filter(snapshot -> snapshot.id().equals(
+                                    draft.id()))
+                            .orElse(null);
+            if (authoritative != null) {
+                updates.refreshNow(
+                        player.getUniqueId(),
+                        authoritative.revision());
+            }
+            player.sendActionBar(Component.text(
+                    "This setting changed. The menu was refreshed.",
+                    NamedTextColor.YELLOW));
         }
     }
 
@@ -216,6 +279,9 @@ public final class HostedGameWizardController implements Listener {
         HostedGameService.CreationResult result = hostedGames.confirm(
                 player.getUniqueId(), draft.id(), draft.revision());
         if (result.status() == HostedGameService.CreationStatus.CREATED) {
+            updates.removeScope(HostedGuiScope.draft(draft.id()));
+            updates.publish(HostedGameStateChange.browser(
+                    HostedGameStateChangeType.GAME_CREATED));
             player.closeInventory();
             created.accept(player, result.game().orElseThrow());
             return;
@@ -235,14 +301,26 @@ public final class HostedGameWizardController implements Listener {
             HostedGameDraftService.Snapshot draft
     ) {
         MenuDefinition menu = mapMenu.get();
-        Map<Integer, String> actions = new LinkedHashMap<>();
         WizardHolder holder = new WizardHolder(
                 player.getUniqueId(),
                 draft,
                 Screen.MAP,
-                actions);
+                Map.of());
         Inventory inventory = Bukkit.createInventory(
                 holder, menu.size(), menu.title());
+        renderMap(holder, inventory, draft);
+        player.openInventory(inventory);
+        track(player, holder, inventory);
+    }
+
+    private void renderMap(
+            WizardHolder holder,
+            Inventory inventory,
+            HostedGameDraftService.Snapshot draft
+    ) {
+        clear(inventory);
+        MenuDefinition menu = mapMenu.get();
+        Map<Integer, String> actions = new LinkedHashMap<>();
         List<Integer> slots = menu.contentSlots();
         int index = 0;
         for (MapTemplate map : maps.all()) {
@@ -260,18 +338,35 @@ public final class HostedGameWizardController implements Listener {
             }
             String action = "map:" + map.id();
             actions.put(slot, action);
+            boolean selected = draft.mapId().filter(
+                    map.id()::equals).isPresent();
             inventory.setItem(slot, taggedItem(
                     Material.FILLED_MAP,
                     map.displayName(),
-                    NamedTextColor.GREEN,
+                    selected
+                            ? NamedTextColor.GREEN
+                            : NamedTextColor.WHITE,
                     List.of(
                             "Teams: " + map.definition().teams().size(),
                             "Recommended players: not configured",
-                            draft.mapId().filter(map.id()::equals)
-                                    .map(ignored -> "Currently selected")
-                                    .orElse("Click to select")),
+                            selected
+                                    ? "\u2714 Selected"
+                                    : "Click to select"),
                     action,
-                    draft));
+                    draft,
+                    selected));
+        }
+        int nextSlot = menu.size() - 2;
+        if (draft.complete()) {
+            actions.put(nextSlot, "next:visibility");
+            inventory.setItem(nextSlot, taggedItem(
+                    Material.LIME_DYE,
+                    "Continue to Visibility",
+                    NamedTextColor.GREEN,
+                    List.of("\u2714 Map selected"),
+                    "next:visibility",
+                    draft,
+                    true));
         }
         int cancelSlot = menu.size() - 1;
         actions.put(cancelSlot, "cancel");
@@ -281,9 +376,10 @@ public final class HostedGameWizardController implements Listener {
                 NamedTextColor.RED,
                 List.of("Discard this draft"),
                 "cancel",
-                draft));
+                draft,
+                false));
+        holder.snapshot(draft);
         holder.replaceActions(actions);
-        player.openInventory(inventory);
     }
 
     private void openVisibility(
@@ -295,15 +391,27 @@ public final class HostedGameWizardController implements Listener {
             return;
         }
         MenuDefinition menu = visibilityMenu.get();
-        List<Integer> slots = menu.contentSlots();
-        Map<Integer, String> actions = new LinkedHashMap<>();
         WizardHolder holder = new WizardHolder(
                 player.getUniqueId(),
                 draft,
                 Screen.VISIBILITY,
-                actions);
+                Map.of());
         Inventory inventory = Bukkit.createInventory(
                 holder, menu.size(), menu.title());
+        renderVisibility(holder, inventory, draft);
+        player.openInventory(inventory);
+        track(player, holder, inventory);
+    }
+
+    private void renderVisibility(
+            WizardHolder holder,
+            Inventory inventory,
+            HostedGameDraftService.Snapshot draft
+    ) {
+        clear(inventory);
+        MenuDefinition menu = visibilityMenu.get();
+        List<Integer> slots = menu.contentSlots();
+        Map<Integer, String> actions = new LinkedHashMap<>();
         int publicSlot = slots.getFirst();
         int privateSlot = slots.getLast();
         addVisibility(
@@ -322,7 +430,18 @@ public final class HostedGameWizardController implements Listener {
                 NamedTextColor.YELLOW,
                 List.of(),
                 "back:map",
-                draft));
+                draft,
+                false));
+        int nextSlot = menu.size() - 2;
+        actions.put(nextSlot, "next:review");
+        inventory.setItem(nextSlot, taggedItem(
+                Material.LIME_DYE,
+                "Review Hosted Game",
+                NamedTextColor.GREEN,
+                List.of("\u2714 Visibility selected"),
+                "next:review",
+                draft,
+                true));
         int cancelSlot = menu.size() - 1;
         actions.put(cancelSlot, "cancel");
         inventory.setItem(cancelSlot, taggedItem(
@@ -331,9 +450,10 @@ public final class HostedGameWizardController implements Listener {
                 NamedTextColor.RED,
                 List.of(),
                 "cancel",
-                draft));
+                draft,
+                false));
+        holder.snapshot(draft);
         holder.replaceActions(actions);
-        player.openInventory(inventory);
     }
 
     private void openReview(
@@ -345,14 +465,26 @@ public final class HostedGameWizardController implements Listener {
             return;
         }
         MenuDefinition menu = reviewMenu.get();
-        Map<Integer, String> actions = new LinkedHashMap<>();
         WizardHolder holder = new WizardHolder(
                 player.getUniqueId(),
                 draft,
                 Screen.REVIEW,
-                actions);
+                Map.of());
         Inventory inventory = Bukkit.createInventory(
                 holder, menu.size(), menu.title());
+        renderReview(holder, inventory, draft);
+        player.openInventory(inventory);
+        track(player, holder, inventory);
+    }
+
+    private void renderReview(
+            WizardHolder holder,
+            Inventory inventory,
+            HostedGameDraftService.Snapshot draft
+    ) {
+        clear(inventory);
+        MenuDefinition menu = reviewMenu.get();
+        Map<Integer, String> actions = new LinkedHashMap<>();
         String mapName = maps.require(
                 draft.mapId().orElseThrow()).displayName();
         inventory.setItem(
@@ -364,7 +496,11 @@ public final class HostedGameWizardController implements Listener {
                         List.of(
                                 "Map: " + mapName,
                                 "Visibility: " + draft.visibility().name(),
-                                "Nexus/rules: default (Milestone 7)",
+                                "Nexus HP: server default",
+                                "Kit rules: server default",
+                                "Modifiers: server defaults",
+                                "Late joining: server default",
+                                "\u2714 Ready to create",
                                 "World is created only after confirmation")));
         int confirmSlot = menu.contentSlots().getLast();
         actions.put(confirmSlot, "confirm");
@@ -374,7 +510,8 @@ public final class HostedGameWizardController implements Listener {
                 NamedTextColor.GREEN,
                 List.of("Clone an isolated map world"),
                 "confirm",
-                draft));
+                draft,
+                true));
         int backSlot = menu.size() - 9;
         actions.put(backSlot, "back:visibility");
         inventory.setItem(backSlot, taggedItem(
@@ -383,7 +520,8 @@ public final class HostedGameWizardController implements Listener {
                 NamedTextColor.YELLOW,
                 List.of(),
                 "back:visibility",
-                draft));
+                draft,
+                false));
         int cancelSlot = menu.size() - 1;
         actions.put(cancelSlot, "cancel");
         inventory.setItem(cancelSlot, taggedItem(
@@ -392,9 +530,10 @@ public final class HostedGameWizardController implements Listener {
                 NamedTextColor.RED,
                 List.of(),
                 "cancel",
-                draft));
+                draft,
+                false));
+        holder.snapshot(draft);
         holder.replaceActions(actions);
-        player.openInventory(inventory);
     }
 
     private void addVisibility(
@@ -406,25 +545,32 @@ public final class HostedGameWizardController implements Listener {
     ) {
         String action = "visibility:" + visibility.name();
         actions.put(slot, action);
+        boolean selected = draft.visibility() == visibility;
         List<String> lore = visibility == GameVisibility.PUBLIC
                 ? List.of(
                 "Visible and joinable by everyone",
-                selectedLine(draft, visibility))
+                selected
+                        ? "\u2714 Selected"
+                        : "Click to select")
                 : List.of(
                 "Visible only to host, invited players, and bypass staff",
                 "Uses only this game's temporary whitelist",
-                selectedLine(draft, visibility));
+                selected
+                        ? "\u2714 Selected"
+                        : "Click to select");
         inventory.setItem(slot, taggedItem(
                 visibility == GameVisibility.PUBLIC
                         ? Material.ENDER_EYE : Material.IRON_DOOR,
                 visibility == GameVisibility.PUBLIC
                         ? "Public Hosted Game"
                         : "Whitelisted Hosted Game",
-                visibility == GameVisibility.PUBLIC
-                        ? NamedTextColor.GREEN : NamedTextColor.AQUA,
+                selected
+                        ? NamedTextColor.GREEN
+                        : NamedTextColor.WHITE,
                 lore,
                 action,
-                draft));
+                draft,
+                selected));
     }
 
     private ItemStack taggedItem(
@@ -435,8 +581,22 @@ public final class HostedGameWizardController implements Listener {
             String action,
             HostedGameDraftService.Snapshot draft
     ) {
+        return taggedItem(
+                material, name, color, lore, action, draft, false);
+    }
+
+    private ItemStack taggedItem(
+            Material material,
+            String name,
+            NamedTextColor color,
+            List<String> lore,
+            String action,
+            HostedGameDraftService.Snapshot draft,
+            boolean glowing
+    ) {
         ItemStack item = plainItem(material, name, color, lore);
         ItemMeta meta = item.getItemMeta();
+        meta.setEnchantmentGlintOverride(glowing);
         meta.getPersistentDataContainer().set(
                 actionKey, PersistentDataType.STRING, action);
         meta.getPersistentDataContainer().set(
@@ -449,6 +609,108 @@ public final class HostedGameWizardController implements Listener {
                 draft.revision());
         item.setItemMeta(meta);
         return item;
+    }
+
+    private void track(
+            Player player,
+            WizardHolder holder,
+            Inventory inventory
+    ) {
+        updates.track(new HostedGuiSession(
+                player.getUniqueId(),
+                guiType(holder.screen()),
+                HostedGuiScope.draft(holder.snapshot().id()),
+                inventory,
+                0,
+                null,
+                "",
+                holder.snapshot().revision(),
+                clock.instant(),
+                (session, refresh) -> {
+                    HostedGameDraftService.Snapshot current =
+                            drafts.current(holder.hostId())
+                                    .filter(snapshot -> snapshot.id()
+                                            .equals(holder.snapshot().id()))
+                                    .orElse(null);
+                    if (current == null) {
+                        renderUnavailable(
+                                session.inventory(), holder);
+                        return;
+                    }
+                    holder.snapshot(current);
+                    renderScreen(holder, session.inventory(), current);
+                }));
+    }
+
+    private void renderScreen(
+            WizardHolder holder,
+            Inventory inventory,
+            HostedGameDraftService.Snapshot draft
+    ) {
+        switch (holder.screen()) {
+            case MAP -> renderMap(holder, inventory, draft);
+            case VISIBILITY ->
+                    renderVisibility(holder, inventory, draft);
+            case REVIEW -> renderReview(holder, inventory, draft);
+        }
+    }
+
+    private static HostedGuiType guiType(Screen screen) {
+        return switch (screen) {
+            case MAP -> HostedGuiType.WIZARD_MAP;
+            case VISIBILITY ->
+                    HostedGuiType.WIZARD_VISIBILITY;
+            case REVIEW -> HostedGuiType.WIZARD_REVIEW;
+        };
+    }
+
+    private static void clear(Inventory inventory) {
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            inventory.setItem(slot, null);
+        }
+    }
+
+    private void renderUnavailable(
+            Inventory inventory,
+            WizardHolder holder
+    ) {
+        clear(inventory);
+        holder.replaceActions(Map.of());
+        int slot = inventory.getSize() / 2;
+        inventory.setItem(slot, plainItem(
+                Material.BARRIER,
+                "Draft Unavailable",
+                NamedTextColor.RED,
+                List.of(
+                        "This Hosted draft expired or was deleted.",
+                        "Close this menu and start a new draft.")));
+    }
+
+    private void publishDraft(
+            HostedGameDraftService.Snapshot draft,
+            HostedGameStateChangeType type
+    ) {
+        updates.publish(HostedGameStateChange.draft(
+                draft.id(), type, draft.revision()));
+    }
+
+    private static void feedback(
+            Player player,
+            String message,
+            boolean positive
+    ) {
+        player.sendActionBar(Component.text(
+                message,
+                positive
+                        ? NamedTextColor.GREEN
+                        : NamedTextColor.RED));
+        player.playSound(
+                player.getLocation(),
+                positive
+                        ? org.bukkit.Sound.UI_BUTTON_CLICK
+                        : org.bukkit.Sound.ENTITY_VILLAGER_NO,
+                0.5F,
+                positive ? 1.2F : 1.0F);
     }
 
     private static ItemStack plainItem(
@@ -486,15 +748,6 @@ public final class HostedGameWizardController implements Listener {
                 && Long.valueOf(draft.revision()).equals(
                 meta.getPersistentDataContainer().get(
                         revisionKey, PersistentDataType.LONG));
-    }
-
-    private static String selectedLine(
-            HostedGameDraftService.Snapshot draft,
-            GameVisibility visibility
-    ) {
-        return draft.visibility() == visibility
-                ? "Currently selected"
-                : "Click to select";
     }
 
     private static String draftBlockedMessage(
@@ -555,7 +808,7 @@ public final class HostedGameWizardController implements Listener {
 
     private static final class WizardHolder implements InventoryHolder {
         private final UUID hostId;
-        private final HostedGameDraftService.Snapshot snapshot;
+        private HostedGameDraftService.Snapshot snapshot;
         private final Screen screen;
         private Map<Integer, String> actions;
 
@@ -580,7 +833,12 @@ public final class HostedGameWizardController implements Listener {
             return snapshot;
         }
 
-        @SuppressWarnings("unused")
+        private void snapshot(
+                HostedGameDraftService.Snapshot snapshot
+        ) {
+            this.snapshot = Objects.requireNonNull(snapshot, "snapshot");
+        }
+
         private Screen screen() {
             return screen;
         }

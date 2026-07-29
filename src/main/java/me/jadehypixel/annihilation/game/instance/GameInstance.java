@@ -75,6 +75,7 @@ public final class GameInstance implements AutoCloseable {
     private Instant endedAt;
     private boolean nextVotingUnlockConsumed;
     private boolean allowLateJoining;
+    private long uiRevision = 1L;
 
     private GameInstance(Builder builder) {
         id = Objects.requireNonNull(builder.id, "id");
@@ -156,6 +157,7 @@ public final class GameInstance implements AutoCloseable {
         }
         requireMutableLobby();
         this.visibility = Objects.requireNonNull(visibility, "visibility");
+        markUiChanged();
     }
 
     public GamePhaseState phases() {
@@ -190,6 +192,7 @@ public final class GameInstance implements AutoCloseable {
         requireHosted();
         requireMutableLobby();
         this.allowLateJoining = allowLateJoining;
+        markUiChanged();
     }
 
     public synchronized void requireMutableSettings() {
@@ -235,13 +238,16 @@ public final class GameInstance implements AutoCloseable {
             rejoins.clear();
             tasks.close();
         }
+        markUiChanged();
     }
 
     synchronized void addParticipant(UUID playerId) {
         requireNotTerminal();
         UUID checked = Objects.requireNonNull(playerId, "playerId");
         spectators.remove(checked);
-        participants.add(checked);
+        if (participants.add(checked)) {
+            markUiChanged();
+        }
     }
 
     synchronized void recordParticipantTeam(
@@ -256,17 +262,23 @@ public final class GameInstance implements AutoCloseable {
     synchronized void addSpectator(UUID playerId) {
         requireNotTerminal();
         UUID checked = Objects.requireNonNull(playerId, "playerId");
-        participants.remove(checked);
+        boolean changed = participants.remove(checked);
         teams.remove(checked);
-        spectators.add(checked);
+        changed |= spectators.add(checked);
+        if (changed) {
+            markUiChanged();
+        }
     }
 
     synchronized void removePlayer(UUID playerId) {
         UUID checked = Objects.requireNonNull(playerId, "playerId");
-        participants.remove(checked);
-        spectators.remove(checked);
+        boolean changed = participants.remove(checked);
+        changed |= spectators.remove(checked);
         teams.remove(checked);
         kitRules.clearSelection(checked);
+        if (changed) {
+            markUiChanged();
+        }
     }
 
     public synchronized Set<UUID> participants() {
@@ -283,12 +295,18 @@ public final class GameInstance implements AutoCloseable {
 
     public synchronized void allow(UUID playerId) {
         requireHosted();
-        whitelist.add(Objects.requireNonNull(playerId, "playerId"));
+        if (whitelist.add(Objects.requireNonNull(
+                playerId, "playerId"))) {
+            markUiChanged();
+        }
     }
 
     public synchronized void disallow(UUID playerId) {
         requireHosted();
-        whitelist.remove(Objects.requireNonNull(playerId, "playerId"));
+        if (whitelist.remove(Objects.requireNonNull(
+                playerId, "playerId"))) {
+            markUiChanged();
+        }
     }
 
     public synchronized Set<UUID> whitelist() {
@@ -316,6 +334,18 @@ public final class GameInstance implements AutoCloseable {
 
     public synchronized boolean nextVotingUnlockConsumed() {
         return nextVotingUnlockConsumed;
+    }
+
+    public synchronized long uiRevision() {
+        return uiRevision;
+    }
+
+    public synchronized long markUiChanged() {
+        if (uiRevision == Long.MAX_VALUE) {
+            throw new IllegalStateException(
+                    "Hosted UI revision overflow");
+        }
+        return ++uiRevision;
     }
 
     @Override

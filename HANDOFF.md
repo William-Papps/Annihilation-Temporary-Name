@@ -50,6 +50,20 @@ lifecycle, root configuration version 9 and one-click deployment changes.
 
 ## Recently completed
 
+- Hosted inventories now have event-driven, in-place live updates. Explicit
+  sessions retain the viewer, GUI/scope, exact inventory, page/filter and
+  revision; close/quit cleanup prevents leaks, and same-tick changes are
+  coalesced by game or draft. Creation, controls, rules, whitelist/team views,
+  team selector, start validation, `/games`, and the new paginated host/
+  captain kit-ban selector refresh without reopening. Revision/PDC checks
+  reject stale clicks. The warning-enabled clean composite build passes 941
+  plugin tests (939 passing and the two existing Builder skips), all 62
+  anticheat tests and all 12 Discord tests. The 12,349,822-byte plugin JAR has
+  SHA-256
+  `30CBAEDD47442222A236555ED485B8137D7F30605E163ABEDAC74206CEAA8BE7`.
+  Live multi-client cursor/flicker, captain-ban and browser-visibility checks
+  remain.
+
 - Hosted authority now ends at match start. The host receives the same active
   route and class loadout as every participant, and the command surface hides
   all setup mutations while the game is running. Existing lifecycle checks

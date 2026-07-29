@@ -61,4 +61,33 @@ class GameInstanceManagerTest {
 
         assertTrue(game.whitelist().isEmpty());
     }
+
+    @Test
+    void uiRevisionAdvancesForVisibleHostedStateChanges() {
+        UUID hostId = UUID.randomUUID();
+        UUID playerId = UUID.randomUUID();
+        GameInstanceManager games = new GameInstanceManager();
+        GameInstance game = games.register(
+                GameInstance.builder(GameCategory.HOSTED)
+                        .displayId("revision-test")
+                        .mapTemplateId("siege-1v1")
+                        .worldId("hosted-revision-test")
+                        .hostId(hostId)
+                        .visibility(GameVisibility.PUBLIC)
+                        .configuredTeams(Set.of(
+                                TeamId.RED, TeamId.BLUE))
+                        .lifecycle(GameLifecycleState.LOBBY)
+                        .build());
+        long initial = game.uiRevision();
+
+        games.assignStagingParticipant(game.id(), playerId);
+        long joined = game.uiRevision();
+        game.setVisibility(GameVisibility.WHITELISTED);
+        long visibilityChanged = game.uiRevision();
+        game.allow(playerId);
+
+        assertTrue(joined > initial);
+        assertTrue(visibilityChanged > joined);
+        assertTrue(game.uiRevision() > visibilityChanged);
+    }
 }

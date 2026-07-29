@@ -85,12 +85,22 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   selectors alongside instance-scoped controls for visibility, invitations
   and confirmed cancellation. Reconnect grace preserves an unstarted lobby
   for five minutes before safe cleanup.
+  Every Hosted inventory now uses an explicit lifecycle-managed GUI session.
+  Map/visibility choices, review values, rules, Nexus HP, modifiers, kit bans,
+  captain progress, whitelist/team summaries, team readiness and `/games`
+  entries update in the already-open inventory. Same-tick changes are
+  coalesced, unrelated instances are not scanned, and monotonic draft/game
+  revisions reject stale clicks before they can mutate authority state.
   Hosts can now configure validated per-instance Nexus HP, temporary all-kit
   access, host or team-captain global bans, bans per team, late joining, and
   both initial modifier definitions. Teams/captains and bans are authority-
   checked, duplicate captain bans are rejected, confirmation readiness is
   enforced, and direct kit selection revalidates bans below the GUI. Start
-  performs the complete instance validation and delegates through an explicit
+  readiness is recalculated on every relevant state change and displays every
+  blocking reason. Hosts and captains can open a paginated live ban selector
+  with `/hostgame ban`; captain confirmations and globally unique selections
+  refresh all viewers immediately. Start performs the complete instance
+  validation and delegates through an explicit
   runtime gateway. Hosted matches now launch in their own disposable arena
   with independent phase clocks, Nexus health/damage, diamond activation,
   team/class state, respawn handling, combat attribution, scoreboards,
