@@ -17,7 +17,7 @@ import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-/** Protected controls issued only inside one Hosted staging lobby. */
+/** Protected controls issued only to one Hosted game's staging route. */
 public final class HostedLobbyItems {
     public static final int CONTROL_SLOT = 4;
     public static final int LEAVE_SLOT = 8;

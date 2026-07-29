@@ -1529,9 +1529,14 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             teleport(player, lobbySpawn());
             giveLobbyItems(player);
             player.sendMessage(Component.text(
-                    "The Hosted staging world could not be entered.",
+                    "VotingLobby could not be entered for this Hosted game.",
                     NamedTextColor.RED));
+            return;
         }
+        player.sendMessage(Component.text(
+                "Joined the Hosted pregame lobby. "
+                        + "Choose your team and class.",
+                NamedTextColor.GREEN));
     }
 
     private void beginHostedLateJoin(
@@ -1646,8 +1651,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     ) {
         if (enterHostedLobby(host, game)) {
             host.sendMessage(Component.text(
-                    "Hosted lobby created. Use the Blaze Rod or "
-                            + "/hostgame settings to manage it.",
+                    "Hosted lobby created in VotingLobby. "
+                            + "Choose your team and class, and use the "
+                            + "Blaze Rod or /hostgame settings to manage it.",
                     NamedTextColor.GREEN));
             return;
         }
@@ -1674,31 +1680,24 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             Player player,
             GameInstance game
     ) {
-        World world = Bukkit.getWorld(game.worldId());
-        if (world == null
+        World arenaWorld = Bukkit.getWorld(game.worldId());
+        if (arenaWorld == null
                 || game.category() != GameCategory.HOSTED
                 || game.lifecycle() != GameLifecycleState.LOBBY) {
             return false;
         }
-        MapPoint point = mapTemplates.require(game.mapTemplateId())
-                .definition()
-                .teams()
-                .entrySet()
-                .stream()
-                .sorted(Map.Entry.comparingByKey())
-                .map(entry -> entry.getValue().spawn())
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException(
-                        "Hosted map has no staging spawn"));
-        Location destination = new Location(
-                world, point.x(), point.y(), point.z());
+        Location destination = votingSpawn();
+        World stagingWorld = destination.getWorld();
+        if (stagingWorld == null) {
+            return false;
+        }
         resetNonGamePlayerState(player);
         clearInventory(player);
         removeBukkitTeamEntries(player);
         if (!player.teleport(destination)) {
             return false;
         }
-        applyWorldPlayerRules(player, world);
+        applyWorldPlayerRules(player, stagingWorld);
         player.setGameMode(GameMode.ADVENTURE);
         player.setAllowFlight(false);
         player.setFlying(false);
@@ -1706,7 +1705,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 player.getUniqueId(),
                 PlayerRoute.targeted(
                         PlayerContext.GAME_STAGING, game.id()));
-        hostedLobbyItems.give(player, game);
+        giveHostedPregameItems(player, game);
         player.closeInventory();
         updateSidebar();
         return true;
@@ -2091,6 +2090,15 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     requested);
             return true;
         }
+        Optional<GameInstance> hostedPregame =
+                hostedPregameStaging(player);
+        if (hostedPregame.isPresent()) {
+            selectHostedPregameTeam(
+                    player,
+                    hostedPregame.orElseThrow(),
+                    requested);
+            return true;
+        }
         if (roundState() == RoundState.ENDING) {
             player.sendMessage(Component.text(
                     "That game is ending.", NamedTextColor.RED));
@@ -2130,6 +2138,55 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                                 .filter(game.id()::equals)
                                 .isPresent())
                         .isPresent());
+    }
+
+    private Optional<GameInstance> hostedPregameStaging(
+            Player player
+    ) {
+        return gameInstances.findByPlayer(player.getUniqueId())
+                .filter(game -> game.category() == GameCategory.HOSTED)
+                .filter(game -> game.lifecycle()
+                        == GameLifecycleState.LOBBY)
+                .filter(game -> playerRoutes.route(
+                                player.getUniqueId())
+                        .filter(route -> route.context()
+                                == PlayerContext.GAME_STAGING)
+                        .filter(route -> route.targetId()
+                                .filter(game.id()::equals)
+                                .isPresent())
+                        .isPresent());
+    }
+
+    private void selectHostedPregameTeam(
+            Player player,
+            GameInstance game,
+            TeamId requested
+    ) {
+        HostedGameRuleService.ChangeResult result =
+                hostedRules.selectTeam(
+                        player.getUniqueId(),
+                        game.id(),
+                        requested);
+        if (result != HostedGameRuleService.ChangeResult.UPDATED
+                && result
+                != HostedGameRuleService.ChangeResult.NO_CHANGE) {
+            player.sendMessage(Component.text(
+                    "That team is not available in this Hosted game.",
+                    NamedTextColor.RED));
+            openTeamGui(player);
+            return;
+        }
+        removeBukkitTeamEntries(player);
+        ensureTeam(
+                scoreboardTeamName(requested),
+                displayTeamName(requested),
+                teamColor(requested)).addEntry(player.getName());
+        player.sendMessage(Component.text(
+                "Selected " + displayTeamName(requested)
+                        + " Team for this Hosted game. Now choose a kit.",
+                teamColor(requested)));
+        openKitGui(player);
+        updateSidebar();
     }
 
     private void selectHostedLateJoinTeam(
@@ -7870,7 +7927,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return next.orElseThrow().participants().size();
         }
         World votingWorld = Bukkit.getWorld(mapSettings.votingWorld());
-        return votingWorld == null ? 0 : votingWorld.getPlayers().size();
+        return votingWorld == null
+                ? 0
+                : countPublicVotingPlayers(votingWorld);
     }
 
     private Component getTeamCountLine() {
@@ -8077,6 +8136,27 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
     }
 
+    private void giveHostedPregameItems(
+            Player player,
+            GameInstance game
+    ) {
+        resetNonGamePlayerState(player);
+        clearInventory(player);
+        player.getInventory().setItem(
+                0,
+                lobbyItem(
+                        Material.FEATHER,
+                        "Choose Hosted Class",
+                        NamedTextColor.YELLOW));
+        player.getInventory().setItem(
+                1,
+                lobbyItem(
+                        Material.NETHER_STAR,
+                        "Choose Hosted Team",
+                        NamedTextColor.WHITE));
+        hostedLobbyItems.give(player, game);
+    }
+
     private ItemStack lobbyItem(Material material, String name, NamedTextColor color) {
         return lobbyItem(material, name, color, null);
     }
@@ -8211,11 +8291,21 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         int count = 0;
         World votingWorld = Bukkit.getWorld(mapSettings.votingWorld());
         if (votingWorld != null) {
-            count += votingWorld.getPlayers().size();
+            count += countPublicVotingPlayers(votingWorld);
         }
         count += countOnlinePlayersOnTeam(RED_TEAM);
         count += countOnlinePlayersOnTeam(BLUE_TEAM);
         return Math.min(count, gameplaySettings.lobbyCapacity());
+    }
+
+    private int countPublicVotingPlayers(World votingWorld) {
+        return (int) votingWorld.getPlayers().stream()
+                .filter(player -> playerRoutes.route(
+                                player.getUniqueId())
+                        .filter(route -> route.context()
+                                == PlayerContext.PUBLIC_VOTING)
+                        .isPresent())
+                .count();
     }
 
     private boolean isInLobbyWorld(Player player) {

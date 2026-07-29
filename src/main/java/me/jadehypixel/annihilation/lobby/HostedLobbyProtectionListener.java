@@ -18,7 +18,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 
 import java.util.Objects;
 
-/** Keeps disposable Hosted pregame worlds immutable and non-combat. */
+/** Keeps provisioned Hosted arenas immutable and non-combat before start. */
 public final class HostedLobbyProtectionListener implements Listener {
     private final GameInstanceManager games;
 

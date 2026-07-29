@@ -50,6 +50,18 @@ lifecycle, root configuration version 9 and one-click deployment changes.
 
 ## Recently completed
 
+- Hosted creation now places the host and authorized guests at the configured
+  `VotingLobby` spawn instead of inside the disposable arena before start.
+  Their routes, sidebars and protected controls remain instance-scoped; the
+  host remains a normal participant and both host and guests receive working
+  Hosted team/class selectors. Public voting counts explicitly exclude Hosted
+  pregame occupants of the shared world. The focused Hosted service tests and
+  root clean build passed (995 tests, 0 failures, 2 skipped); the resulting
+  plugin JAR SHA-256 is
+  `B80B9BA57577BAADFF8467BC74A3F893A8213F9A9E2D431DB582D502891BF476`.
+  A live Paper check should still confirm the configured VotingLobby spawn,
+  item interactions and transition into the selected arena team spawn.
+
 - Completed the Hosted Paper runtime integration after Milestone 8. Each
   Hosted game now owns its phase clock, Nexus state, modifiers, resource and
   diamond phase behavior, combat/stat attribution, respawns, scoreboard,

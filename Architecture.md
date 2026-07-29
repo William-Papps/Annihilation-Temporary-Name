@@ -108,10 +108,14 @@ stored host UUID matches the sender.
 
 `HostedGameControlController`, `HostedGameCommand` and `HostedLobbyItems`
 provide GUI, command and protected-item adapters over that service.
-`HostedLobbyProtectionListener` keeps registered Hosted `LOBBY` worlds
-immutable, non-combat and hunger-free. Cancellation first routes online
-members to the main lobby and releases all ownership, then unloads and deletes
-only that disposable world.
+Hosted `LOBBY` participants physically stage at the configured `VotingLobby`
+spawn. `PlayerRoutingService` and `GameInstanceManager` retain their Hosted
+game UUID, so shared-world proximity cannot merge teams, class selections,
+sidebars, controls or Public voting counts. The general lobby policies keep
+the shared world non-combat and immutable; `HostedLobbyProtectionListener`
+also keeps each already-provisioned arena immutable before start. Cancellation
+first routes online members to the main lobby and releases all ownership, then
+unloads and deletes only that disposable arena.
 
 `HostedGameRuleService` is the single pregame authority boundary for custom
 Nexus HP, temporary kit access, host/captain bans, team/captain assignments,

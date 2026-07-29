@@ -185,6 +185,31 @@ class HostedGameRuleServiceTest {
                 game.kitRules().selections().get(host));
     }
 
+    @Test
+    void stagedHostAndGuestCanSelectTheirOwnHostedTeams() {
+        Harness harness = new Harness(
+                game -> HostedGameRuleService.RuntimeResult.UNAVAILABLE);
+        UUID host = UUID.randomUUID();
+        UUID guest = UUID.randomUUID();
+        GameInstance game = harness.hosted(host);
+        harness.games.assignStagingParticipant(game.id(), guest);
+
+        assertEquals(
+                HostedGameRuleService.ChangeResult.UPDATED,
+                harness.rules.selectTeam(
+                        host, game.id(), TeamId.RED));
+        assertEquals(
+                HostedGameRuleService.ChangeResult.UPDATED,
+                harness.rules.selectTeam(
+                        guest, game.id(), TeamId.BLUE));
+        assertEquals(
+                TeamId.RED,
+                game.teams().teamOf(host).orElseThrow());
+        assertEquals(
+                TeamId.BLUE,
+                game.teams().teamOf(guest).orElseThrow());
+    }
+
     private static final class Harness {
         private final GameInstanceManager games =
                 new GameInstanceManager();

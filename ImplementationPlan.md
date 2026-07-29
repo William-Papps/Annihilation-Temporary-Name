@@ -41,8 +41,9 @@ match continues normally, while a successful rejoin cancels the pending
 deadline.
 
 Milestone 6 adds the revision-checked Hosted map/visibility/review wizard,
-configured draft expiry/limits/cooldown, transactional isolated lobby clone,
-browser joining, instance-only whitelist, reconnect grace, protected staging
+configured draft expiry/limits/cooldown, transactional isolated arena clone,
+browser joining, instance-only whitelist, reconnect grace, `VotingLobby`
+pregame staging with Hosted-scoped team/class selection, protected
 presentation and host-only visibility/cancellation controls.
 
 Milestone 7 adds validated per-instance Nexus HP, temporary all-kit access,

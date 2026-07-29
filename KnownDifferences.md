@@ -586,11 +586,12 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
   `GameInstance`. Drafts, creation cooldowns, reconnect deadlines and
   whitelists are process-local; a restart deliberately cleans disposable
   lobbies rather than attempting unsafe partial recovery.
-- No map-authored neutral Hosted-lobby anchor exists yet. Pregame staging uses
-  the first configured team spawn in deterministic team order while keeping
-  players in Adventure mode with world mutation, damage and hunger disabled.
-  A neutral staging anchor should be added to the map contract if owner maps
-  need a distinct waiting area.
+- Hosted pregame staging deliberately reuses the configured shared
+  `VotingLobby` spawn rather than a map-authored arena anchor. Players remain
+  in Adventure mode under lobby mutation/combat/hunger protection, while
+  route-targeted items and sidebars isolate each Hosted game's controls,
+  team/class choices and membership. This is an owner-selected private-server
+  lobby policy rather than a sourced Shotbow mechanic.
 - Map metadata has no recommended-player field, so the selector truthfully
   displays that recommendation as unconfigured instead of guessing a value.
 - Custom Nexus HP is bounded by configuration (default 1–1000), all-kit access
@@ -602,7 +603,8 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
   targeting and exact kit bans use `/hostgame`; a dedicated paginated captain
   kit-ban inventory is not yet implemented.
 - The creation wizard still confirms map and visibility before provisioning
-  the staging world; Hosted rules are then edited inside that protected lobby.
+  the disposable arena; Hosted rules are then edited from the shared protected
+  `VotingLobby`.
   The specification's suggested single pre-provision review of every rule is
   not yet implemented, although all stored values and mutations are validated.
 - `double_nexus_damage_phase_5` and `phase_5_nexus_bleed` have registered,

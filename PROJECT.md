@@ -78,10 +78,13 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   now create a Hosted lobby through a revision-checked map/visibility/review
   wizard. Only confirmation clones and registers its disposable map world.
   Public or instance-whitelisted access is enforced by UUID without touching
-  Paper's server whitelist, and authorized browser selections enter an
-  immutable, non-combat staging copy. The host receives instance-scoped
-  controls for visibility, invitations and confirmed cancellation; reconnect
-  grace preserves an unstarted lobby for five minutes before safe cleanup.
+  Paper's server whitelist. Hosts and authorized guests stage together in the
+  shared non-combat `VotingLobby`, while their route, team/class choices,
+  sidebar, controls and membership remain bound to only their Hosted
+  instance. The host is a normal participant and receives Hosted team/class
+  selectors alongside instance-scoped controls for visibility, invitations
+  and confirmed cancellation. Reconnect grace preserves an unstarted lobby
+  for five minutes before safe cleanup.
   Hosts can now configure validated per-instance Nexus HP, temporary all-kit
   access, host or team-captain global bans, bans per team, late joining, and
   both initial modifier definitions. Teams/captains and bans are authority-
