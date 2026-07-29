@@ -138,6 +138,12 @@ permissions:
   annihilation.hosted.whitelist.bypass:
     description: Allows administrators to see whitelisted Hosted games.
     default: op
+  annihilation.hosted.admin.team:
+    description: Allows assigning teams in the administrator's current Hosted lobby.
+    default: op
+  annihilation.admin.kit-test:
+    description: Allows the disabled player kit command for isolated administrator testing.
+    default: op
   annihilation.admin.games:
     description: Allows inspecting and maintaining game instances.
     default: op

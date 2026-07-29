@@ -381,8 +381,27 @@ public final class HostedGameCommand
     }
 
     private boolean handleTeam(Player host, String[] args) {
-        GameInstance game = controlled(host).orElse(null);
+        GameInstance game = hostedGames.currentHosted(
+                        host.getUniqueId())
+                .orElse(null);
         if (game == null) {
+            host.sendMessage(Component.text(
+                    "You are not in a Hosted Game.",
+                    NamedTextColor.RED));
+            return true;
+        }
+        if (game.lifecycle() != GameLifecycleState.LOBBY) {
+            host.sendMessage(Component.text(
+                    "Hosted team assignments are locked after start.",
+                    NamedTextColor.RED));
+            return true;
+        }
+        boolean administrative = host.hasPermission(
+                "annihilation.hosted.admin.team");
+        if (!isHost(host, game) && !administrative) {
+            host.sendMessage(Component.text(
+                    "You do not have permission to assign Hosted teams.",
+                    NamedTextColor.RED));
             return true;
         }
         if (args.length != 3) {
@@ -392,18 +411,59 @@ public final class HostedGameCommand
             return true;
         }
         Optional<UUID> player = playerResolver.apply(args[1]);
-        TeamId team = parseTeam(args[2]);
-        if (player.isEmpty() || team == null) {
+        if (player.isEmpty()) {
             host.sendMessage(Component.text(
-                    "Choose a known player and configured team.",
+                    "Player not found: " + args[1] + ".",
                     NamedTextColor.RED));
             return true;
         }
-        return report(host, rules.assignTeam(
+        UUID targetId = player.orElseThrow();
+        if (!game.participants().contains(targetId)) {
+            host.sendMessage(Component.text(
+                    playerName.apply(targetId)
+                            + " is not in this Hosted Game.",
+                    NamedTextColor.RED));
+            return true;
+        }
+        TeamId team = parseTeam(args[2]);
+        if (team == null
+                || !game.teams().configuredTeams().contains(team)) {
+            host.sendMessage(Component.text(
+                    "Invalid team. Use red, blue, green, or yellow.",
+                    NamedTextColor.RED));
+            return true;
+        }
+        HostedGameRuleService.ChangeResult result = rules.assignTeam(
                 host.getUniqueId(), game.id(),
-                player.orElseThrow(), team),
-                "Assigned " + playerName.apply(player.orElseThrow())
-                        + " to " + team + ".");
+                targetId, team, administrative);
+        if (result == HostedGameRuleService.ChangeResult.UPDATED) {
+            changed.accept(game);
+            host.sendMessage(Component.text(
+                    "Assigned " + playerName.apply(targetId)
+                            + " to " + team.name().toLowerCase(Locale.ROOT)
+                            + ".",
+                    NamedTextColor.GREEN));
+            return true;
+        }
+        String problem = switch (result) {
+            case NO_CHANGE -> playerName.apply(targetId)
+                    + " is already on that team.";
+            case NOT_PARTICIPANT -> playerName.apply(targetId)
+                    + " is not in this Hosted Game.";
+            case INVALID_TEAM -> "That team is not configured for this game.";
+            case TEAM_FULL -> "That team is full under the two-player team limit.";
+            case SETTINGS_LOCKED -> "Hosted team assignments are locked after start.";
+            case NOT_HOST -> "You do not have permission to assign Hosted teams.";
+            case GAME_UNAVAILABLE -> "That Hosted Game is no longer available.";
+            default -> "Hosted team assignment failed: "
+                    + result.name().toLowerCase(Locale.ROOT)
+                    .replace('_', ' ') + ".";
+        };
+        host.sendMessage(Component.text(
+                problem,
+                result == HostedGameRuleService.ChangeResult.NO_CHANGE
+                        ? NamedTextColor.GRAY : NamedTextColor.RED));
+        return true;
     }
 
     private boolean handleCaptain(Player host, String[] args) {

@@ -21,7 +21,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 import java.time.Duration;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
@@ -108,16 +107,15 @@ public final class HeldClassItemDisplay implements Listener {
                 .filter(entry -> entry.getKey().equals(definition.id().itemId()))
                 .findFirst()
                 .orElseGet(() -> activeCooldowns.entrySet().stream()
-                        .min(Comparator.comparing(Map.Entry::getValue)).orElse(null));
+                        .min(Map.Entry.comparingByValue()).orElse(null));
         if (shown == null) {
             return Optional.of(Component.text(
-                    definition.displayName() + " \u2022 Ready",
+                    "Ready",
                     NamedTextColor.GREEN));
         }
         return Optional.of(Component.text(
-                definition.displayName() + " \u2022 " + readable(shown.getKey()) + ": "
-                        + COOLDOWN_FORMATTER.remainingText(shown.getValue()),
-                NamedTextColor.RED));
+                COOLDOWN_FORMATTER.remainingText(shown.getValue()),
+                NamedTextColor.YELLOW));
     }
 
     private void clear(Player player) {
@@ -131,15 +129,4 @@ public final class HeldClassItemDisplay implements Listener {
         return annihilationClass.loadout().find(id).map(entry -> entry.item());
     }
 
-    private static String readable(String value) {
-        String[] words = value.split("_");
-        StringBuilder result = new StringBuilder();
-        for (String word : words) {
-            if (!result.isEmpty()) {
-                result.append(' ');
-            }
-            result.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
-        }
-        return result.toString();
-    }
 }

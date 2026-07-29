@@ -99,6 +99,15 @@ spectating views. Match state changes target the owning instance; one shared
 task touches only sessions currently displaying an absolute boss cooldown.
 The address is never inferred from a bind or backend address.
 
+Every rendered viewer scoreboard receives team entries from the route's
+authoritative `GameInstance`, using a bounded `anni_t_<game>_<team>` identifier.
+This makes nametag colour a viewer/instance projection rather than shared
+global team state. `GameBarViewerState`, owned by each `GameInstance`, indexes
+phase, boss and ending viewers. Reconciliation starts from that instance's
+participants/spectators and requires the matching route plus arena or approved
+boss world; lobby, world-change, quit and terminal paths remove viewers
+immediately. No bar admission scans the global online-player collection.
+
 `PlayerListVisibilityService` owns viewer-specific Paper TAB-list visibility.
 It resolves every player through `PlayerRoutingService` and the authoritative
 instance registry, coalesces same-tick route changes, and lists only players in
@@ -128,10 +137,12 @@ coordinates inside their game's unique pregame clone.
 `PlayerRoutingService` and `GameInstanceManager` index the arena, pregame and
 boss world IDs to the same Hosted aggregate. Lobby policies keep each staging
 clone non-combat and immutable; `HostedLobbyProtectionListener` also keeps the
-already-provisioned arena immutable before start. `/lobby` releases all domain
-ownership before routing the player to the shared main lobby. If that explicit
-leave empties an unstarted Hosted lobby, cancellation immediately unloads and
-deletes its auxiliary and arena worlds. A disconnect retains membership only
+already-provisioned arena immutable before start. `/lobby` from an unstarted
+game releases domain ownership before routing to the shared main lobby. From a
+running game it creates a single-use rejoin reservation and retains only
+instance identity while all live player/class/presentation state is detached.
+If an explicit pregame leave empties an unstarted Hosted lobby, cancellation
+immediately unloads and deletes its auxiliary and arena worlds. A disconnect retains membership only
 while another member remains online; the final disconnect immediately destroys
 an unstarted lobby, preventing stale host controls on reconnect.
 
@@ -165,6 +176,15 @@ successful start. `ClassAccessProvider.canUse` resolves the player's owning
 instance after ordinary account access, so registered/enabled, banned,
 temporary-all and normal-access checks occur in that order and are enforced
 below inventory presentation.
+
+The canonical team command is `/hostgame team <player> <team>`.
+`HostedGameCommand` resolves the player case-insensitively, verifies membership
+in the sender's current Hosted lobby and delegates the mutation to
+`HostedGameRuleService`. Only the owning host or
+`annihilation.hosted.admin.team` can assign; the rule service owns lifecycle,
+configured-team and two-player-lead validation. A successful authoritative
+change advances the game revision, refreshes open Hosted GUIs/counts/readiness,
+and causes the viewer-specific scoreboard binding to recolour the nametag.
 
 The transition to `RUNNING` is also the Hosted authority boundary. Setup
 controls are removed before the normal class loadout is applied, and every
@@ -235,14 +255,17 @@ protection region revokes it. It does not replace progression anti-farming.
 
 Every `GameInstance` owns a `GameRejoinState`; reconnect data is never stored
 in the global lobby route or inferred from a scoreboard team. A running-match
-quit captures one immutable `GameRejoinSession` containing the player's team,
+quit or explicit `/lobby` captures one immutable `GameRejoinSession` containing the player's team,
 selected class, inventory, armor, offhand, health, hunger, XP, potion effects
 and arena location. The player remains an instance participant while the
 Bukkit scoreboard entry and active class lifecycle are detached.
 
 `GameBrowserDirectory` projects a viewer-only Rejoin row when that exact
 instance still has the viewer's reservation. Selection revalidates the running
-instance and consumes the reservation once. `RejoinLocationResolver` accepts
+instance. Restoration is transactional: cleanup occurs first, the retained
+team/class and snapshot are applied without starter items, and only then is
+the reservation consumed. A failed restoration returns the player safely to
+the lobby with the reservation intact. `RejoinLocationResolver` accepts
 the saved stand only when it belongs to the live arena, is inside playable
 bounds and has passable feet/head with solid footing; otherwise it selects the
 configured team spawn. Restoration activates the saved class without applying
@@ -277,10 +300,13 @@ phase, team, or class authority:
   portal `2`, and boss-world anchor commands can write either the active map or
   a named workshop draft. Class selection records the bounded connected Nether
   Portal interior.
-- `ClassPortalService` listens to `PlayerPortalEvent`, so the native Nether
-  portal warm-up remains authoritative. It resolves ownership through the
-  existing team adapter and opens the existing class GUI. Its short-lived
-  selection context is consumed once.
+- `ClassPortalService` keeps a registration per `GameInstance`. Map-authored
+  block coordinates are retargeted to the disposable runtime world at
+  provisioning, validated for live Nether Portal blocks and logged with the
+  game/team when invalid. `PlayerPortalEvent` preserves native warm-up, then
+  resolves the player's owning game and authoritative team before opening the
+  existing class GUI. Its short-lived selection context contains the game ID
+  and is consumed once.
 - `PortalClassLoadoutService` delegates lifecycle cleanup and activation to
   `PlayerClassService`. It removes only `ClassItemTagger`-identified items
   belonging to the previous class, fills empty equipment slots, and sends
@@ -478,7 +504,20 @@ The old `config-version: 4` monolithic class tree remains a compatibility input 
 
 ## July 2026 correction layer
 
-`HeldClassItemDisplay` is the shared action-bar presenter for tagged main-hand ability controllers. It resolves the active class, refreshes every five ticks, and queries player cooldowns through `CooldownService.activeFor`. Only definitions whose `ClassItemPolicy` opts into ability status can publish READY or cooldown text; passive equipment and common usable utilities remain tagged for identity/lifecycle purposes without taking over the action bar. `CooldownFormatter` is the single formatting rule for both this progressive display and rejected-activation feedback: remaining time is rounded up and rendered in whole-second intervals. The presenter clears only status it previously owned when the player selects another item, so it does not repeatedly erase unrelated action-bar output. `ClassItemTagger` assigns every created class item an opaque instance UUID so independently created controllers cannot merge.
+`HeldClassItemDisplay` is the shared action-bar presenter for tagged main-hand ability controllers. It resolves the active class, refreshes every five ticks, and queries player cooldowns through `CooldownService.activeFor`. Only definitions whose `ClassItemPolicy` opts into ability status can publish green `Ready` or a yellow remaining duration; the already-visible held-item name is never repeated. Passive equipment and common usable utilities remain tagged for identity/lifecycle purposes without taking over the action bar. `CooldownFormatter` is the single formatting rule for both this progressive display and rejected-activation feedback: remaining time is rounded up and rendered in whole-second intervals. The presenter clears only status it previously owned when the player selects another item, so it does not repeatedly erase unrelated action-bar output. `ClassItemTagger` assigns every created class item an opaque instance UUID so independently created controllers cannot merge.
+
+`PlayerMatchCleanupService` is the defensive boundary after
+`PlayerClassService` has released owned runtime resources. It clears plugin
+attribute modifiers, flight/movement and residual
+fire/freeze/fall/action-bar state. Hard match/lobby/rejoin boundaries also
+clear potion effects; class changes deliberately preserve ordinary brewed
+effects because Bukkit does not expose potion ownership. Authoritative ability
+cooldown timers are deliberately retained so class change or rejoin cannot
+bypass them; only their visible action bar is cleared. `GameWorldStateSnapshot`
+captures weather, thunder, time and their durations for each provisioned
+runtime world and restores that exact baseline before disposal. Temporary
+blocks, portals and boss mutations remain owned by their existing exact
+`BlockData` restoration services.
 
 `PlayerClassService.select` also emits `onSelectionChangedAway` when selection moves away from the currently active class. This is separate from `onUnequip` because selection may happen immediately while the replacement loadout waits until respawn. Round objects that must disappear at selection time, currently Tinkerer pads and Bard boxes, use this idempotent hook while retaining their documented death lifetime.
 

@@ -30,7 +30,7 @@ Hosted lifecycle, root configuration version 10 and deployment changes.
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
-| Instance-scoped sidebar and TAB | `codex/multi-game-m1` | Retained five-context sidebars plus route/instance-scoped viewer TAB visibility implemented; Yellow/Green team metadata no longer aborts scoreboard creation; live visual check pending | Extend `scoreboard/` records/renderers and `presentation/playerlist/`; connect Hosted boss status only through a real per-game lifecycle |
+| Instance-scoped sidebar, TAB, nametags and bars | `codex/multi-game-m1` | Five-context sidebars, route/instance TAB, per-viewer instance-prefixed nametag teams and per-instance phase/boss/end viewer indexes implemented; live visual/concurrency check pending | Extend `scoreboard/` records/renderers and `presentation/playerlist/`; connect Hosted boss status only through a real per-game lifecycle |
 | Multi-game instance migration and runtime launcher | `codex/multi-game-m1` | Milestones 1–8 plus playable Hosted runtime and the verified runtime/development deployment split are complete; `start.bat` remains the sole owner command and runs no builds/tests | Live fresh-restart Paper/Discord observation; extend verification/install scripts rather than adding work to runtime startup |
 | Map package/import/validation | `codex/map-protection-boxes` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, legacy-map clone recovery, and named map-wide full-height protection footprints implemented; live map-edit/protection playtest pending | Coordinate map schema additions with lobby/match owner |
 | Isolated boss arena, portals, rewards, and stash | `codex/boss-loot-items` | Boss-loot milestone complete: fixed boss identities, typed 37-item registry, one-choice Boss Buff shop, fixed Legendary pools/catalogue, and executable item abilities; live multiplayer verification pending | Extend through `BossFactory`, `BossItemRuntime`, and registry definitions; final boss AI/maps remain deliberately deferred |
@@ -50,6 +50,23 @@ Hosted lifecycle, root configuration version 10 and deployment changes.
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
 ## Recently completed
+
+- Hardened player and world boundaries across Public/Hosted games. `/lobby`
+  and disconnect now retain one exact single-use rejoin snapshot while
+  cleaning live class/movement/bar state; restore consumes only after success.
+  Class portals register validated template coordinates against every runtime
+  clone. Phase/boss/end bars, Public announcements, team relations, anticheat
+  context and nametag projections are instance-scoped. `/hostgame team
+  <player> <team>` now performs case-insensitive member resolution and
+  host/admin-authorized authoritative assignment, and normal `/kit` is portal-
+  only. Ability action bars no longer duplicate item names. Exact weather,
+  thunder and time baselines restore before instance teardown. Focused and
+  The warning-enabled clean composite build passes 971 plugin tests (969
+  passing and the two existing Builder skips), all 62 anticheat tests, all 12
+  Discord tests and the launcher checks. The 12,419,468-byte plugin JAR has
+  SHA-256
+  `69613EDA9109C14CCDD2047EB404C80C665E28932249F1473516084E4713DFA1`.
+  Live simultaneous Public/Hosted portal, rejoin and viewer checks remain.
 
 - Replaced build-on-start with a strict runtime/development boundary.
   `start.bat` now performs only quick installed-runtime validation, pending
@@ -471,15 +488,16 @@ On 24 July 2026:
 The next multi-game checkpoint is live concurrent Paper verification and
 hardening: run one Public and at least two Hosted matches at once, verify
 different pregame/arena/boss world names, exercise `/lobby`, live settings,
-late join/rejoin/abandonment/Nexus victory, and inspect disposable-world
-cleanup. The per-game boss clone exists when its authored source is installed;
+late join/rejoin/abandonment/Nexus victory, cloned class portals, bar/nametag
+viewer removal, and disposable-world environment cleanup. The per-game boss clone exists when its authored source is installed;
 connecting Hosted boss encounters/portals to that clone and a verified
 four-team map remain future gameplay work.
 
 ## Active branch ownership
 
 - `codex/multi-game-m1` is currently owned through the completed Hosted
-  runtime integration, root configuration version 9 and one-click launcher
+  runtime integration, instance-isolation hardening, root configuration
+  version 10 and one-click launcher
   update. The next integration point is live concurrent-match verification
   followed by review/merge.
 - The class implementations remain out of scope. Integration is limited to

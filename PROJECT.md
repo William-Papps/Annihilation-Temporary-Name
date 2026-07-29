@@ -93,9 +93,11 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   and confirmed cancellation. Reconnect grace preserves an unstarted lobby
   only while another member remains online; the final disconnect destroys the
   empty pregame instance immediately.
-  `/lobby` fully releases the player's match membership, team, rejoin and
-  staging state, active class and combat tag before returning them to the main
-  lobby, so the player can enter another game cleanly. An unstarted Hosted
+  `/lobby` fully cleans active class, combat, movement, bar and route state.
+  In a running match it retains only the player's authoritative instance
+  membership plus a single-use team/class/inventory/vitals/effects/location
+  snapshot, exposing that match as Rejoinable without granting starter gear
+  twice. Outside a running match it releases membership normally. An unstarted Hosted
   lobby closes and destroys its worlds as soon as its final member leaves or
   disconnects. Every Hosted inventory now uses an explicit lifecycle-managed
   GUI session.
@@ -231,13 +233,35 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   Reaper fangs, frost snapshots, bow marks, charge/hold sessions, and GUI state
   all have explicit death, logout, match-end, or disable cleanup.
 - The clean composite build succeeds without compiler warnings on Java 21
-  against Paper `1.21.11-R0.1-SNAPSHOT`. The current plugin suite has 917
-  tests: 915 pass and two obsolete Builder Replication Cache scenarios are
+  against Paper `1.21.11-R0.1-SNAPSHOT`. The current plugin suite has 971
+  tests: 969 pass and two obsolete Builder Replication Cache scenarios are
   explicitly skipped because that controller was removed. The current
-  12,249,279-byte JAR has SHA-256
-  `4550BC40F0643C73892FBD5F271766C0C816070D446E6310FEC2D02731CB96C5`.
+  12,419,468-byte JAR has SHA-256
+  `69613EDA9109C14CCDD2047EB404C80C665E28932249F1473516084E4713DFA1`.
   All 62 tracked anticheat tests and all 12 Discord-bot tests also pass.
 - The July 2026 correction adds ability-item-only action-bar presentation with progressive whole-second cooldowns, unique non-merging class-item identities, Tank-only shields, desired-tool block breaking, locked brewing fuel, pre-Phase-3 diamond suppression, phase timing boss bars, concurrent adult bosses, and recent-player damage attribution for effect deaths. Passive equipment, ordinary tools, the Nexus Compass, and starter potions no longer produce class READY/cooldown messages.
+- The multi-game isolation hardening gives every instance its own phase/boss
+  bar viewer indexes, resolves class-portal regions from immutable template
+  coordinates into each clone, and validates the live Nether Portal blocks.
+  Public start, phase, kill, Nexus and boss presentation no longer broadcasts
+  into Hosted games. Team relationships require the same running instance,
+  active participation and non-spectator state; per-viewer scoreboard team IDs
+  keep Hosted nametag colours isolated. `/hostgame team <player> <team>` now
+  resolves names case-insensitively, enforces host/admin authority and the
+  two-player lead rule, then refreshes authoritative Hosted state only after a
+  real assignment.
+- Normal `/kit` access is disabled in favour of the owning team's class portal;
+  operators retain explicit testing access through
+  `annihilation.admin.kit-test`. Held ability items now display only green
+  `Ready` or a yellow whole-second cooldown, with no duplicate item name.
+- Player and world teardown now use explicit boundaries. Class runtimes release
+  their owned entities, tasks and exact-`BlockData` mutations; a defensive
+  player cleanup removes plugin attribute modifiers, movement,
+  flight, fire/freeze/fall and action-bar residue. Hard match transitions also
+  clear potion effects, while class changes preserve ordinary brewed effects
+  and authoritative cooldown timers.
+  Disposable Public/Hosted worlds capture and restore weather, thunder and
+  time before teardown.
 - The follow-up correction makes class selection immediately clean Tinkerer pads and Bard boxes, keeps Spy/Assassin inventories physically intact during viewer-only concealment, repairs repeatable Acrobat recharge, separates Scout casting from its 0.2-second boost cooldown, requires Scout's hook to connect to solid terrain before applying velocity, delays Scorpio pulls by 0.3 seconds, and applies the requested Wizard and Robin Hood timing/mount rules. Existing version-3 configurations migrate only unchanged prior defaults.
 - The latest playtest correction makes any enemy main-hand right-click destroy the full Transporter connection even through a previously cancelled protected-block interaction, allows ordinary `/kill` while only one endpoint exists, guarantees the resulting death removes that endpoint, and charges Enchanting Table uses from the complete displayed pre-enchant level requirement.
 - Scout now uses a configurable owner-calibrated grapple profile with displacement-based horizontal pull, low baseline lift, an additional upward-anchor-only term, retained sprint-jump momentum, and a total-speed clamp. The latest tuning reduces horizontal pull from `0.28` to `0.26` and adds `0.06` lift per block an anchor is above the player. Paper-confirmed terrain pulls no longer depend on a brittle adjacent-full-block scan, while a bounded solid-contact sampler records a touch before the hook visibly settles and still rejects reels that never reach terrain.

@@ -40,6 +40,7 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -73,7 +74,7 @@ public final class BossLifecycleService implements Listener {
     private final Function<UUID, Optional<TeamId>> teamResolver;
     private final Function<TeamId, Location> teamSpawn;
     private final Supplier<Location> fallbackReturn;
-    private final java.util.function.Predicate<Player> eligibleParticipant;
+    private final Supplier<Collection<? extends Player>> eligibleParticipants;
     private final Function<EntityDamageEvent, Optional<UUID>> damageResolver;
     private final Runnable statusChanged;
     private final BossSelector selector = new BossSelector();
@@ -117,7 +118,7 @@ public final class BossLifecycleService implements Listener {
             Function<UUID, Optional<TeamId>> teamResolver,
             Function<TeamId, Location> teamSpawn,
             Supplier<Location> fallbackReturn,
-            java.util.function.Predicate<Player> eligibleParticipant,
+            Supplier<Collection<? extends Player>> eligibleParticipants,
             Function<EntityDamageEvent, Optional<UUID>> damageResolver,
             Runnable statusChanged
     ) {
@@ -132,8 +133,8 @@ public final class BossLifecycleService implements Listener {
         this.teamResolver = Objects.requireNonNull(teamResolver, "teamResolver");
         this.teamSpawn = Objects.requireNonNull(teamSpawn, "teamSpawn");
         this.fallbackReturn = Objects.requireNonNull(fallbackReturn, "fallbackReturn");
-        this.eligibleParticipant = Objects.requireNonNull(
-                eligibleParticipant, "eligibleParticipant");
+        this.eligibleParticipants = Objects.requireNonNull(
+                eligibleParticipants, "eligibleParticipants");
         this.damageResolver = Objects.requireNonNull(damageResolver, "damageResolver");
         this.statusChanged = Objects.requireNonNull(statusChanged, "statusChanged");
         bossMarker = new NamespacedKey(plugin, "boss_entity");
@@ -144,7 +145,7 @@ public final class BossLifecycleService implements Listener {
         arenaWorlds = new BossArenaWorldService(plugin);
         rewards = new BossRewardService(
                 plugin, settings, legendaryDrops, buffTokens, stash, teamResolver,
-                eligibleParticipant);
+                this::eligibleParticipant);
         tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
     }
 
@@ -327,7 +328,7 @@ public final class BossLifecycleService implements Listener {
     }
 
     public void enter(Player player) {
-        if (!eligibleParticipant.test(player)
+        if (!eligibleParticipant(player)
                 || state != BossLifecycleState.ACTIVE
                 || !Objects.equals(matchId, currentMatchId.get())) {
             player.sendActionBar(Component.text(
@@ -392,7 +393,7 @@ public final class BossLifecycleService implements Listener {
         }
         Optional<UUID> source = damageResolver.apply(event);
         Player sourcePlayer = source.map(Bukkit::getPlayer).orElse(null);
-        if (sourcePlayer == null || !eligibleParticipant.test(sourcePlayer)) {
+        if (sourcePlayer == null || !eligibleParticipant(sourcePlayer)) {
             return;
         }
         LivingEntity boss = (LivingEntity) event.getEntity();
@@ -745,9 +746,7 @@ public final class BossLifecycleService implements Listener {
         hideBossBar();
         bossBar = Bukkit.createBossBar(
                 type.displayName(), BarColor.PURPLE, BarStyle.SOLID);
-        Bukkit.getOnlinePlayers().stream()
-                .filter(eligibleParticipant)
-                .forEach(bossBar::addPlayer);
+        reconcileBossBarViewers();
         updateBossBar(boss);
     }
 
@@ -755,9 +754,7 @@ public final class BossLifecycleService implements Listener {
         if (bossBar == null) {
             return;
         }
-        Bukkit.getOnlinePlayers().stream()
-                .filter(eligibleParticipant)
-                .forEach(bossBar::addPlayer);
+        reconcileBossBarViewers();
         AttributeInstance max = boss.getAttribute(Attribute.MAX_HEALTH);
         double maximum = max == null ? boss.getHealth() : max.getValue();
         bossBar.setProgress(Math.max(0.0D,
@@ -769,6 +766,42 @@ public final class BossLifecycleService implements Listener {
             bossBar.removeAll();
             bossBar = null;
         }
+    }
+
+    public void removeViewer(Player player) {
+        if (bossBar != null) {
+            bossBar.removePlayer(Objects.requireNonNull(player, "player"));
+        }
+    }
+
+    public void reconcileBossBarViewers() {
+        if (bossBar == null) {
+            return;
+        }
+        Collection<? extends Player> eligible = Objects.requireNonNull(
+                eligibleParticipants.get(),
+                "eligibleParticipants returned null");
+        Set<UUID> eligibleIds = eligible.stream()
+                .filter(Objects::nonNull)
+                .filter(Player::isOnline)
+                .map(Player::getUniqueId)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        List.copyOf(bossBar.getPlayers()).stream()
+                .filter(player -> !eligibleIds.contains(
+                        player.getUniqueId()))
+                .forEach(bossBar::removePlayer);
+        eligible.stream()
+                .filter(Player::isOnline)
+                .forEach(bossBar::addPlayer);
+    }
+
+    private boolean eligibleParticipant(Player player) {
+        UUID playerId = Objects.requireNonNull(
+                player, "player").getUniqueId();
+        return eligibleParticipants.get().stream()
+                .filter(Objects::nonNull)
+                .anyMatch(candidate -> candidate.getUniqueId()
+                        .equals(playerId));
     }
 
     private Optional<LivingEntity> activeBoss() {

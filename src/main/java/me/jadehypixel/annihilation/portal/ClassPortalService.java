@@ -5,6 +5,8 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -14,111 +16,279 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.plugin.Plugin;
 
 import java.time.Duration;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.BooleanSupplier;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.logging.Logger;
 
-/** Vanilla-warmup class portal interception and short-lived selection context. */
+/**
+ * Resolves map-relative class portal regions inside the player's owning game.
+ *
+ * <p>Registrations are keyed by GameInstance UUID and retarget template
+ * coordinates to that instance's disposable world. No template-world
+ * {@link Location} is retained.</p>
+ */
 public final class ClassPortalService implements Listener {
-    private static final long DEBOUNCE_MILLIS = Duration.ofSeconds(2).toMillis();
+    private static final long DEBOUNCE_MILLIS =
+            Duration.ofSeconds(2).toMillis();
     private final Plugin plugin;
-    private final BooleanSupplier matchActive;
-    private final Function<UUID, Optional<TeamId>> teamResolver;
-    private final Function<TeamId, Location> teamSpawn;
+    private final Logger logger;
+    private final Function<UUID, Optional<UUID>> gameResolver;
+    private final Predicate<UUID> gameActive;
+    private final BiFunction<UUID, UUID, Optional<TeamId>> teamResolver;
+    private final BiFunction<UUID, TeamId, Location> teamSpawn;
     private final Consumer<Player> openSelector;
+    private final Map<UUID, Registration> registrations = new HashMap<>();
     private final Map<UUID, Long> debounceUntil = new HashMap<>();
-    private final Map<UUID, Long> pendingSelectionUntil = new HashMap<>();
-    private Map<TeamId, BlockBox> portals;
+    private final Map<UUID, PendingSelection> pendingSelections =
+            new HashMap<>();
 
     public ClassPortalService(
             Plugin plugin,
-            Map<TeamId, BlockBox> portals,
-            BooleanSupplier matchActive,
-            Function<UUID, Optional<TeamId>> teamResolver,
-            Function<TeamId, Location> teamSpawn,
+            Function<UUID, Optional<UUID>> gameResolver,
+            Predicate<UUID> gameActive,
+            BiFunction<UUID, UUID, Optional<TeamId>> teamResolver,
+            BiFunction<UUID, TeamId, Location> teamSpawn,
             Consumer<Player> openSelector
     ) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
-        this.portals = Map.copyOf(portals);
-        this.matchActive = Objects.requireNonNull(matchActive, "matchActive");
-        this.teamResolver = Objects.requireNonNull(teamResolver, "teamResolver");
+        logger = plugin.getLogger();
+        this.gameResolver = Objects.requireNonNull(
+                gameResolver, "gameResolver");
+        this.gameActive = Objects.requireNonNull(gameActive, "gameActive");
+        this.teamResolver = Objects.requireNonNull(
+                teamResolver, "teamResolver");
         this.teamSpawn = Objects.requireNonNull(teamSpawn, "teamSpawn");
-        this.openSelector = Objects.requireNonNull(openSelector, "openSelector");
+        this.openSelector = Objects.requireNonNull(
+                openSelector, "openSelector");
     }
 
-    public void replacePortals(Map<TeamId, BlockBox> portals) {
-        this.portals = Map.copyOf(portals);
+    public Validation register(
+            UUID gameId,
+            String runtimeWorldName,
+            Map<TeamId, BlockBox> templatePortals
+    ) {
+        UUID checkedGame = Objects.requireNonNull(gameId, "gameId");
+        String checkedWorld = requireWorld(runtimeWorldName);
+        EnumMap<TeamId, BlockBox> resolved = new EnumMap<>(TeamId.class);
+        Objects.requireNonNull(templatePortals, "templatePortals")
+                .forEach((team, portal) -> resolved.put(
+                        Objects.requireNonNull(team, "team"),
+                        new BlockBox(
+                                checkedWorld,
+                                portal.minimumX(),
+                                portal.maximumX(),
+                                portal.minimumY(),
+                                portal.maximumY(),
+                                portal.minimumZ(),
+                                portal.maximumZ())));
+        Registration registration = new Registration(
+                checkedWorld, Map.copyOf(resolved));
+        registrations.put(checkedGame, registration);
+        Validation validation = validate(registration);
+        if (!validation.worldLoaded()) {
+            logger.severe("Class portal validation failed for game "
+                    + checkedGame + ": runtime world '" + checkedWorld
+                    + "' is not loaded.");
+        }
+        validation.missingTeams().forEach(team ->
+                logger.severe("Class portal validation failed for game "
+                        + checkedGame + " team " + team
+                        + ": the configured region contains no Nether portal blocks."));
+        return validation;
+    }
+
+    public void unregister(UUID gameId) {
+        UUID checked = Objects.requireNonNull(gameId, "gameId");
+        registrations.remove(checked);
+        pendingSelections.entrySet().removeIf(entry ->
+                entry.getValue().gameId().equals(checked));
     }
 
     public boolean willHandlePortal(Location location) {
-        return matchActive.getAsBoolean()
-                && portals.values().stream().anyMatch(
-                portal -> portal.contains(location));
+        Location checked = Objects.requireNonNull(location, "location");
+        return registrations.entrySet().stream()
+                .filter(entry -> gameActive.test(entry.getKey()))
+                .map(Map.Entry::getValue)
+                .anyMatch(registration ->
+                        registration.portals().values().stream()
+                                .anyMatch(portal -> portal.contains(checked)));
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPortal(PlayerPortalEvent event) {
-        if (event.getCause() != PlayerTeleportEvent.TeleportCause.NETHER_PORTAL
-                || !matchActive.getAsBoolean()) {
+        if (event.getCause()
+                != PlayerTeleportEvent.TeleportCause.NETHER_PORTAL) {
             return;
         }
-        Optional<TeamId> configuredOwner = portals.entrySet().stream()
-                .filter(entry -> entry.getValue().contains(event.getFrom()))
-                .map(Map.Entry::getKey)
-                .findFirst();
+        Player player = event.getPlayer();
+        UUID gameId = gameResolver.apply(player.getUniqueId())
+                .filter(gameActive)
+                .orElse(null);
+        Registration registration = gameId == null
+                ? null : registrations.get(gameId);
+        if (registration == null
+                || !registration.worldName().equals(
+                        event.getFrom().getWorld().getName())) {
+            return;
+        }
+        Optional<TeamId> configuredOwner =
+                registration.portals().entrySet().stream()
+                        .filter(entry -> entry.getValue()
+                                .contains(event.getFrom()))
+                        .map(Map.Entry::getKey)
+                        .findFirst();
         if (configuredOwner.isEmpty()) {
             return;
         }
         event.setCancelled(true);
-        Player player = event.getPlayer();
-        Optional<TeamId> playerTeam = teamResolver.apply(player.getUniqueId());
-        if (playerTeam.isEmpty() || playerTeam.get() != configuredOwner.get()) {
+        Optional<TeamId> playerTeam = teamResolver.apply(
+                gameId, player.getUniqueId());
+        if (playerTeam.isEmpty()
+                || playerTeam.orElseThrow()
+                != configuredOwner.orElseThrow()) {
             player.sendActionBar(Component.text(
-                    "Only that team can use this class portal.", NamedTextColor.RED));
+                    "Only that team can use this class portal.",
+                    NamedTextColor.RED));
             return;
         }
         long now = System.currentTimeMillis();
-        if (debounceUntil.getOrDefault(player.getUniqueId(), 0L) > now) {
+        if (debounceUntil.getOrDefault(
+                player.getUniqueId(), 0L) > now) {
             return;
         }
-        debounceUntil.put(player.getUniqueId(), now + DEBOUNCE_MILLIS);
-        pendingSelectionUntil.put(player.getUniqueId(), now + 30_000L);
-        player.teleport(teamSpawn.apply(playerTeam.get()),
+        debounceUntil.put(
+                player.getUniqueId(), now + DEBOUNCE_MILLIS);
+        pendingSelections.put(
+                player.getUniqueId(),
+                new PendingSelection(gameId, now + 30_000L));
+        player.teleport(
+                teamSpawn.apply(gameId, playerTeam.orElseThrow()),
                 PlayerTeleportEvent.TeleportCause.PLUGIN);
         Bukkit.getScheduler().runTask(plugin, () -> {
-            if (player.isOnline() && awaitingSelection(player.getUniqueId())) {
+            if (player.isOnline()
+                    && awaitingSelection(player.getUniqueId())) {
                 openSelector.accept(player);
             }
         });
     }
 
     public boolean awaitingSelection(UUID playerId) {
-        long until = pendingSelectionUntil.getOrDefault(playerId, 0L);
-        if (until <= System.currentTimeMillis()) {
-            pendingSelectionUntil.remove(playerId);
+        UUID checkedPlayer = Objects.requireNonNull(
+                playerId, "playerId");
+        PendingSelection pending = pendingSelections.get(checkedPlayer);
+        if (pending == null) {
+            return false;
+        }
+        if (pending.untilEpochMillis() <= System.currentTimeMillis()
+                || gameResolver.apply(checkedPlayer)
+                .filter(pending.gameId()::equals).isEmpty()
+                || !gameActive.test(pending.gameId())) {
+            pendingSelections.remove(checkedPlayer);
             return false;
         }
         return true;
     }
 
+    public Optional<UUID> pendingGame(UUID playerId) {
+        return awaitingSelection(playerId)
+                ? Optional.of(pendingSelections.get(playerId).gameId())
+                : Optional.empty();
+    }
+
     public boolean consumeSelection(UUID playerId) {
-        return pendingSelectionUntil.remove(playerId) != null;
+        return awaitingSelection(playerId)
+                && pendingSelections.remove(playerId) != null;
+    }
+
+    public void clearPlayer(UUID playerId) {
+        UUID checked = Objects.requireNonNull(playerId, "playerId");
+        debounceUntil.remove(checked);
+        pendingSelections.remove(checked);
     }
 
     public void clear() {
+        registrations.clear();
         debounceUntil.clear();
-        pendingSelectionUntil.clear();
+        pendingSelections.clear();
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        UUID id = event.getPlayer().getUniqueId();
-        debounceUntil.remove(id);
-        pendingSelectionUntil.remove(id);
+        clearPlayer(event.getPlayer().getUniqueId());
+    }
+
+    private static String requireWorld(String worldName) {
+        String checked = Objects.requireNonNull(
+                worldName, "runtimeWorldName").trim();
+        if (checked.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "runtimeWorldName cannot be blank");
+        }
+        return checked;
+    }
+
+    private static Validation validate(Registration registration) {
+        World world = Bukkit.getWorld(registration.worldName());
+        if (world == null) {
+            return new Validation(false, registration.portals().keySet());
+        }
+        java.util.Set<TeamId> missing =
+                java.util.EnumSet.noneOf(TeamId.class);
+        registration.portals().forEach((team, portal) -> {
+            boolean found = false;
+            for (int x = portal.minimumX();
+                 x <= portal.maximumX() && !found; x++) {
+                for (int y = portal.minimumY();
+                     y <= portal.maximumY() && !found; y++) {
+                    for (int z = portal.minimumZ();
+                         z <= portal.maximumZ(); z++) {
+                        if (world.getBlockAt(x, y, z).getType()
+                                == Material.NETHER_PORTAL) {
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!found) {
+                missing.add(team);
+            }
+        });
+        return new Validation(true, missing);
+    }
+
+    public record Validation(
+            boolean worldLoaded,
+            java.util.Set<TeamId> missingTeams
+    ) {
+        public Validation {
+            missingTeams = java.util.Set.copyOf(
+                    Objects.requireNonNull(
+                            missingTeams, "missingTeams"));
+        }
+
+        public boolean valid() {
+            return worldLoaded && missingTeams.isEmpty();
+        }
+    }
+
+    private record Registration(
+            String worldName,
+            Map<TeamId, BlockBox> portals
+    ) {
+    }
+
+    private record PendingSelection(
+            UUID gameId,
+            long untilEpochMillis
+    ) {
     }
 }

@@ -5,6 +5,7 @@ import me.jadehypixel.annihilation.classes.ClassId;
 import me.jadehypixel.annihilation.classes.item.EquipmentPosition;
 import me.jadehypixel.annihilation.classes.item.InventoryPosition;
 import me.jadehypixel.annihilation.classes.item.LoadoutEntry;
+import me.jadehypixel.annihilation.classes.lifecycle.UnequipReason;
 import me.jadehypixel.annihilation.stash.ItemStashService;
 import me.jadehypixel.annihilation.stash.StashSourceType;
 import org.bukkit.Color;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Applies a portal-selected class without using the destructive spawn loadout
@@ -25,10 +27,22 @@ import java.util.Optional;
 public final class PortalClassLoadoutService {
     private final ClassFramework classes;
     private final ItemStashService stash;
+    private final Consumer<Player> transitionCleanup;
 
     public PortalClassLoadoutService(ClassFramework classes, ItemStashService stash) {
+        this(classes, stash, ignored -> {
+        });
+    }
+
+    public PortalClassLoadoutService(
+            ClassFramework classes,
+            ItemStashService stash,
+            Consumer<Player> transitionCleanup
+    ) {
         this.classes = Objects.requireNonNull(classes, "classes");
         this.stash = Objects.requireNonNull(stash, "stash");
+        this.transitionCleanup = Objects.requireNonNull(
+                transitionCleanup, "transitionCleanup");
     }
 
     public Result change(
@@ -46,6 +60,9 @@ public final class PortalClassLoadoutService {
         }
 
         previous.ifPresent(classId -> removeTaggedItems(player, classId));
+        classes.players().deactivate(
+                player.getUniqueId(), UnequipReason.CLASS_CHANGE);
+        transitionCleanup.accept(player);
         classes.players().select(player.getUniqueId(), next);
         classes.players().activate(player.getUniqueId(), next);
 

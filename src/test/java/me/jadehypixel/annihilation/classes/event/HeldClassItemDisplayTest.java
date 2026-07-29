@@ -50,7 +50,7 @@ class HeldClassItemDisplayTest {
 
     @Test
     void showsReadyForAbilityItemsWithoutCooldown() {
-        assertEquals("Grapple \u2022 Ready", plain(HeldClassItemDisplay.status(GRAPPLE, Map.of())));
+        assertEquals("Ready", plain(HeldClassItemDisplay.status(GRAPPLE, Map.of())));
     }
 
     @Test
@@ -59,7 +59,7 @@ class HeldClassItemDisplayTest {
                 GRAPPLE,
                 Map.of("grapple", Duration.ofMillis(19_200)));
 
-        assertEquals("Grapple \u2022 Grapple: 20s", plain(status));
+        assertEquals("20s", plain(status));
     }
 
     @Test
@@ -68,7 +68,7 @@ class HeldClassItemDisplayTest {
                 GRAPPLE,
                 Map.of("grapple", Duration.ofMillis(18_999)));
 
-        assertEquals("Grapple \u2022 Grapple: 19s", plain(status));
+        assertEquals("19s", plain(status));
     }
 
     private static String plain(Optional<Component> component) {

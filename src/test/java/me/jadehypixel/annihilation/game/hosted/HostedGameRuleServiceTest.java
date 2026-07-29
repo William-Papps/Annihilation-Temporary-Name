@@ -210,6 +210,55 @@ class HostedGameRuleServiceTest {
                 game.teams().teamOf(guest).orElseThrow());
     }
 
+    @Test
+    void administratorCanAuthoritativelyAssignAHostedParticipant() {
+        Harness harness = new Harness(
+                game -> HostedGameRuleService.RuntimeResult.UNAVAILABLE);
+        UUID host = UUID.randomUUID();
+        UUID administrator = UUID.randomUUID();
+        UUID target = UUID.randomUUID();
+        GameInstance game = harness.hosted(host);
+        harness.games.assignStagingParticipant(
+                game.id(), target);
+
+        assertEquals(
+                HostedGameRuleService.ChangeResult.UPDATED,
+                harness.rules.assignTeam(
+                        administrator,
+                        game.id(),
+                        target,
+                        TeamId.BLUE,
+                        true));
+        assertEquals(
+                TeamId.BLUE,
+                game.teams().teamOf(target).orElseThrow());
+    }
+
+    @Test
+    void assignmentRejectsAThirdPlayerLead() {
+        Harness harness = new Harness(
+                game -> HostedGameRuleService.RuntimeResult.UNAVAILABLE);
+        UUID host = UUID.randomUUID();
+        GameInstance game = harness.hosted(host);
+        UUID second = UUID.randomUUID();
+        UUID third = UUID.randomUUID();
+        harness.games.assignStagingParticipant(game.id(), second);
+        harness.games.assignStagingParticipant(game.id(), third);
+
+        assertEquals(
+                HostedGameRuleService.ChangeResult.UPDATED,
+                harness.rules.assignTeam(
+                        host, game.id(), host, TeamId.RED));
+        assertEquals(
+                HostedGameRuleService.ChangeResult.UPDATED,
+                harness.rules.assignTeam(
+                        host, game.id(), second, TeamId.RED));
+        assertEquals(
+                HostedGameRuleService.ChangeResult.TEAM_FULL,
+                harness.rules.assignTeam(
+                        host, game.id(), third, TeamId.RED));
+    }
+
     private static final class Harness {
         private final GameInstanceManager games =
                 new GameInstanceManager();

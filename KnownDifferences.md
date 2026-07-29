@@ -585,6 +585,26 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
   arena as one group, isolates every Hosted game by UUID, and isolates the
   shared main lobby. This is a local multi-game isolation rule rather than a
   sourced Shotbow mechanic; live proxy/client verification remains.
+- Phase, boss and ending bars now admit only route-authorized viewers from the
+  owning instance's arena or approved boss world. Public announcements and
+  anticheat match context are similarly instance-derived. Hosted encounters
+  remain unavailable until the separate per-game boss lifecycle is connected.
+- Team/enemy relations require the same running instance and active,
+  non-spectating participation. There is not yet a separate modern locator-bar
+  presenter in this codebase; when map POI/teammate tracking is implemented it
+  must consume this relation boundary rather than global scoreboard teams.
+- `/lobby` during a running game is intentionally rejoinable and retains
+  instance membership plus one process-local, single-use snapshot. A server
+  restart still loses that reservation, and the official combat-log NPC
+  survival/death flow remains unimplemented.
+- Class portals use the map definition's block-coordinate frame and retarget
+  only the world name because runtime maps are unshifted clones of immutable
+  templates. Arbitrary geometric translation of a pasted template is not
+  supported; workshop publication remains the supported coordinate workflow.
+- Bukkit does not expose ownership for potion effects. Class-runtime cleanup
+  removes effects it owns; defensive class-change cleanup therefore preserves
+  ordinary brewed effects, while death/lobby/disconnect/rejoin hard boundaries
+  clear all current effects before applying the required next state.
 
 ### Milestone 6–7 staged Hosted behavior
 

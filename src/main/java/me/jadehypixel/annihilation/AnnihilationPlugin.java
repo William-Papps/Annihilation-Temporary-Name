@@ -84,6 +84,7 @@ import me.jadehypixel.annihilation.game.GlobalGameplaySettings;
 import me.jadehypixel.annihilation.game.EnchantingLevelCharge;
 import me.jadehypixel.annihilation.game.NexusTarget;
 import me.jadehypixel.annihilation.game.PublicGameReadiness;
+import me.jadehypixel.annihilation.game.PlayerMatchCleanupService;
 import me.jadehypixel.annihilation.game.WorldEnvironmentPolicy;
 import me.jadehypixel.annihilation.game.WorldEnvironmentSettings;
 import me.jadehypixel.annihilation.game.instance.GameCategory;
@@ -145,6 +146,7 @@ import me.jadehypixel.annihilation.nexus.NexusHealthService;
 import me.jadehypixel.annihilation.nexus.NexusSnapshot;
 import me.jadehypixel.annihilation.movement.MovementStatusService;
 import me.jadehypixel.annihilation.map.GameWorldManager;
+import me.jadehypixel.annihilation.map.GameWorldStateSnapshot;
 import me.jadehypixel.annihilation.map.GameInstanceProvisioner;
 import me.jadehypixel.annihilation.map.HostedAuxiliaryWorldManager;
 import me.jadehypixel.annihilation.map.GameMapDefinition;
@@ -197,6 +199,8 @@ import me.jadehypixel.annihilation.presentation.MenuDefinitionService;
 import me.jadehypixel.annihilation.presentation.ServerPresentationSettings;
 import me.jadehypixel.annihilation.presentation.ThemeService;
 import me.jadehypixel.annihilation.team.TeamId;
+import me.jadehypixel.annihilation.team.TeamService;
+import me.jadehypixel.annihilation.team.InstanceTeamService;
 import me.jadehypixel.annihilation.region.RegionService;
 import me.jadehypixel.annihilation.stash.ItemStashService;
 import me.jadehypixel.annihilation.stash.StashGuiController;
@@ -292,6 +296,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
@@ -325,6 +330,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private static final String RED_TEAM = "annihilation_red";
     private static final String BLUE_TEAM = "annihilation_blue";
     private static final String NEXUS_OBJECTIVE = "annihilation_nexus";
+    private static final String PHASE_BAR_ID = "phase";
+    private static final String BOSS_BAR_ID = "boss";
+    private static final String END_BAR_ID = "ending";
     // Fixed fake-player keys for each sidebar row — never change, only customName()
     // changes
     private static final String[] SIDEBAR_KEYS = {
@@ -332,6 +340,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             "sb_f", "sb_g", "sb_h", "sb_i", "sb_j", "sb_k"
     };
     private final GameInstanceManager gameInstances = new GameInstanceManager();
+    private final Map<UUID, Map<String, GameWorldStateSnapshot>>
+            gameWorldBaselines = new HashMap<>();
     private GameInstance publicGame;
     private BukkitTask countdownTask;
     private BukkitTask endGameCountdownTask;
@@ -405,6 +415,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private byte[] resourcePackHash;
     private String resourcePackUrl;
     private ClassFramework classFramework;
+    private PlayerMatchCleanupService playerMatchCleanup;
     private ConfigurationManager configurationManager;
     private volatile MessageService messageService;
     private volatile ThemeService themeService;
@@ -585,7 +596,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     }
                 },
                 player -> nexusTargetsFor(player.getUniqueId()),
-                this::getFrameworkTeam,
+                instanceAwareTeamService(),
                 this::giveExperience,
                 new NexusHealthService() {
                     @Override
@@ -658,6 +669,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                         return bossLifecycle != null && bossLifecycle.containsArena(location);
                     }
                 });
+        playerMatchCleanup = new PlayerMatchCleanupService(this);
         classFramework.configurePhaseResolver(playerId ->
                 gameInstances.findByPlayer(playerId)
                         .flatMap(game -> game.phases().current())
@@ -685,14 +697,22 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 new HostedGameService.Provisioning() {
                     @Override
                     public void create(GameInstance game) {
-                        gameProvisioner.provision(game);
+                        World arena = gameProvisioner.provision(game);
+                        captureGameWorldBaseline(game.id(), arena);
                         boolean lobbyCreated = false;
                         try {
-                            hostedLobbyWorlds.create(game);
+                            World staging =
+                                    hostedLobbyWorlds.create(game);
+                            captureGameWorldBaseline(
+                                    game.id(), staging);
                             lobbyCreated = true;
                             if (hostedBossWorlds.sourceAvailable()) {
-                                hostedBossWorlds.create(game);
+                                World boss =
+                                        hostedBossWorlds.create(game);
+                                captureGameWorldBaseline(
+                                        game.id(), boss);
                             }
+                            registerClassPortals(game);
                         } catch (RuntimeException failure) {
                             if (lobbyCreated) {
                                 try {
@@ -702,6 +722,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                                 }
                             }
                             try {
+                                restoreGameWorldBaselines(game.id());
                                 gameProvisioner.destroy(game.id());
                             } catch (RuntimeException cleanupFailure) {
                                 failure.addSuppressed(cleanupFailure);
@@ -902,14 +923,25 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         getCommand("bossloot").setTabCompleter(bossLootCatalogue);
         LegendaryDropService legendaryDrops = new LegendaryDropService(
                 specialItemRegistry, specialItemFactory);
-        portalClassLoadouts = new PortalClassLoadoutService(classFramework, itemStash);
+        portalClassLoadouts = new PortalClassLoadoutService(
+                classFramework,
+                itemStash,
+                this::clearClassTransitionState);
         classPortals = new ClassPortalService(
                 this,
-                mapFeatures.classPortals(),
-                () -> roundState() == RoundState.RUNNING,
-                this::getFrameworkTeam,
-                this::teamSpawn,
+                playerId -> gameInstances.findByPlayer(playerId)
+                        .map(GameInstance::id),
+                gameId -> gameInstances.find(gameId)
+                        .filter(game -> game.lifecycle()
+                                == GameLifecycleState.RUNNING)
+                        .isPresent(),
+                (gameId, playerId) -> gameInstances.find(gameId)
+                        .flatMap(game -> game.teams().teamOf(playerId)),
+                (gameId, team) -> gameInstances.find(gameId)
+                        .map(game -> teamSpawn(game, team))
+                        .orElseGet(this::lobbySpawn),
                 this::openKitGui);
+        registerClassPortals(publicGame);
         configuredBossPortals = new BossPortalService(
                 getLogger(),
                 this::isEligibleBossParticipant,
@@ -945,7 +977,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 this::getFrameworkTeam,
                 this::teamSpawn,
                 this::lobbySpawn,
-                this::isEligibleBossParticipant,
+                this::eligiblePublicBossBarPlayers,
                 event -> PlayerDamageSourceResolver.resolve(
                         event, classFramework.fires()),
                 this::updatePublicGameSidebar);
@@ -1116,9 +1148,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         mapFeatures = publicGame == null
                 ? sourceMapFeatures
                 : sourceMapFeatures.inArenaWorld(publicGame.worldId());
-        if (classPortals != null) {
-            classPortals.replacePortals(mapFeatures.classPortals());
-        }
+        registerClassPortals(publicGame);
         if (configuredBossPortals != null) {
             configuredBossPortals.replaceConfigured(mapFeatures.bossPortals());
         }
@@ -1126,6 +1156,57 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             bossLifecycle.replaceConfiguration(
                     bossSystemSettings, mapFeatures.bossWorld());
         }
+    }
+
+    private void registerClassPortals(GameInstance game) {
+        if (classPortals == null || game == null) {
+            return;
+        }
+        try {
+            MapFeatureStore.Snapshot features =
+                    sourceFeaturesFor(game);
+            ClassPortalService.Validation validation =
+                    classPortals.register(
+                            game.id(),
+                            game.worldId(),
+                            features.classPortals());
+            if (features.classPortals().isEmpty()) {
+                getLogger().warning("Map template '"
+                        + game.mapTemplateId()
+                        + "' has no configured class portals for game "
+                        + game.displayId() + ".");
+            } else if (validation.valid()) {
+                getLogger().info("Registered "
+                        + features.classPortals().size()
+                        + " class portals in cloned world '"
+                        + game.worldId() + "'.");
+            }
+        } catch (RuntimeException failure) {
+            getLogger().log(
+                    Level.SEVERE,
+                    "Could not register class portals for game "
+                            + game.displayId() + " in world "
+                            + game.worldId(),
+                    failure);
+            classPortals.unregister(game.id());
+        }
+    }
+
+    private MapFeatureStore.Snapshot sourceFeaturesFor(
+            GameInstance game
+    ) {
+        if (game.mapTemplateId().equals(
+                mapSettings.activeMap().id())) {
+            return sourceMapFeatures;
+        }
+        String mapFile = configurationManager.active()
+                .require("maps.yml")
+                .text("maps." + game.mapTemplateId() + ".file");
+        return new MapFeatureStore(
+                getDataFolder().toPath(),
+                mapFile,
+                game.mapTemplateId())
+                .load(bossSystemSettings.worldName());
     }
 
     private MapConfigurationSettings forCurrentArena(
@@ -1170,9 +1251,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private boolean isEligibleBossParticipant(Player player) {
-        return roundState() == RoundState.RUNNING
-                && player.getGameMode() != GameMode.SPECTATOR
-                && isOnArenaTeam(player);
+        return publicGame != null
+                && publicGame.lifecycle()
+                == GameLifecycleState.RUNNING
+                && activeParticipant(
+                        publicGame, player.getUniqueId());
     }
 
     private void startAnticheatContextSync() {
@@ -1181,14 +1264,28 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             if (anticheat == null || classFramework == null) {
                 return;
             }
-            String phase = classFramework.phases().current().map(Enum::name).orElse(roundState().name());
             for (Player player : Bukkit.getOnlinePlayers()) {
+                GameInstance game = gameInstances
+                        .findByPlayer(player.getUniqueId())
+                        .filter(candidate -> activeParticipant(
+                                candidate, player.getUniqueId()))
+                        .orElse(null);
                 String classId = classFramework.players().active(player.getUniqueId())
                         .orElseGet(() -> classFramework.players().selected(player.getUniqueId())).value();
-                String team = getFrameworkTeam(player.getUniqueId()).map(Enum::name).orElse("unknown");
+                String team = game == null
+                        ? "unknown"
+                        : game.teams().teamOf(player.getUniqueId())
+                        .map(Enum::name).orElse("unknown");
+                String phase = game == null
+                        ? "WAITING"
+                        : game.phases().current()
+                        .map(Enum::name).orElse(game.lifecycle().name());
                 anticheat.updatePlayerContext(new PlayerContextRequest(new PlayerKey(player.getUniqueId()),
-                        player.getName(), classId, team, phase, anticheatMatchId,
-                        mapSettings.activeMap().id()));
+                        player.getName(), classId, team, phase,
+                        game == null ? "waiting" : game.displayId(),
+                        game == null
+                                ? mapSettings.activeMap().id()
+                                : game.mapTemplateId()));
             }
         }, 1L, 10L);
     }
@@ -1291,6 +1388,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
     private void closeGameInfrastructure() {
         RuntimeException failure = null;
+        new ArrayList<>(gameWorldBaselines.keySet())
+                .forEach(this::restoreGameWorldBaselines);
         if (hostedDraftCleanupTask != null) {
             hostedDraftCleanupTask.cancel();
             hostedDraftCleanupTask = null;
@@ -1432,7 +1531,14 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
 
         if (command.getName().equalsIgnoreCase("kit")) {
-            return handleKit(player, args);
+            if (player.hasPermission(
+                    "annihilation.admin.kit-test")) {
+                return handleKit(player, args);
+            }
+            player.sendMessage(Component.text(
+                    "Use your team's class portal to change kit.",
+                    NamedTextColor.YELLOW));
+            return true;
         }
 
         if (command.getName().equalsIgnoreCase("shop")) {
@@ -1726,6 +1832,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             GameInstance game,
             boolean administrativeBypass
     ) {
+        if (game.rejoins().find(
+                player.getUniqueId()).isPresent()) {
+            rejoinGame(player, game.id());
+            return;
+        }
         HostedGameService.RunningJoinStatus result =
                 hostedGames.joinRunning(
                         player.getUniqueId(),
@@ -1811,8 +1922,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         spawnProtection.grant(
                 player.getUniqueId(),
                 publicRoutingSettings.spawnProtection());
-        Optional.ofNullable(hostedPhaseBossBars.get(game.id()))
-                .ifPresent(bar -> bar.addPlayer(player));
+        reconcileGameBars(game);
         player.closeInventory();
         player.sendMessage(Component.text(
                 "Entered the Hosted match.",
@@ -1926,6 +2036,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private void destroyHostedInstance(UUID gameId) {
         UUID checkedGameId = Objects.requireNonNull(
                 gameId, "gameId");
+        if (classPortals != null) {
+            classPortals.unregister(checkedGameId);
+        }
+        restoreGameWorldBaselines(checkedGameId);
         hostedBossWorlds.destroy(checkedGameId);
         hostedLobbyWorlds.destroy(checkedGameId);
         gameProvisioner.destroy(checkedGameId);
@@ -1933,7 +2047,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
     private Optional<UUID> findKnownHostedPlayer(String name) {
         String checked = Objects.requireNonNull(name, "name").trim();
-        Player online = Bukkit.getPlayerExact(checked);
+        Player online = Bukkit.getOnlinePlayers().stream()
+                .filter(candidate -> candidate.getName()
+                        .equalsIgnoreCase(checked))
+                .findFirst()
+                .orElse(null);
         if (online != null) {
             return Optional.of(online.getUniqueId());
         }
@@ -2015,6 +2133,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             GameInstance game,
             boolean administrativeBypass
     ) {
+        if (game.rejoins().find(
+                player.getUniqueId()).isPresent()) {
+            rejoinGame(player, game.id());
+            return;
+        }
         GamePhase phase = game.phases().current()
                 .orElse(GamePhase.PHASE_1);
         PublicGameJoinService.BeginResult result =
@@ -2102,16 +2225,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     NamedTextColor.RED));
             return;
         }
-        GameRejoinSession session = game.rejoins()
-                .consume(player.getUniqueId()).orElse(null);
-        if (session == null) {
-            player.sendMessage(Component.text(
-                    "That rejoin was already used.",
-                    NamedTextColor.RED));
-            return;
-        }
+        GameRejoinSession session = available;
 
         try {
+            clearMatchPlayerState(player);
             gameInstances.assignParticipant(
                     game.id(), player.getUniqueId(), session.team());
             removeBukkitTeamEntries(player);
@@ -2149,16 +2266,15 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     player.getUniqueId(),
                     PlayerRoute.targeted(
                             PlayerContext.ACTIVE_GAME, game.id()));
-            if (game.category() == GameCategory.PUBLIC
-                    && phaseBossBar != null) {
-                phaseBossBar.addPlayer(player);
-            } else {
-                Optional.ofNullable(
-                        hostedPhaseBossBars.get(game.id()))
-                        .ifPresent(bar -> bar.addPlayer(player));
-            }
+            reconcileGameBars(game);
             spawnProtection.revoke(player.getUniqueId());
             player.closeInventory();
+            if (game.rejoins().consume(player.getUniqueId())
+                    .filter(session::equals)
+                    .isEmpty()) {
+                throw new IllegalStateException(
+                        "Rejoin reservation changed during restoration");
+            }
             savePlayerData();
             if (game.category() == GameCategory.PUBLIC) {
                 updatePublicAbandonment();
@@ -2175,7 +2291,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     failure);
             classFramework.players().deactivate(
                     player.getUniqueId(), UnequipReason.DISCONNECT);
-            removeFromTeams(player);
+            clearMatchPlayerState(player);
+            removeBukkitTeamEntries(player);
+            removePlayerFromBars(player);
             playerRoutes.transition(
                     player.getUniqueId(), PlayerRoute.mainLobby());
             teleport(player, lobbySpawn());
@@ -2414,6 +2532,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         UUID playerId = player.getUniqueId();
         GameInstance leavingGame = gameInstances.findByPlayer(
                 playerId).orElse(null);
+        boolean rejoinReserved = leavingGame != null
+                && leavingGame.lifecycle()
+                == GameLifecycleState.RUNNING
+                && reserveRejoin(player, leavingGame);
         Set<UUID> queueScopes = teamQueues.position(playerId)
                 .map(position -> Set.of(position.scopeId()))
                 .orElse(Set.of());
@@ -2422,15 +2544,21 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             classFramework.players().deactivate(
                     playerId, UnequipReason.ROUND_END);
         }
+        clearMatchPlayerState(player);
+        removePlayerFromBars(player);
+        if (classPortals != null) {
+            classPortals.clearPlayer(playerId);
+        }
         teamQueues.remove(playerId);
-        gameInstances.findByPlayer(playerId)
-                .ifPresent(game ->
-                        game.rejoins().remove(playerId));
         publicJoins.cancel(playerId);
         publicVoting.leave(playerId);
         spawnProtection.revoke(playerId);
         combatTaggedUntil.remove(playerId);
-        removeFromTeams(player);
+        if (rejoinReserved) {
+            removeBukkitTeamEntries(player);
+        } else {
+            removeFromTeams(player);
+        }
         boolean closedEmptyHostedLobby = false;
         if (leavingGame != null
                 && leavingGame.category() == GameCategory.HOSTED) {
@@ -2469,6 +2597,47 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 processTeamQueues(voting.id()));
         updatePublicAbandonment();
         return true;
+    }
+
+    private boolean reserveRejoin(
+            Player player,
+            GameInstance game
+    ) {
+        UUID playerId = Objects.requireNonNull(
+                player, "player").getUniqueId();
+        GameInstance checkedGame = Objects.requireNonNull(
+                game, "game");
+        if (checkedGame.lifecycle() != GameLifecycleState.RUNNING
+                || !checkedGame.participants().contains(playerId)) {
+            return false;
+        }
+        Optional<TeamId> team = checkedGame.teams().teamOf(playerId);
+        if (team.isEmpty()) {
+            return false;
+        }
+        if (checkedGame.rejoins().find(playerId).isPresent()) {
+            return true;
+        }
+        try {
+            ClassId classId = classFramework.players().active(playerId)
+                    .orElseGet(() -> activeClasses.getOrDefault(
+                            playerId, getSelectedClass(player)));
+            checkedGame.rejoins().save(new GameRejoinSession(
+                    playerId,
+                    checkedGame.id(),
+                    team.orElseThrow(),
+                    classId,
+                    PlayerStateSnapshot.capture(player),
+                    Instant.now()));
+            return true;
+        } catch (RuntimeException failure) {
+            getLogger().log(
+                    Level.SEVERE,
+                    "Could not save rejoin state for " + playerId
+                            + " in " + checkedGame.displayId(),
+                    failure);
+            return false;
+        }
     }
 
     private boolean handleKit(Player player, String[] args) {
@@ -2789,9 +2958,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
 
         cancelPhaseProgression();
-        if (classFramework != null) {
-            classFramework.endRound();
-        }
+        cleanupGameClassRuntimes(
+                publicGame, UnequipReason.ROUND_END);
         stopBossSystem();
         cancelCountdown(false);
         cancelEndGameCountdown();
@@ -2801,7 +2969,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
         completePublicGameAndPrepareNext();
         resetNexuses();
-        Bukkit.broadcast(Component.text("Nexuses reset.", NamedTextColor.GREEN));
+        sendPublicMessage(Component.text(
+                "Nexuses reset.", NamedTextColor.GREEN));
         return true;
     }
 
@@ -3716,39 +3885,18 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private boolean areOnSamePluginTeam(Player first, Player second) {
-        Optional<GameInstance> firstGame = gameInstances.findByPlayer(
-                first.getUniqueId());
-        Optional<GameInstance> secondGame = gameInstances.findByPlayer(
-                second.getUniqueId());
-        if (firstGame.isPresent() && secondGame.isPresent()) {
-            GameInstance game = firstGame.orElseThrow();
-            return game.id().equals(secondGame.orElseThrow().id())
-                    && game.teams().teamOf(first.getUniqueId())
-                    .flatMap(team -> secondGame.orElseThrow().teams()
-                            .teamOf(second.getUniqueId())
-                            .filter(team::equals))
-                    .isPresent();
+        if (classFramework != null) {
+            return classFramework.teams().areAllies(
+                    first.getUniqueId(), second.getUniqueId());
         }
         return (isOnTeam(first, RED_TEAM) && isOnTeam(second, RED_TEAM))
                 || (isOnTeam(first, BLUE_TEAM) && isOnTeam(second, BLUE_TEAM));
     }
 
     private boolean areEnemyPluginTeams(Player first, Player second) {
-        Optional<GameInstance> firstGame = gameInstances.findByPlayer(
-                first.getUniqueId());
-        Optional<GameInstance> secondGame = gameInstances.findByPlayer(
-                second.getUniqueId());
-        if (firstGame.isPresent() && secondGame.isPresent()) {
-            GameInstance game = firstGame.orElseThrow();
-            if (!game.id().equals(secondGame.orElseThrow().id())) {
-                return false;
-            }
-            Optional<TeamId> firstTeam =
-                    game.teams().teamOf(first.getUniqueId());
-            Optional<TeamId> secondTeam =
-                    game.teams().teamOf(second.getUniqueId());
-            return firstTeam.isPresent() && secondTeam.isPresent()
-                    && firstTeam.orElseThrow() != secondTeam.orElseThrow();
+        if (classFramework != null) {
+            return classFramework.teams().areEnemies(
+                    first.getUniqueId(), second.getUniqueId());
         }
         return (isOnTeam(first, RED_TEAM) && isOnTeam(second, BLUE_TEAM))
                 || (isOnTeam(first, BLUE_TEAM) && isOnTeam(second, RED_TEAM));
@@ -4573,11 +4721,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                         == GameLifecycleState.RUNNING)
                 .filter(game -> game.rejoins()
                         .find(playerId).isPresent());
-        if (phaseBossBar != null
-                && roundState() == RoundState.RUNNING
-                && rejoinGame.isEmpty()) {
-            phaseBossBar.addPlayer(player);
-        }
         Optional<GameInstance> hostedLobby = gameInstances
                 .findByPlayer(playerId)
                 .filter(game -> game.category()
@@ -4620,6 +4763,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                             PlayerContext.ACTIVE_GAME,
                             publicGame.id()));
         }
+        gameInstances.findByPlayer(playerId)
+                .ifPresent(this::reconcileGameBars);
         updateSidebar();
     }
 
@@ -4639,33 +4784,17 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                         == GameLifecycleState.RUNNING);
         Optional<TeamId> activeTeam = activeGame
                 .flatMap(game -> game.teams().teamOf(playerId));
-        boolean alreadyReserved = activeTeam.isPresent()
-                && activeGame.orElseThrow().rejoins()
-                .find(playerId).isPresent();
-        boolean savedRejoin = alreadyReserved;
-        if (activeTeam.isPresent() && !alreadyReserved) {
-            try {
-                ClassId classId = activeClasses.getOrDefault(
-                        playerId, getSelectedClass(player));
-                GameInstance game = activeGame.orElseThrow();
-                game.rejoins().save(new GameRejoinSession(
-                        playerId,
-                        game.id(),
-                        activeTeam.orElseThrow(),
-                        classId,
-                        PlayerStateSnapshot.capture(player),
-                        Instant.now()));
-                savedRejoin = true;
-            } catch (RuntimeException failure) {
-                getLogger().log(
-                        Level.SEVERE,
-                        "Could not save rejoin state for " + playerId,
-                        failure);
-            }
-        }
+        boolean savedRejoin = activeGame
+                .map(game -> reserveRejoin(player, game))
+                .orElse(false);
         if (classFramework != null) {
             classFramework.players().deactivate(
                     playerId, UnequipReason.DISCONNECT);
+        }
+        clearMatchPlayerState(player);
+        removePlayerFromBars(player);
+        if (classPortals != null) {
+            classPortals.clearPlayer(playerId);
         }
         publicJoins.cancel(playerId);
         publicVoting.leave(playerId);
@@ -4727,10 +4856,38 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     @EventHandler
+    public void onPlayerChangedWorld(
+            PlayerChangedWorldEvent event
+    ) {
+        Player player = event.getPlayer();
+        GameInstance game = gameInstances.findByPlayer(
+                player.getUniqueId()).orElse(null);
+        if (game != null
+                && approvedGameWorld(game, player.getWorld())) {
+            reconcileGameBars(game);
+        } else {
+            removePlayerFromBars(player);
+        }
+        if (isInLobbyWorld(player)
+                && classFramework != null
+                && classFramework.players().active(
+                player.getUniqueId()).isPresent()) {
+            classFramework.players().deactivate(
+                    player.getUniqueId(),
+                    UnequipReason.ROUND_END);
+            clearMatchPlayerState(player);
+        }
+    }
+
+    @EventHandler
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player victim = event.getPlayer();
         if (classFramework != null) {
             classFramework.players().deactivate(victim.getUniqueId(), UnequipReason.DEATH);
+        }
+        clearMatchPlayerState(victim);
+        if (classPortals != null) {
+            classPortals.clearPlayer(victim.getUniqueId());
         }
 
         Optional<GameInstance> activeGame = gameInstances
@@ -4808,7 +4965,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             giveExperience(killer, reward, bowKill ? "Bow kill" : "Kill");
             playKillCosmetics(killer, victim);
             if (game.category() == GameCategory.PUBLIC) {
-                Bukkit.broadcast(getKillMessage(killer, victim));
+                sendPublicMessage(getKillMessage(killer, victim));
             } else {
                 Component killMessage = getKillMessage(killer, victim);
                 forEachHostedPlayer(
@@ -4839,11 +4996,13 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         if (killer != null) {
             ItemStack reward = randomBossLoot();
             killer.getInventory().addItem(reward);
-            Bukkit.broadcast(Component.text(killer.getName(), getPlayerTeamColor(killer))
+            sendPublicMessage(Component.text(killer.getName(), getPlayerTeamColor(killer))
                     .append(Component.text(" defeated the Fairy Warlord and received ", NamedTextColor.GRAY))
                     .append(getItemDisplayName(reward)));
         } else {
-            Bukkit.broadcast(Component.text("The Fairy Warlord was defeated.", NamedTextColor.LIGHT_PURPLE));
+            sendPublicMessage(Component.text(
+                    "The Fairy Warlord was defeated.",
+                    NamedTextColor.LIGHT_PURPLE));
         }
 
         bossSpawnSeconds = gameplaySettings.bossSpawnIntervalSeconds();
@@ -4909,6 +5068,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 spawnProtection.grant(
                         player.getUniqueId(),
                         publicRoutingSettings.spawnProtection());
+                reconcileGameBars(runningGame.orElseThrow());
             });
         } else {
             Bukkit.getScheduler().runTask(this, () -> giveLobbyItems(player));
@@ -5111,17 +5271,30 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
 
-        if (roundState() == RoundState.RUNNING
-                && classPortals != null
-                && classPortals.awaitingSelection(player.getUniqueId())) {
+        Optional<GameInstance> portalGame = classPortals == null
+                ? Optional.empty()
+                : classPortals.pendingGame(player.getUniqueId())
+                .flatMap(gameInstances::find)
+                .filter(game -> game.lifecycle()
+                        == GameLifecycleState.RUNNING);
+        if (portalGame.isPresent()) {
+            GameInstance game = portalGame.orElseThrow();
             classPortals.consumeSelection(player.getUniqueId());
             PortalClassLoadoutService.Result result = portalClassLoadouts.change(
                     player,
                     classId,
                     getSavedKitLayout(player.getUniqueId(), classId),
                     getTeamArmorColor(player),
-                    anticheatMatchId);
-            selectedClasses.put(player.getUniqueId(), classId);
+                    game.displayId());
+            if (game.category() == GameCategory.HOSTED) {
+                game.kitRules().select(
+                        player.getUniqueId(),
+                        classId,
+                        getFrameworkClassAccess(player.getUniqueId())
+                                .canUse(metadata));
+            } else {
+                selectedClasses.put(player.getUniqueId(), classId);
+            }
             if (result != PortalClassLoadoutService.Result.SAME_CLASS) {
                 activeClasses.put(player.getUniqueId(), classId);
                 classFramework.nexusCompass().prepare(player);
@@ -6627,7 +6800,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 publicGame, player.getUniqueId(), damage, hp == 0);
         giveExperience(player, gameplaySettings.nexusDamageXp(), "Nexus damage");
         player.sendActionBar(damageMessage);
-        Bukkit.broadcast(damageMessage);
+        sendPublicMessage(damageMessage);
         updatePublicGameSidebar();
 
         if (hp == 0) {
@@ -6643,7 +6816,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                                         .isPresent()));
             }
             setNexusBlock(nexus, gameplaySettings.destroyedNexusMaterial());
-            Bukkit.broadcast(Component.text(name + " Nexus has been destroyed!", color));
+            sendPublicMessage(Component.text(
+                    name + " Nexus has been destroyed!", color));
             endGame(nexus == NexusTeam.RED ? NexusTeam.BLUE : NexusTeam.RED);
         }
     }
@@ -6848,6 +7022,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         World arena = gameProvisioner.provision(candidate);
         try {
             publicGame = candidate;
+            captureGameWorldBaseline(candidate.id(), arena);
             mapSettings = mapSettings.inActiveWorld(worldId);
             applyMapFeatures(sourceMapFeatures);
             configureWorldRules(arena, gameplaySettings.arenaWeatherCycle());
@@ -6857,6 +7032,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         } catch (RuntimeException failure) {
             publicGame = null;
             try {
+                restoreGameWorldBaselines(candidate.id());
                 gameProvisioner.destroy(candidate.id());
             } catch (RuntimeException cleanupFailure) {
                 failure.addSuppressed(cleanupFailure);
@@ -6870,6 +7046,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
         UUID completedGameId = publicGame.id();
+        if (classPortals != null) {
+            classPortals.unregister(completedGameId);
+        }
         if (abandonment != null) {
             abandonment.cancel(completedGameId);
         }
@@ -6886,6 +7065,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             }
             publicGame.transitionTo(GameLifecycleState.ENDED, now);
         }
+        restoreGameWorldBaselines(completedGameId);
         gameProvisioner.destroy(completedGameId);
         publicGame = null;
         if (runtimeInitialized) {
@@ -6933,9 +7113,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         cancelPhaseProgression();
         cancelCountdown(false);
         cancelEndGameCountdown();
-        if (classFramework != null) {
-            classFramework.endRound();
-        }
+        cleanupGameClassRuntimes(
+                publicGame, UnequipReason.ROUND_END);
         if (rankMatches != null) {
             rankMatches.abortMatch();
         }
@@ -6948,7 +7127,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             resetNexuses();
         }
         anticheatMatchId = "waiting";
-        Bukkit.broadcast(Component.text(
+        sendPublicMessage(Component.text(
                 abandonedDisplayId
                         + " was abandoned after remaining empty.",
                 NamedTextColor.YELLOW));
@@ -7109,8 +7288,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     winningTeam,
                     endedAt,
                     playerId -> Optional.ofNullable(Bukkit.getPlayer(playerId))
-                            .filter(player -> isOnArenaTeam(player)
-                                    && isArenaWorld(player.getLocation()))
+                            .filter(player -> visibleMatchParticipant(
+                                    publicGame, playerId))
                             .isPresent());
             for (UUID playerId :
                     publicGame.teams().assignments().keySet()) {
@@ -7124,15 +7303,22 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         statistics.complete(publicGame, winningTeam, endedAt);
         String winnerName = winner == NexusTeam.RED ? "Red" : "Blue";
         NamedTextColor winnerColor = winner == NexusTeam.RED ? NamedTextColor.RED : NamedTextColor.BLUE;
-        Bukkit.broadcast(Component.text(winnerName + " Team wins!", winnerColor));
-        showTitleToAll(Component.text(winnerName + " Team Wins", winnerColor),
-                Component.text("Game closing in 30 seconds...", NamedTextColor.GRAY));
-        String winnerTeam = winner == NexusTeam.RED ? RED_TEAM : BLUE_TEAM;
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (isOnTeam(player, winnerTeam)) {
+        forEachGamePlayer(publicGame, player -> {
+            player.sendMessage(Component.text(
+                    winnerName + " Team wins!", winnerColor));
+            player.showTitle(Title.title(
+                    Component.text(
+                            winnerName + " Team Wins",
+                            winnerColor),
+                    Component.text(
+                            "Game closing in 30 seconds...",
+                            NamedTextColor.GRAY)));
+            if (publicGame.teams().teamOf(
+                    player.getUniqueId())
+                    .filter(winningTeam::equals).isPresent()) {
                 giveExperience(player, gameplaySettings.winXp(), "Win");
             }
-        }
+        });
         savePlayerData();
 
         startEndGameCountdown();
@@ -7142,9 +7328,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         cancelEndGameCountdown();
         endGameBossBar = Bukkit.createBossBar("Game Closing in 30 seconds", BarColor.RED, BarStyle.SOLID);
         endGameBossBar.setProgress(1.0D);
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            endGameBossBar.addPlayer(player);
-        }
+        reconcileGameBar(
+                publicGame, END_BAR_ID, endGameBossBar);
 
         final int[] secondsLeft = { 30 };
         endGameCountdownTask = trackGameTask(Bukkit.getScheduler().runTaskTimer(this, () -> {
@@ -7152,9 +7337,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 return;
             }
 
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                endGameBossBar.addPlayer(player);
-            }
+            reconcileGameBar(
+                    publicGame, END_BAR_ID, endGameBossBar);
 
             endGameBossBar.setTitle("Game Closing in " + secondsLeft[0] + " seconds");
             endGameBossBar.setProgress(Math.max(0.0D, Math.min(1.0D, secondsLeft[0] / 30.0D)));
@@ -7171,10 +7355,18 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private void finishEndGameCleanup() {
         cancelEndGameCountdown();
         cancelPhaseProgression();
-        if (classFramework != null) {
-            classFramework.endRound();
-        }
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        cleanupGameClassRuntimes(
+                publicGame, UnequipReason.ROUND_END);
+        Set<UUID> publicPlayers = new HashSet<>(
+                publicGame.participants());
+        publicPlayers.addAll(publicGame.spectators());
+        for (UUID playerId : publicPlayers) {
+            Player player = Bukkit.getPlayer(playerId);
+            if (player == null || !player.isOnline()) {
+                continue;
+            }
+            clearMatchPlayerState(player);
+            removePlayerFromBars(player);
             removeFromTeams(player);
             spawnProtection.revoke(player.getUniqueId());
             playerRoutes.transition(
@@ -7207,6 +7399,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             endGameBossBar.removeAll();
             endGameBossBar = null;
         }
+        if (publicGame != null) {
+            publicGame.barViewers().clear(END_BAR_ID);
+        }
     }
 
     private void endRoundToLobby(boolean announce) {
@@ -7219,15 +7414,26 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             rankMatches.abortMatch();
         }
         cancelPhaseProgression();
-        if (classFramework != null) {
-            classFramework.endRound();
-        }
+        cleanupGameClassRuntimes(
+                publicGame, UnequipReason.ROUND_END);
         cancelCountdown(false);
         if (announce) {
-            Bukkit.broadcast(Component.text("Game ended. Returning everyone to lobby.", NamedTextColor.YELLOW));
+            forEachGamePlayer(publicGame, player ->
+                    player.sendMessage(Component.text(
+                            "Game ended. Returning everyone to lobby.",
+                            NamedTextColor.YELLOW)));
         }
 
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        Set<UUID> endingPlayers = new HashSet<>(
+                publicGame.participants());
+        endingPlayers.addAll(publicGame.spectators());
+        for (UUID playerId : endingPlayers) {
+            Player player = Bukkit.getPlayer(playerId);
+            if (player == null || !player.isOnline()) {
+                continue;
+            }
+            clearMatchPlayerState(player);
+            removePlayerFromBars(player);
             removeFromTeams(player);
             spawnProtection.revoke(player.getUniqueId());
             playerRoutes.transition(
@@ -7247,6 +7453,23 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         updateSidebar();
     }
 
+    private void forEachGamePlayer(
+            GameInstance game,
+            java.util.function.Consumer<Player> action
+    ) {
+        if (game == null) {
+            return;
+        }
+        Set<UUID> playerIds = new HashSet<>(
+                game.participants());
+        playerIds.addAll(game.spectators());
+        playerIds.stream()
+                .map(Bukkit::getPlayer)
+                .filter(Objects::nonNull)
+                .filter(Player::isOnline)
+                .forEach(action);
+    }
+
     private void checkStartCondition() {
         if (roundState() != RoundState.WAITING) {
             return;
@@ -7260,8 +7483,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private void startCountdown() {
         transitionPublicGame(GameLifecycleState.COUNTDOWN);
         countdownSeconds = 5;
-        Bukkit.broadcast(Component.text("Both teams ready. Starting in 5 seconds...", NamedTextColor.GREEN));
-        showTitleToAll(Component.text("Both Teams Ready", NamedTextColor.GREEN),
+        sendPublicMessage(Component.text(
+                "Both teams ready. Starting in 5 seconds...",
+                NamedTextColor.GREEN));
+        showTitleToPublic(Component.text("Both Teams Ready", NamedTextColor.GREEN),
                 Component.text("Starting soon...", NamedTextColor.YELLOW));
         updateSidebar();
         countdownTask = trackGameTask(Bukkit.getScheduler().runTaskTimer(this, () -> {
@@ -7270,7 +7495,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             }
 
             if (countdownSeconds > 0) {
-                Bukkit.broadcast(Component.text("Starting in " + countdownSeconds + "...", NamedTextColor.YELLOW));
+                sendPublicMessage(Component.text(
+                        "Starting in " + countdownSeconds + "...",
+                        NamedTextColor.YELLOW));
                 updateSidebar();
                 countdownSeconds--;
                 return;
@@ -7291,7 +7518,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
         cancelCountdown(false);
         transitionPublicGame(GameLifecycleState.LOBBY);
-        Bukkit.broadcast(Component.text("Start cancelled. Waiting for both teams.", NamedTextColor.YELLOW));
+        sendPublicMessage(Component.text(
+                "Start cancelled. Waiting for both teams.",
+                NamedTextColor.YELLOW));
         return false;
     }
 
@@ -7313,10 +7542,13 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         if (rankMatches != null
                 && publicGame.rewardPolicy().awardsRankXp()) {
             Map<UUID, TeamId> participants = new HashMap<>();
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                getFrameworkTeam(player.getUniqueId()).ifPresent(
-                        team -> participants.put(player.getUniqueId(), team));
-            }
+            publicGame.participants().forEach(playerId -> {
+                Player player = Bukkit.getPlayer(playerId);
+                if (player != null && player.isOnline()) {
+                    publicGame.teams().teamOf(playerId).ifPresent(
+                            team -> participants.put(playerId, team));
+                }
+            });
             rankMatches.startMatch(
                     anticheatMatchId, participants, rankSettings, Instant.now());
         }
@@ -7340,35 +7572,34 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
 
         publicJoins.markCurrentParticipants(publicGame);
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (isOnTeam(player, RED_TEAM)) {
-                teleport(player, redSpawn());
-                applyKit(player);
-                playerRoutes.transition(
-                        player.getUniqueId(),
-                        PlayerRoute.targeted(
-                                PlayerContext.ACTIVE_GAME,
-                                publicGame.id()));
-                spawnProtection.grant(
-                        player.getUniqueId(),
-                        publicRoutingSettings.spawnProtection());
-            } else if (isOnTeam(player, BLUE_TEAM)) {
-                teleport(player, blueSpawn());
-                applyKit(player);
-                playerRoutes.transition(
-                        player.getUniqueId(),
-                        PlayerRoute.targeted(
-                                PlayerContext.ACTIVE_GAME,
-                                publicGame.id()));
-                spawnProtection.grant(
-                        player.getUniqueId(),
-                        publicRoutingSettings.spawnProtection());
+        for (UUID playerId : publicGame.participants()) {
+            Player player = Bukkit.getPlayer(playerId);
+            if (player == null || !player.isOnline()) {
+                continue;
             }
+            TeamId team = publicGame.teams().teamOf(playerId)
+                    .orElse(null);
+            if (team == null) {
+                continue;
+            }
+            teleport(player, teamSpawn(team));
+            playerRoutes.transition(
+                    playerId,
+                    PlayerRoute.targeted(
+                            PlayerContext.ACTIVE_GAME,
+                            publicGame.id()));
+            applyKit(player);
+            spawnProtection.grant(
+                    playerId,
+                    publicRoutingSettings.spawnProtection());
         }
         processTeamQueues(publicGame.id());
+        reconcileGameBars(publicGame);
 
-        Bukkit.broadcast(Component.text("Game started on " + selectedMap + "!", NamedTextColor.GREEN));
-        showTitleToAll(Component.text("Game Started", NamedTextColor.GREEN),
+        sendPublicMessage(Component.text(
+                "Game started on " + selectedMap + "!",
+                NamedTextColor.GREEN));
+        showTitleToPublic(Component.text("Game Started", NamedTextColor.GREEN),
                 Component.text(selectedMap + " - Destroy the enemy Nexus!", NamedTextColor.YELLOW));
     }
 
@@ -7377,7 +7608,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         phaseSecondsRemaining = gameplaySettings.phaseDurationSeconds(GamePhase.PHASE_1);
         phaseBossBar = Bukkit.createBossBar(
                 "Phase 1", BarColor.YELLOW, BarStyle.SOLID);
-        Bukkit.getOnlinePlayers().forEach(phaseBossBar::addPlayer);
+        reconcileGameBar(
+                publicGame, PHASE_BAR_ID, phaseBossBar);
         updatePhaseBossBar();
         phaseTask = trackGameTask(Bukkit.getScheduler().runTaskTimer(this, () -> {
             if (roundState() != RoundState.RUNNING) {
@@ -7391,9 +7623,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
             GamePhase phase = classFramework.phases().advance()
                     .orElse(GamePhase.PHASE_5);
-            Bukkit.broadcast(Component.text(
-                    "Phase " + phase.number() + " has begun!", NamedTextColor.GOLD));
-            showTitleToAll(
+            sendPublicMessage(Component.text(
+                    "Phase " + phase.number() + " has begun!",
+                    NamedTextColor.GOLD));
+            showTitleToPublic(
                     Component.text("Phase " + phase.number(), NamedTextColor.GOLD),
                     Component.text(phaseAnnouncement(phase), NamedTextColor.YELLOW));
             if (bossLifecycle != null) {
@@ -7405,7 +7638,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 restorePhaseLockedDiamonds();
                 if (publicVoting.openAtPhaseThree(
                         publicGame, phase)) {
-                    Bukkit.broadcast(Component.text(
+                    sendPublicMessage(Component.text(
                             "Voting for the next Public game is now open. Use /games to join.",
                             NamedTextColor.GREEN));
                 }
@@ -7444,6 +7677,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             phaseBossBar.removeAll();
             phaseBossBar = null;
         }
+        if (publicGame != null) {
+            publicGame.barViewers().clear(PHASE_BAR_ID);
+        }
     }
 
     private void updatePhaseBossBar() {
@@ -7455,6 +7691,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             phaseBossBar.setTitle("Phase 5 • Final Phase");
             phaseBossBar.setProgress(1.0D);
             phaseBossBar.setColor(BarColor.RED);
+            reconcileGameBar(
+                    publicGame, PHASE_BAR_ID, phaseBossBar);
             return;
         }
         int seconds = Math.max(0, phaseSecondsRemaining);
@@ -7463,6 +7701,105 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         phaseBossBar.setProgress(Math.max(0.0D, Math.min(
                 1.0D, seconds / (double) gameplaySettings.phaseDurationSeconds(phase))));
         phaseBossBar.setColor(phase.number() >= 3 ? BarColor.PURPLE : BarColor.YELLOW);
+        reconcileGameBar(
+                publicGame, PHASE_BAR_ID, phaseBossBar);
+    }
+
+    private List<Player> eligibleBarPlayers(GameInstance game) {
+        return eligibleBarPlayers(game, false);
+    }
+
+    private List<Player> eligibleBarPlayers(
+            GameInstance game,
+            boolean allowEnding
+    ) {
+        if (game == null) {
+            return List.of();
+        }
+        Set<UUID> members = new HashSet<>(game.participants());
+        members.addAll(game.spectators());
+        return members.stream()
+                .filter(playerId ->
+                        eligibleBarViewer(game, playerId, allowEnding))
+                .map(Bukkit::getPlayer)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    private void reconcileGameBar(
+            GameInstance game,
+            String barId,
+            BossBar bar
+    ) {
+        if (game == null || bar == null) {
+            return;
+        }
+        List<Player> eligible = eligibleBarPlayers(
+                game, END_BAR_ID.equals(barId));
+        Set<UUID> eligibleIds = eligible.stream()
+                .map(Player::getUniqueId)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        List.copyOf(bar.getPlayers()).stream()
+                .filter(player -> !eligibleIds.contains(
+                        player.getUniqueId()))
+                .forEach(bar::removePlayer);
+        eligible.forEach(bar::addPlayer);
+        game.barViewers().replace(barId, eligibleIds);
+    }
+
+    private void reconcileGameBars(GameInstance game) {
+        if (game == null) {
+            return;
+        }
+        if (game.category() == GameCategory.PUBLIC) {
+            reconcileGameBar(
+                    game, PHASE_BAR_ID, phaseBossBar);
+            reconcileGameBar(
+                    game, END_BAR_ID, endGameBossBar);
+            reconcileGameBar(
+                    game, BOSS_BAR_ID, nexusBossBar);
+            if (bossLifecycle != null) {
+                bossLifecycle.reconcileBossBarViewers();
+            }
+            return;
+        }
+        reconcileGameBar(
+                game,
+                PHASE_BAR_ID,
+                hostedPhaseBossBars.get(game.id()));
+    }
+
+    private List<Player> eligiblePublicBossBarPlayers() {
+        List<Player> eligible = eligibleBarPlayers(publicGame);
+        if (publicGame != null) {
+            publicGame.barViewers().replace(
+                    BOSS_BAR_ID,
+                    eligible.stream()
+                            .map(Player::getUniqueId)
+                            .collect(java.util.stream.Collectors
+                                    .toUnmodifiableSet()));
+        }
+        return eligible;
+    }
+
+    private void removePlayerFromBars(Player player) {
+        UUID playerId = player.getUniqueId();
+        if (phaseBossBar != null) {
+            phaseBossBar.removePlayer(player);
+        }
+        if (endGameBossBar != null) {
+            endGameBossBar.removePlayer(player);
+        }
+        if (nexusBossBar != null) {
+            nexusBossBar.removePlayer(player);
+        }
+        hostedPhaseBossBars.values().forEach(
+                bar -> bar.removePlayer(player));
+        gameInstances.games().forEach(game ->
+                game.barViewers().remove(playerId));
+        if (bossLifecycle != null) {
+            bossLifecycle.removeViewer(player);
+        }
     }
 
     private void suppressDiamonds(Chunk chunk) {
@@ -7639,7 +7976,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         activeBossId = zombie.getUniqueId();
         activateBossPortal();
         showNexusBossBar(zombie);
-        Bukkit.broadcast(Component.text("The Fairy Warlord has spawned!", NamedTextColor.LIGHT_PURPLE));
+        sendPublicMessage(Component.text(
+                "The Fairy Warlord has spawned!",
+                NamedTextColor.LIGHT_PURPLE));
     }
 
     private Entity findActiveNexusBoss() {
@@ -7700,9 +8039,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             nexusBossBar = Bukkit.createBossBar("Fairy Warlord", BarColor.PURPLE, BarStyle.SEGMENTED_20);
         }
 
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            nexusBossBar.addPlayer(player);
-        }
+        reconcileGameBar(
+                publicGame, BOSS_BAR_ID, nexusBossBar);
         updateNexusBossBar(boss);
     }
 
@@ -7722,15 +8060,17 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         nexusBossBar.setTitle("Fairy Warlord " + (int) Math.ceil(health) + "/" + (int) Math.ceil(max));
         nexusBossBar.setProgress(max <= 0.0D ? 0.0D : Math.max(0.0D, Math.min(1.0D, health / max)));
 
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            nexusBossBar.addPlayer(player);
-        }
+        reconcileGameBar(
+                publicGame, BOSS_BAR_ID, nexusBossBar);
     }
 
     private void hideNexusBossBar() {
         if (nexusBossBar != null) {
             nexusBossBar.removeAll();
             nexusBossBar = null;
+        }
+        if (publicGame != null) {
+            publicGame.barViewers().clear(BOSS_BAR_ID);
         }
     }
 
@@ -8189,61 +8529,74 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         };
     }
 
-    private void copyPluginTeams(Scoreboard scoreboard) {
-        Team red = scoreboard.getTeam(RED_TEAM);
-        if (red == null) {
-            red = scoreboard.registerNewTeam(RED_TEAM);
+    private void copyPluginTeams(
+            Player viewer,
+            Scoreboard scoreboard
+    ) {
+        scoreboard.getTeams().stream()
+                .filter(team -> team.getName().startsWith("anni_t_")
+                        || team.getName().equals(RED_TEAM)
+                        || team.getName().equals(BLUE_TEAM)
+                        || team.getName().equals(
+                        scoreboardTeamName(TeamId.GREEN))
+                        || team.getName().equals(
+                        scoreboardTeamName(TeamId.YELLOW)))
+                .forEach(team -> List.copyOf(team.getEntries())
+                        .forEach(team::removeEntry));
+        Optional<PlayerRoute> route = playerRoutes.route(
+                viewer.getUniqueId());
+        if (route.isEmpty()
+                || route.orElseThrow().context()
+                == PlayerContext.MAIN_LOBBY) {
+            return;
         }
-        red.displayName(Component.text("Red", NamedTextColor.RED));
-        red.color(NamedTextColor.RED);
-        red.setAllowFriendlyFire(false);
-
-        Team blue = scoreboard.getTeam(BLUE_TEAM);
-        if (blue == null) {
-            blue = scoreboard.registerNewTeam(BLUE_TEAM);
+        GameInstance game = route.orElseThrow().targetId()
+                .flatMap(gameInstances::find)
+                .orElse(null);
+        if (game == null) {
+            return;
         }
-        blue.displayName(Component.text("Blue", NamedTextColor.BLUE));
-        blue.color(NamedTextColor.BLUE);
-        blue.setAllowFriendlyFire(false);
-
-        String yellowId = scoreboardTeamName(TeamId.YELLOW);
-        Team yellow = scoreboard.getTeam(yellowId);
-        if (yellow == null) {
-            yellow = scoreboard.registerNewTeam(yellowId);
-        }
-        yellow.displayName(Component.text(
-                "Yellow", NamedTextColor.YELLOW));
-        yellow.color(NamedTextColor.YELLOW);
-        yellow.setAllowFriendlyFire(false);
-
-        String greenId = scoreboardTeamName(TeamId.GREEN);
-        Team green = scoreboard.getTeam(greenId);
-        if (green == null) {
-            green = scoreboard.registerNewTeam(greenId);
-        }
-        green.displayName(Component.text(
-                "Green", NamedTextColor.GREEN));
-        green.color(NamedTextColor.GREEN);
-        green.setAllowFriendlyFire(false);
-
-        red.getEntries().forEach(red::removeEntry);
-        blue.getEntries().forEach(blue::removeEntry);
-        yellow.getEntries().forEach(yellow::removeEntry);
-        green.getEntries().forEach(green::removeEntry);
-
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (isOnTeam(player, RED_TEAM)) {
-                red.addEntry(player.getName());
-            } else if (isOnTeam(player, BLUE_TEAM)) {
-                blue.addEntry(player.getName());
-            } else if (isOnTeam(
-                    player, scoreboardTeamName(TeamId.YELLOW))) {
-                yellow.addEntry(player.getName());
-            } else if (isOnTeam(
-                    player, scoreboardTeamName(TeamId.GREEN))) {
-                green.addEntry(player.getName());
+        Map<TeamId, Team> teams = new EnumMap<>(TeamId.class);
+        for (TeamId teamId :
+                game.teams().configuredTeams()) {
+            String id = instanceScoreboardTeamName(
+                    game.id(), teamId);
+            Team team = scoreboard.getTeam(id);
+            if (team == null) {
+                team = scoreboard.registerNewTeam(id);
             }
+            team.displayName(Component.text(
+                    displayTeamName(teamId),
+                    teamColor(teamId)));
+            team.color(teamColor(teamId));
+            team.setAllowFriendlyFire(false);
+            teams.put(teamId, team);
         }
+        game.teams().assignments().forEach((playerId, teamId) -> {
+            Player member = Bukkit.getPlayer(playerId);
+            Team team = teams.get(teamId);
+            if (member != null && member.isOnline()
+                    && team != null) {
+                team.addEntry(member.getName());
+            }
+        });
+    }
+
+    static String instanceScoreboardTeamName(
+            UUID gameId,
+            TeamId team
+    ) {
+        String gamePart = Objects.requireNonNull(
+                gameId, "gameId").toString()
+                .replace("-", "")
+                .substring(0, 7);
+        String teamPart = switch (Objects.requireNonNull(team, "team")) {
+            case RED -> "r";
+            case BLUE -> "b";
+            case GREEN -> "g";
+            case YELLOW -> "y";
+        };
+        return "anni_t_" + gamePart + "_" + teamPart;
     }
 
     private boolean shouldShowNexusSidebar(Player player) {
@@ -8574,11 +8927,27 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 Locale.ROOT, "%d:%02d", safeSeconds / 60, safeSeconds % 60);
     }
 
-    private void showTitleToAll(Component title, Component subtitle) {
-        Title message = Title.title(title, subtitle);
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            player.showTitle(message);
+    private void sendPublicMessage(Component message) {
+        if (publicGame == null) {
+            return;
         }
+        publicGame.participants().stream()
+                .map(Bukkit::getPlayer)
+                .filter(Objects::nonNull)
+                .filter(Player::isOnline)
+                .forEach(player -> player.sendMessage(message));
+    }
+
+    private void showTitleToPublic(Component title, Component subtitle) {
+        if (publicGame == null) {
+            return;
+        }
+        Title message = Title.title(title, subtitle);
+        publicGame.participants().stream()
+                .map(Bukkit::getPlayer)
+                .filter(Objects::nonNull)
+                .filter(Player::isOnline)
+                .forEach(player -> player.showTitle(message));
     }
 
     private void setNexusBlock(NexusTeam nexus, Material material) {
@@ -8706,14 +9075,75 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private void resetNonGamePlayerState(Player player) {
+        clearMatchPlayerState(player);
+        arenaExpSnapshots.remove(player.getUniqueId());
+        clearExperienceBar(player);
+        player.setFoodLevel(20);
+        player.setSaturation(20.0f);
+    }
+
+    private void clearMatchPlayerState(Player player) {
+        if (playerMatchCleanup != null) {
+            playerMatchCleanup.clear(player);
+            return;
+        }
         for (PotionEffect effect : player.getActivePotionEffects()) {
             player.removePotionEffect(effect.getType());
         }
-        arenaExpSnapshots.remove(player.getUniqueId());
-        clearExperienceBar(player);
+        player.setFlying(false);
+        player.setAllowFlight(false);
+        player.setFlySpeed(0.1F);
+        player.setWalkSpeed(0.2F);
+        player.setVelocity(new Vector());
+        player.setFallDistance(0.0F);
         player.setFireTicks(0);
-        player.setFoodLevel(20);
-        player.setSaturation(20.0f);
+        player.setFreezeTicks(0);
+        player.sendActionBar(Component.empty());
+    }
+
+    private void clearClassTransitionState(Player player) {
+        if (playerMatchCleanup != null) {
+            playerMatchCleanup.clear(player, false);
+            return;
+        }
+        player.setFlying(false);
+        player.setAllowFlight(false);
+        player.setFlySpeed(0.1F);
+        player.setWalkSpeed(0.2F);
+        player.setVelocity(new Vector());
+        player.setFallDistance(0.0F);
+        player.setFireTicks(0);
+        player.setFreezeTicks(0);
+        player.sendActionBar(Component.empty());
+    }
+
+    private void cleanupGameClassRuntimes(
+            GameInstance game,
+            UnequipReason reason
+    ) {
+        if (game == null || classFramework == null) {
+            return;
+        }
+        Set<UUID> players = new HashSet<>(
+                game.participants());
+        players.addAll(game.spectators());
+        for (UUID playerId : players) {
+            try {
+                classFramework.players().deactivate(
+                        playerId, reason);
+            } catch (RuntimeException failure) {
+                getLogger().log(
+                        Level.SEVERE,
+                        "Could not clean class runtime for "
+                                + playerId + " in "
+                                + game.displayId(),
+                        failure);
+            }
+            Player online = Bukkit.getPlayer(playerId);
+            if (online != null && online.isOnline()) {
+                clearMatchPlayerState(online);
+            }
+        }
     }
 
     private void joinVotingLobby(Player player) {
@@ -9133,6 +9563,96 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         return Optional.empty();
     }
 
+    private TeamService instanceAwareTeamService() {
+        return new InstanceTeamService(
+                gameInstances,
+                this::getFrameworkTeam,
+                this::activeParticipant);
+    }
+
+    private boolean activeParticipant(
+            GameInstance game,
+            UUID playerId
+    ) {
+        return game.lifecycle() == GameLifecycleState.RUNNING
+                && visibleMatchParticipant(game, playerId);
+    }
+
+    private boolean eligibleBarViewer(
+            GameInstance game,
+            UUID playerId,
+            boolean allowEnding
+    ) {
+        boolean lifecycleEligible = game.lifecycle()
+                == GameLifecycleState.RUNNING
+                || allowEnding && game.lifecycle()
+                == GameLifecycleState.ENDING;
+        if (!lifecycleEligible
+                || game.rejoins().find(playerId).isPresent()) {
+            return false;
+        }
+        boolean participant = game.participants().contains(playerId);
+        boolean spectator = game.spectators().contains(playerId);
+        if (!participant && !spectator) {
+            return false;
+        }
+        Player player = Bukkit.getPlayer(playerId);
+        if (player == null || !player.isOnline()) {
+            return false;
+        }
+        PlayerContext requiredContext = spectator
+                || player.getGameMode() == GameMode.SPECTATOR
+                ? PlayerContext.SPECTATING
+                : PlayerContext.ACTIVE_GAME;
+        return playerRoutes.route(playerId)
+                .filter(route -> route.context() == requiredContext)
+                .flatMap(PlayerRoute::targetId)
+                .filter(game.id()::equals)
+                .isPresent()
+                && approvedGameWorld(game, player.getWorld());
+    }
+
+    private boolean visibleMatchParticipant(
+            GameInstance game,
+            UUID playerId
+    ) {
+        if (!game.participants().contains(playerId)
+                || game.spectators().contains(playerId)
+                || game.rejoins().find(playerId).isPresent()) {
+            return false;
+        }
+        Player player = Bukkit.getPlayer(playerId);
+        if (player == null || !player.isOnline()
+                || player.getGameMode() == GameMode.SPECTATOR) {
+            return false;
+        }
+        return playerRoutes.route(playerId)
+                .filter(route -> route.context()
+                        == PlayerContext.ACTIVE_GAME)
+                .flatMap(PlayerRoute::targetId)
+                .filter(game.id()::equals)
+                .isPresent()
+                && approvedGameWorld(game, player.getWorld());
+    }
+
+    private boolean approvedGameWorld(
+            GameInstance game,
+            World world
+    ) {
+        if (world == null) {
+            return false;
+        }
+        String worldName = world.getName();
+        if (game.worldId().equals(worldName)
+                || game.bossWorldId()
+                .filter(worldName::equals).isPresent()) {
+            return true;
+        }
+        return game.category() == GameCategory.PUBLIC
+                && bossSystemSettings != null
+                && bossSystemSettings.worldName().equals(worldName);
+    }
+
     private Location lobbySpawn() {
         List<MapPoint> spawns = mapSettings.lobbySpawns();
         MapPoint point = spawns.get(ThreadLocalRandom.current().nextInt(spawns.size()));
@@ -9201,6 +9721,45 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         configureWorldRules(Bukkit.getWorld(mapSettings.votingWorld()), gameplaySettings.lobbyWeatherCycle());
         configureWorldRules(
                 Bukkit.getWorld(mapSettings.activeMap().worldName()), gameplaySettings.arenaWeatherCycle());
+    }
+
+    private void captureGameWorldBaseline(
+            UUID gameId,
+            World world
+    ) {
+        if (world == null) {
+            return;
+        }
+        gameWorldBaselines.computeIfAbsent(
+                        Objects.requireNonNull(gameId, "gameId"),
+                        ignored -> new LinkedHashMap<>())
+                .putIfAbsent(
+                        world.getName(),
+                        GameWorldStateSnapshot.capture(world));
+    }
+
+    private void restoreGameWorldBaselines(UUID gameId) {
+        Map<String, GameWorldStateSnapshot> baselines =
+                gameWorldBaselines.remove(Objects.requireNonNull(
+                        gameId, "gameId"));
+        if (baselines == null) {
+            return;
+        }
+        baselines.forEach((worldName, baseline) -> {
+            World world = Bukkit.getWorld(worldName);
+            if (world == null) {
+                return;
+            }
+            try {
+                baseline.restore(world);
+            } catch (RuntimeException failure) {
+                getLogger().log(
+                        Level.WARNING,
+                        "Could not restore environment baseline for "
+                                + worldName,
+                        failure);
+            }
+        });
     }
 
     private void configureWorldRules(World world, boolean allowWeatherCycle) {
@@ -9546,7 +10105,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 spawnProtection.grant(
                         playerId,
                         publicRoutingSettings.spawnProtection());
-                bar.addPlayer(player);
                 player.showTitle(Title.title(
                         Component.text(
                                 "Hosted Game", NamedTextColor.GOLD),
@@ -9554,6 +10112,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                                 map.displayName() + " \u2022 Phase 1",
                                 NamedTextColor.YELLOW)));
             }
+            reconcileGameBar(
+                    game, PHASE_BAR_ID, bar);
             updateHostedPhaseBossBar(
                     game, GamePhase.PHASE_1,
                     gameplaySettings.phaseDurationSeconds(
@@ -9575,6 +10135,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             if (bar != null) {
                 bar.removeAll();
             }
+            game.barViewers().clear(PHASE_BAR_ID);
             restoreHostedDiamonds(game);
             for (UUID playerId : game.participants()) {
                 classFramework.players().deactivate(
@@ -9584,6 +10145,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 if (player == null || !player.isOnline()) {
                     continue;
                 }
+                clearMatchPlayerState(player);
+                removePlayerFromBars(player);
                 if (!enterHostedLobby(player, game)) {
                     resetNonGamePlayerState(player);
                     clearInventory(player);
@@ -9736,6 +10299,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             if (bar != null) {
                 bar.removeAll();
             }
+            game.barViewers().clear(PHASE_BAR_ID);
             hostedPhaseLockedDiamonds.remove(game.id());
             respawningOres.keySet().removeIf(location ->
                     location.getWorld() != null
@@ -9751,6 +10315,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 }
                 classFramework.players().deactivate(
                         playerId, UnequipReason.ROUND_END);
+                clearMatchPlayerState(player);
+                removePlayerFromBars(player);
                 resetNonGamePlayerState(player);
                 clearInventory(player);
                 removeBukkitTeamEntries(player);
@@ -9807,6 +10373,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             bar.setTitle("Hosted Game \u2022 Phase 5 \u2022 Final Phase");
             bar.setProgress(1.0D);
             bar.setColor(BarColor.RED);
+            reconcileGameBar(
+                    game, PHASE_BAR_ID, bar);
             return;
         }
         int total = Math.max(
@@ -9821,6 +10389,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         bar.setColor(
                 phase.number() >= 3
                         ? BarColor.PURPLE : BarColor.YELLOW);
+        reconcileGameBar(
+                game, PHASE_BAR_ID, bar);
     }
 
     private TeamId assignSmallestHostedTeam(

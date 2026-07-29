@@ -15,6 +15,7 @@ import me.jadehypixel.annihilation.team.TeamId;
 
 import java.time.Clock;
 import java.util.EnumSet;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -30,6 +31,7 @@ import java.util.function.Supplier;
  * all mutations lock once the game leaves its lobby lifecycle.</p>
  */
 public final class HostedGameRuleService {
+    private static final int MAXIMUM_TEAM_SIZE_DIFFERENCE = 2;
     private final GameInstanceManager games;
     private final MapTemplateRegistry maps;
     private final Supplier<HostedGameSettings> settings;
@@ -222,9 +224,23 @@ public final class HostedGameRuleService {
             UUID playerId,
             TeamId team
     ) {
-        GameInstance game = editable(hostId, gameId);
+        return assignTeam(hostId, gameId, playerId, team, false);
+    }
+
+    public ChangeResult assignTeam(
+            UUID operatorId,
+            UUID gameId,
+            UUID playerId,
+            TeamId team,
+            boolean administrative
+    ) {
+        GameInstance game = administrative
+                ? mutableHosted(gameId)
+                : editable(operatorId, gameId);
         if (game == null) {
-            return failure(hostId, gameId);
+            return administrative
+                    ? lockedOrUnavailable(gameId)
+                    : failure(operatorId, gameId);
         }
         return assignParticipantTeam(game, playerId, team);
     }
@@ -258,9 +274,30 @@ public final class HostedGameRuleService {
                 .filter(checkedTeam::equals).isPresent()) {
             return ChangeResult.NO_CHANGE;
         }
+        Map<TeamId, Integer> sizes =
+                new java.util.EnumMap<>(game.teams().teamSizes());
+        game.teams().teamOf(checkedPlayer).ifPresent(previous ->
+                sizes.computeIfPresent(previous, (ignored, size) ->
+                        Math.max(0, size - 1)));
+        sizes.merge(checkedTeam, 1, Integer::sum);
+        int smallest = sizes.values().stream()
+                .mapToInt(Integer::intValue)
+                .min()
+                .orElse(0);
+        if (sizes.getOrDefault(checkedTeam, 0)
+                > smallest + MAXIMUM_TEAM_SIZE_DIFFERENCE) {
+            return ChangeResult.TEAM_FULL;
+        }
         games.assignParticipant(
                 game.id(), checkedPlayer, checkedTeam);
         return ChangeResult.UPDATED;
+    }
+
+    private ChangeResult lockedOrUnavailable(UUID gameId) {
+        return games.find(Objects.requireNonNull(gameId, "gameId"))
+                .filter(game -> game.category() == GameCategory.HOSTED)
+                .map(game -> ChangeResult.SETTINGS_LOCKED)
+                .orElse(ChangeResult.GAME_UNAVAILABLE);
     }
 
     public ChangeResult assignCaptain(
@@ -537,6 +574,7 @@ public final class HostedGameRuleService {
         NOT_APPLICABLE,
         NOT_PARTICIPANT,
         INVALID_TEAM,
+        TEAM_FULL,
         INVALID_CAPTAIN,
         NOT_CAPTAIN,
         DUPLICATE_BAN,

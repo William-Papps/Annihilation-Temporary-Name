@@ -65,6 +65,7 @@ public final class GameInstance implements AutoCloseable {
     private final GameModifierSet modifiers;
     private final GameTaskScope tasks;
     private final GameRejoinState rejoins;
+    private final GameBarViewerState barViewers;
     private final Set<UUID> participants = new LinkedHashSet<>();
     private final Map<UUID, TeamId> participantTeamHistory =
             new java.util.LinkedHashMap<>();
@@ -116,6 +117,7 @@ public final class GameInstance implements AutoCloseable {
         allowLateJoining = builder.allowLateJoining;
         tasks = new GameTaskScope();
         rejoins = new GameRejoinState(id);
+        barViewers = new GameBarViewerState();
 
         if (category == GameCategory.PUBLIC) {
             if (hostId != null) {
@@ -233,6 +235,10 @@ public final class GameInstance implements AutoCloseable {
         return rejoins;
     }
 
+    public GameBarViewerState barViewers() {
+        return barViewers;
+    }
+
     public Instant createdAt() {
         return createdAt;
     }
@@ -262,6 +268,7 @@ public final class GameInstance implements AutoCloseable {
         if (checkedNext.terminal()) {
             endedAt = checkedNow;
             rejoins.clear();
+            barViewers.clear();
             tasks.close();
         }
         markUiChanged();
@@ -386,6 +393,7 @@ public final class GameInstance implements AutoCloseable {
                 whitelist.clear();
                 teams.clear();
                 rejoins.clear();
+                barViewers.clear();
             }
         }
     }

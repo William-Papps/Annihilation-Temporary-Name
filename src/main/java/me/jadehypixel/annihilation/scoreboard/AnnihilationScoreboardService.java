@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -43,7 +43,7 @@ public final class AnnihilationScoreboardService implements AutoCloseable {
     private final Function<Player, SidebarView> resolver;
     private final Supplier<ScoreboardSettings> settings;
     private final Supplier<ServerPresentationSettings> presentation;
-    private final Consumer<Scoreboard> teamBinder;
+    private final BiConsumer<Player, Scoreboard> teamBinder;
     private final Map<UUID, Session> sessions = new HashMap<>();
     private final Map<ScoreboardContext, Set<UUID>> contextViewers =
             new EnumMap<>(ScoreboardContext.class);
@@ -56,7 +56,7 @@ public final class AnnihilationScoreboardService implements AutoCloseable {
             Function<Player, SidebarView> resolver,
             Supplier<ScoreboardSettings> settings,
             Supplier<ServerPresentationSettings> presentation,
-            Consumer<Scoreboard> teamBinder
+            BiConsumer<Player, Scoreboard> teamBinder
     ) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.renderer = Objects.requireNonNull(renderer, "renderer");
@@ -96,9 +96,7 @@ public final class AnnihilationScoreboardService implements AutoCloseable {
         SidebarView view = resolver.apply(player);
         Session session = sessions.computeIfAbsent(
                 player.getUniqueId(), ignored -> create(player));
-        if (synchronizeTeams) {
-            teamBinder.accept(session.scoreboard);
-        }
+        teamBinder.accept(player, session.scoreboard);
         reindex(session, view);
         List<Component> lines = renderer.render(
                 view, settings.get(), presentation.get());
@@ -138,7 +136,7 @@ public final class AnnihilationScoreboardService implements AutoCloseable {
 
     private Session create(Player player) {
         Scoreboard scoreboard = Bukkit.getScoreboardManager().getNewScoreboard();
-        teamBinder.accept(scoreboard);
+        teamBinder.accept(player, scoreboard);
         Objective objective = scoreboard.registerNewObjective(
                 OBJECTIVE_ID, Criteria.DUMMY, renderer.title());
         objective.setDisplaySlot(DisplaySlot.SIDEBAR);

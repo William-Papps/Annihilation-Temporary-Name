@@ -16,6 +16,8 @@ public final class CooldownDisplay {
             throw new IllegalArgumentException("abilityName cannot be blank");
         }
         Objects.requireNonNull(player, "player").sendActionBar(
-                Component.text(checkedName + " ready in " + formatter.remainingText(remaining), NamedTextColor.RED));
+                Component.text(
+                        formatter.remainingText(remaining),
+                        NamedTextColor.YELLOW));
     }
 }
