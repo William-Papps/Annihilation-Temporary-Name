@@ -82,6 +82,32 @@ npm test
 The Node tests are required only when Discord files or shared notification
 formatting changes, but `npm ci` is safe and reproducible.
 
+For the complete local production workflow, the coding agent runs:
+
+```powershell
+.\verify.bat
+.\install-plugin.bat
+```
+
+`verify.bat` performs the warning-enabled clean composite build, Discord
+dependency installation/tests, launcher checks, production-JAR identity
+validation, and verified SHA-256 manifest generation. `install-plugin.bat`
+accepts only artifacts matching that ignored manifest, backs up the current
+runtime, atomically installs the game and anticheat bridge under stable names,
+installs pinned external dependencies/configuration, and runs the launcher's
+validation-only mode. A failed verification never produces a usable manifest
+and must never be followed by installation.
+
+The server owner does not run either development script. Normal operation is
+always:
+
+```powershell
+.\start.bat
+```
+
+Startup performs quick runtime checks and starts Discord/Paper only. It never
+invokes Gradle, npm installation/tests, downloads, or compilation.
+
 Review the final repository state:
 
 ```powershell
@@ -105,7 +131,7 @@ configuration schemas, map formats, or `AnnihilationPlugin.java`.
 
 After merging, delete the feature branch only when no one else is using it.
 
-## Manual release
+## Manual hosted release
 
 Build releases only from an up-to-date `main`:
 
@@ -140,6 +166,12 @@ Then:
 11. Review startup logs, configuration migration messages, map validation, class
    registration, and Discord/anticheat connectivity.
 12. Retain the previous known-good JAR for rollback.
+
+For the repository-adjacent local Paper server, the verified
+`verify.bat`/`install-plugin.bat` workflow automates steps 3–9 and retains
+timestamped backups under `backups/plugin-deployment/`. It installs files for
+the next clean Paper restart; it does not hot-reload or alter an already-running
+plugin instance.
 
 Uploading the Paper plugin JAR does not update the Node Discord bot. Deploy bot
 source separately and restart its Node process when `discord-bot/` changes.

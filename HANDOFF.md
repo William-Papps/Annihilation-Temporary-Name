@@ -22,16 +22,16 @@ or after merging a milestone.
 ## Current ownership
 
 `codex/multi-game-m1` now contains Milestones 1 through 8 plus the playable
-instance-scoped Hosted runtime and launcher update. The branch remains the
-owner through live verification of the high-conflict Paper adapter, Hosted
-lifecycle, root configuration version 10 and one-click deployment changes.
+instance-scoped Hosted runtime and runtime-only launcher workflow. The branch
+remains the owner through live verification of the high-conflict Paper adapter,
+Hosted lifecycle, root configuration version 10 and deployment changes.
 
 | Subsystem | Owner/branch | State | Safe integration point |
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
 | Instance-scoped sidebar and TAB | `codex/multi-game-m1` | Retained five-context sidebars plus route/instance-scoped viewer TAB visibility implemented; Yellow/Green team metadata no longer aborts scoreboard creation; live visual check pending | Extend `scoreboard/` records/renderers and `presentation/playerlist/`; connect Hosted boss status only through a real per-game lifecycle |
-| Multi-game instance migration | `codex/multi-game-m1` | Milestones 1–8 plus playable Hosted runtime, isolated worlds, clean `/lobby`, one-click rule refresh, authoritative Public readiness and final-disconnect pregame cleanup implemented | Live two-Hosted-game Paper playtest; coordinate high-conflict plugin bootstrap edits |
+| Multi-game instance migration and runtime launcher | `codex/multi-game-m1` | Milestones 1–8 plus playable Hosted runtime and the verified runtime/development deployment split are complete; `start.bat` remains the sole owner command and runs no builds/tests | Live fresh-restart Paper/Discord observation; extend verification/install scripts rather than adding work to runtime startup |
 | Map package/import/validation | `codex/map-protection-boxes` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, legacy-map clone recovery, and named map-wide full-height protection footprints implemented; live map-edit/protection playtest pending | Coordinate map schema additions with lobby/match owner |
 | Isolated boss arena, portals, rewards, and stash | `codex/boss-loot-items` | Boss-loot milestone complete: fixed boss identities, typed 37-item registry, one-choice Boss Buff shop, fixed Legendary pools/catalogue, and executable item abilities; live multiplayer verification pending | Extend through `BossFactory`, `BossItemRuntime`, and registry definitions; final boss AI/maps remain deliberately deferred |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
@@ -50,6 +50,26 @@ lifecycle, root configuration version 10 and one-click deployment changes.
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
 ## Recently completed
+
+- Replaced build-on-start with a strict runtime/development boundary.
+  `start.bat` now performs only quick installed-runtime validation, pending
+  world application, duplicate-process protection, optional configured Discord
+  startup and foreground Paper startup. `verify.bat` owns the clean composite
+  build, Discord dependency install/tests, launcher checks, production-JAR
+  validation and ignored SHA-256 manifest. `install-plugin.bat` refuses
+  unverified changes, preserves timestamped rollback copies, installs stable
+  game/bridge names atomically, removes duplicate versions, deploys pinned
+  Grim/OCM/KnockbackSync/WorldEdit/configuration/icon/environment settings,
+  registers configured Discord commands and runs validation-only startup.
+  Verification passes 959 plugin tests (957 passing and the two existing
+  Builder skips), all 62 anticheat tests, all 12 Discord tests and the launcher
+  workflow checks. Installed artifacts exactly match the verified
+  12,395,238-byte game JAR SHA-256
+  `758AB08DD0051E98B43956D6167606CE17CA92BC9AAB679A967B9313C1C5CBE0`
+  and 219,681-byte bridge SHA-256
+  `41BA43DEC350F661D59E937045C8CDEA788BA06B4CF5ADA28CDA77D94D392345`.
+  A live rerun detected the existing managed server and started no duplicate;
+  a fresh Paper/Discord restart was not forced.
 
 - Fixed the live sidebar/team exception that aborted join, Hosted modifier and
   `/lobby` handlers when Yellow/Green metadata was copied. TAB now lists only
@@ -139,9 +159,10 @@ lifecycle, root configuration version 10 and one-click deployment changes.
   disposable world. Hosted completion includes players who left before the
   terminal event and never enters Public rewards or statistics. `/gamerules`
   and `/gameadmin` expose operator inspection/control, root configuration
-  version 9 adds validated modifier tuning, and the one-click launcher now
-  clean-installs, tests, registers and starts the Discord bot when its
-  untracked environment file exists. The warning-enabled clean composite build
+  version 9 adds validated modifier tuning. At that milestone the one-click
+  launcher clean-installed, tested, registered and started the Discord bot;
+  the newer runtime/development split documented above supersedes that startup
+  behavior. The warning-enabled clean composite build
   passes 932 plugin tests (930 passing and the two existing Builder skips) and
   all 62 anticheat tests; all 12 Discord tests also pass. The exact
   12,296,571-byte plugin JAR has SHA-256

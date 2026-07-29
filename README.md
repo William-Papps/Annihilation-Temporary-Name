@@ -20,7 +20,9 @@ without redesigning class behavior.
 ├── src/test/java/          Automated plugin tests
 ├── anticheat/              Grim bridge, API, evidence pipeline, tests, and docs
 ├── discord-bot/            Stats, anticheat-feed, and development-log bot
-├── start.bat               One-click build, verified deployment, and startup
+├── start.bat               Runtime-only Paper and Discord startup
+├── verify.bat              Coding-agent build and verification entry point
+├── install-plugin.bat      Verified local runtime installation
 ├── .github/                GitHub automation and pull-request template
 ├── AGENTS.md               Mandatory instructions for coding agents
 ├── DEVELOPMENT.md          Developer setup, workflow, testing, and releases
@@ -67,15 +69,21 @@ anticheat/anticheat-bridge/build/libs/
 ```
 
 For a local server whose `paper.jar`, `plugins/`, and `eula.txt` are in the
-repository's parent directory, run `start.bat`. It builds the complete source
-tree, downloads the checksum-pinned Grim, OldCombatMechanics, KnockbackSync,
-and WorldEdit artifacts, deploys the tracked pre-1.9 combat and
-ping-compensation configuration, and applies the project-owned Paper world
-restrictions for dimensions, advancements, fire, and natural spawning.
-If `discord-bot/.env` exists, the same launch also checks Node.js 18+, runs
-`npm ci`, executes the bot tests, registers its slash commands and starts the
-tested bot. Without that environment file, Minecraft still starts and the
-launcher reports that Discord was skipped.
+repository's parent directory, the server owner runs only `start.bat`. It
+performs quick installed-file, pinned-hash, Java, EULA, server-configuration,
+and optional Discord dependency checks; applies pending world replacements;
+starts the configured Discord bot; then starts Paper. It never invokes Gradle,
+npm installation/tests, downloads, static checks, or compilation.
+
+The coding workflow runs `verify.bat` and then `install-plugin.bat` before
+handoff. Verification performs the complete clean Gradle build, anticheat
+suite, Discord dependency install/tests, and launcher checks before writing an
+ignored hash manifest. Installation accepts only those exact verified
+artifacts, backs up existing runtime files, atomically installs stable plugin
+names, removes duplicate versions, installs the checksum-pinned Grim,
+OldCombatMechanics, KnockbackSync, and WorldEdit dependencies, deploys tracked
+configuration and the server icon, and registers Discord commands when the
+private bot environment exists.
 WorldEdit is included as an operator tool for the isolated map-workshop
 workflow documented in
 [MapWorkshop.md](MapWorkshop.md).

@@ -560,16 +560,16 @@ prefers those operator-owned archives over packaged resources; external active
 arenas are reinstalled from their immutable archive on clean startup.
 
 WorldEdit is deliberately not linked through its API. The launcher
-checksum-pins the official Bukkit JAR, while workshops expose ordinary worlds
-that WorldEdit can edit. This keeps map lifecycle and safety owned by this
-plugin and selection/brush tooling owned by WorldEdit.
+installation workflow checksum-pins the official Bukkit JAR, while workshops
+expose ordinary worlds that WorldEdit can edit. This keeps map lifecycle and
+safety owned by this plugin and selection/brush tooling owned by WorldEdit.
 
 Paper's `Block#getCollisionShape()` returns block-local bounding boxes even for a block at non-zero world coordinates. `ScoutCollisionShapeProvider` is the platform adapter that translates those boxes before the pure grapple-surface rules evaluate distance and contact face. Mock geometry and production geometry must therefore enter the rules in the same world-coordinate system.
 
 ### Legacy combat deployment
 
 `server-config/OldCombatMechanics/config.yml` is the shared source of truth for
-the owner-supplied pre-1.9 combat setup. `Start-Annihilation.ps1` downloads
+the owner-supplied pre-1.9 combat setup. `Install-Annihilation.ps1` downloads
 OldCombatMechanics 2.5.1 from the official Paper Hangar endpoint, verifies the
 exact SHA-256 and `plugin.yml` identity, removes obsolete copies, and then
 atomically deploys the tracked configuration. The JAR remains an external
@@ -578,7 +578,7 @@ disabled to keep the reviewed Paper 1.21.11 binary stable. Source:
 https://hangar.papermc.io/kernitus/OldCombatMechanics/versions/2.5.1
 
 `server-config/KnockbackSync/config.yml` separately owns latency
-normalization. The launcher downloads the self-contained Bukkit build
+normalization. The installation workflow downloads the self-contained Bukkit build
 1.3.6-dev-b141 from the official Modrinth project and verifies its pinned
 SHA-256. OCM continues to define the pre-1.9 base vector; KnockbackSync observes
 accepted direct player melee and adjusts the victim's vertical velocity when
@@ -595,6 +595,26 @@ air combos at varied ping, and every class action that applies velocity shortly
 after melee damage.
 
 https://modrinth.com/plugin/knockbacksync/version/LbfETql3
+
+### Runtime and deployment boundary
+
+`start.bat` is the only server-owner startup command. Its
+`Start-Annihilation.ps1` adapter performs bounded runtime validation, applies
+already-staged world replacements, avoids duplicate Discord/Paper processes,
+starts the optional configured Discord bot, and runs Paper in the foreground.
+It contains no build, automated-test, dependency-installation, download, or
+slash-registration path.
+
+Development verification and installation are separate, coding-agent-owned
+operations. `verify.bat` runs the clean composite Gradle build, Discord tests,
+and launcher workflow checks, validates unambiguous production JAR identities,
+and writes an ignored SHA-256 manifest only after success.
+`install-plugin.bat` refuses changed or unverified artifacts, preserves
+timestamped rollback copies, atomically installs stable game/bridge filenames,
+removes stale duplicates, installs pinned third-party runtime dependencies and
+tracked configuration, registers configured Discord commands, and invokes the
+runtime launcher's validation-only path. Failed verification therefore cannot
+replace the last working runtime.
 
 ## Design goals
 

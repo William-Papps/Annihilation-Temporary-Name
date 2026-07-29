@@ -1,15 +1,18 @@
 # Tracked server configuration
 
-`start.bat` deploys the files in this directory alongside the built project
-plugins. These files are the shared source of truth for third-party plugin
-behavior; editing a generated file under the live server's `plugins/` directory
-will be overwritten the next time the launcher runs.
+The coding-agent installation workflow deploys the files in this directory
+alongside verified project plugins. These files are the shared source of truth
+for third-party plugin behavior; editing a generated file under the live
+server's `plugins/` directory will be overwritten by the next verified
+installation. Ordinary `start.bat` runs validate installed runtime files but
+never deploy or rebuild them.
 
 ## Multiplayer server icon
 
 `server-icon.png` is the canonical 64-by-64 PNG displayed beside the server in
-Minecraft's multiplayer menu. The launcher validates its PNG header and exact
-dimensions before atomically copying it to the Paper server root. This keeps
+Minecraft's multiplayer menu. Installation validates its PNG header and exact
+dimensions before atomically copying it to the Paper server root; startup
+quickly revalidates the installed copy. This keeps
 local and hosted/manual builds on the same visual identity.
 
 ## OldCombatMechanics
@@ -43,10 +46,10 @@ combat profile is considered final.
 
 ## Paper environment
 
-The launcher also applies narrow environment settings directly to the server
+Installation also applies narrow environment settings directly to the server
 root's generated Paper files: Nether loading, End loading, natural spawn
-limits, and the vanilla advancement namespace. Each changed configuration gets
-an `.environment-backup` sidecar before replacement. The plugin independently
+limits, and the vanilla advancement namespace. Existing files are retained in
+the timestamped deployment backup before replacement. The plugin independently
 enforces the same runtime policy so hosted deployments that receive only the
 plugin JAR still block travel, advancements, fire spread, and automatic
 creature spawns.

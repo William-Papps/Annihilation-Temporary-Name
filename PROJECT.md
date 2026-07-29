@@ -147,18 +147,21 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
 - None yet satisfies every completion criterion in [ImplementedClasses.md](ImplementedClasses.md); Civilian has the common Nexus Compass behavior for configured targets and Paper-facing interaction coverage, but is awaiting four-team map integration and manual multiplayer verification.
 - Most production logic is held in one `AnnihilationPlugin` class, including game flow, item creation, storage, commands, teams, cosmetics, resource regeneration, and HTTP stat submission.
 - The game currently supports Red and Blue only and uses the owner-supplied Siege 1v1 arena in place of Coastal. The map bundle contains only the two required Anvil regions and verified Red/Blue spawn markers, End Stone Nexuses, protection regions, center/diamond marker, bounds, build cap, and paired boss-portal structures. `annihilation_siege_1v1` is now the canonical template identity; each match installs and validates a unique `anni_siege-1v1_<game>` runtime clone and deletes it at completion. The "Siege 1v1" name is owner-supplied and is not represented as an official Shotbow map revision.
-- The one-click launcher builds and deploys the current game and anticheat
-  bridge, pins OldCombatMechanics 2.5.1 and KnockbackSync
-  1.3.6-dev-b141, verifies external artifacts by SHA-256, and deploys matching
-  tracked configuration. When `discord-bot/.env` exists it also requires
-  Node.js 18+, performs a clean dependency install, runs the bot tests,
-  registers slash commands and starts the verified bot beside Paper. A
-  missing bot environment file leaves bot startup explicitly skipped rather
-  than failing the Minecraft deployment.
+- `start.bat` is now runtime-only and remains the owner's single command. It
+  validates the already-installed Paper/game/anticheat/combat/WorldEdit files,
+  pinned hashes, environment settings, Java, EULA, icon, and configured
+  Discord dependencies; then starts Discord followed by Paper without building,
+  testing, downloading, or registering commands. Coding agents run the
+  separate verified build/install workflow, which produces a hash manifest,
+  preserves rollback backups, atomically installs stable plugin filenames,
+  removes stale duplicates, deploys pinned dependencies/configuration, and
+  validates the completed runtime before handoff.
 - Operators can grant immediately persisted local kit-purchase currency with `/givexp <player> <amount>` or `/addxp`; other senders are denied by `annihilation.admin.givexp`.
 - The supplied angel-and-apples artwork is installed as the multiplayer-list
   server icon. A canonical 64-by-64 PNG is tracked under `server-config/`, and
-  `start.bat` validates and atomically deploys it to the Paper server root.
+  the coding installation workflow validates and atomically deploys it to the
+  Paper server root; `start.bat` performs a quick installed-header/dimension
+  check.
 - The local `lobby` and `voting` worlds now come from the owner's distinct
   `MainLobby` and `VotingLobby` saves. Their configured teleport points use the
   saved player positions at `-6574.319359,63.0,-6579.127957` and
@@ -269,11 +272,12 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   services consume those exact portal locations before ordinary dimension
   travel is rejected. Plugin/command/spawn-egg creature creation remains
   available for bosses, the future Witch feature, and administrator testing.
-  `start.bat` also writes the matching Paper, Bukkit, and Spigot startup
-  settings with a one-file backup.
+  the coding installation workflow also writes the matching Paper, Bukkit, and
+  Spigot settings with timestamped rollback backups; `start.bat` only validates
+  them.
 - Registered-map cloning now uses the same merged definition as active gameplay, so a legacy operator YAML missing newer Defender or Rift anchors still produces a complete draft. Creation validates the full definition before exposing the draft and cleans partial files/worlds after failure instead of reserving an unusable draft ID.
 - Alternative spawn compatibility now defaults to an empty list rather than old bundled coordinates. An operator-published map can safely reuse `siege-1v1` without inheriting spawn points from the original bundled terrain and disabling the plugin during startup validation.
-- The one-click launcher also installs the official WorldEdit 7.3.19 Bukkit artifact from Modrinth after verifying its exact SHA-256 and plugin identity. This is the newest stable Bukkit release explicitly listing Minecraft 1.21.11 that still targets Java 21; WorldEdit 7.4.4 requires Java 25 and is deliberately rejected. WorldEdit remains an external server dependency rather than a committed JAR or a compile-time dependency of the game plugin.
+- The coding installation workflow installs the official WorldEdit 7.3.19 Bukkit artifact from Modrinth after verifying its exact SHA-256 and plugin identity. This is the newest stable Bukkit release explicitly listing Minecraft 1.21.11 that still targets Java 21; WorldEdit 7.4.4 requires Java 25 and is deliberately rejected. WorldEdit remains an external server dependency rather than a committed JAR or a compile-time dependency of the game plugin.
 - The exact collision-shape build loads all 40 classes on isolated Paper 1.21.11 without failure log entries and shuts down through authenticated RCON with every dimension saved.
 - The regression build migrated a real stale Scout class-file profile to root schema 5/bundle schema 3, loaded all 40 classes on isolated Paper 1.21.11 without Scout configuration warnings or failure log entries, verified the corrected `0.04`/`0.0167`/`0.15` values on disk, and shut down through authenticated RCON with all dimensions saved.
 - A complete private-server Rank Progression subsystem now keeps permanent `long` Rank XP separate from spendable kit XP and Minecraft experience. It provides 22 ordered ranks through Annihilator, `/rank`, offline `/rank <player>`, `/rankadmin`, rank-up events/presentation, schema-3 `rank_xp` persistence, rank-based class access, and match-scoped kill/assist/defence/Nexus/activity/result rewards with repeat and cap protection. The owner-specified ladder is documented separately from official Shotbow account XP.
