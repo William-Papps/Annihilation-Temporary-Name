@@ -2,6 +2,7 @@ package me.jadehypixel.annihilation.game.hosted;
 
 import me.jadehypixel.annihilation.classes.ClassId;
 import me.jadehypixel.annihilation.game.instance.GameInstance;
+import me.jadehypixel.annihilation.game.instance.GameLifecycleState;
 import me.jadehypixel.annihilation.game.instance.GameVisibility;
 import me.jadehypixel.annihilation.game.modifier.GameModifierId;
 import me.jadehypixel.annihilation.team.TeamId;
@@ -75,10 +76,26 @@ public final class HostedGameCommand
             return true;
         }
         if (args.length == 0) {
+            Optional<GameInstance> running = runningHostedGame(player);
+            if (running.isPresent()) {
+                sendRunningUsage(
+                        player, running.orElseThrow());
+                return true;
+            }
             defaultAction.accept(player);
             return true;
         }
         String action = args[0].toLowerCase(Locale.ROOT);
+        Optional<GameInstance> running = runningHostedGame(player);
+        if (running.isPresent()) {
+            GameInstance game = running.orElseThrow();
+            boolean hostWhitelist = action.equals("whitelist")
+                    && isHost(player, game);
+            if (!hostWhitelist && !action.equals("rules")) {
+                sendRunningUsage(player, game);
+                return true;
+            }
+        }
         if (action.equals("create")) {
             creator.accept(player);
             return true;
@@ -138,10 +155,18 @@ public final class HostedGameCommand
             String alias,
             String[] args
     ) {
-        if (!(sender instanceof Player)) {
+        if (!(sender instanceof Player player)) {
             return List.of();
         }
         if (args.length == 1) {
+            Optional<GameInstance> running = runningHostedGame(player);
+            if (running.isPresent()) {
+                return matching(
+                        isHost(player, running.orElseThrow())
+                                ? List.of("whitelist", "rules")
+                                : List.of("rules"),
+                        args[0]);
+            }
             return matching(
                     List.of(
                             "create",
@@ -663,6 +688,34 @@ public final class HostedGameCommand
                     NamedTextColor.RED));
         }
         return game;
+    }
+
+    private Optional<GameInstance> runningHostedGame(Player player) {
+        return hostedGames.currentHosted(player.getUniqueId())
+                .filter(game -> game.lifecycle()
+                        == GameLifecycleState.RUNNING);
+    }
+
+    private static boolean isHost(
+            Player player,
+            GameInstance game
+    ) {
+        return game.hostId().filter(
+                player.getUniqueId()::equals).isPresent();
+    }
+
+    private static void sendRunningUsage(
+            Player player,
+            GameInstance game
+    ) {
+        String message = isHost(player, game)
+                ? "Hosted setup is locked after start. You are now a normal "
+                + "player; only /hostgame whitelist <add|remove|list> "
+                + "can make host changes. /hostgame rules is read-only."
+                : "Hosted setup is locked after start. "
+                + "/hostgame rules is read-only.";
+        player.sendMessage(Component.text(
+                message, NamedTextColor.YELLOW));
     }
 
     private static void sendUsage(Player player) {

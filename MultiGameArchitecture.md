@@ -237,6 +237,11 @@ runtime gateway. The production gateway now owns an isolated phase clock,
 Nexus state, modifier tasks, event routing, presentation and terminal
 transaction for each Hosted instance. A rejected start leaves the instance in
 `LOBBY`; a successful start locks rules and never mutates Public match state.
+The start adapter removes host setup items before applying the normal class
+loadout, making the host an ordinary active participant. Visibility, teams,
+captains, Nexus HP, kit access/bans, modifiers, late joining and cancellation
+remain immutable while running. Only the host's add/remove/list operations on
+the instance admission whitelist remain available.
 
 ## Milestone 8 statistics and external contract
 

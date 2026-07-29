@@ -304,7 +304,8 @@ public final class HostedGameService implements AutoCloseable {
             UUID gameId,
             UUID playerId
     ) {
-        GameInstance game = editableHostedGame(hostId, gameId);
+        GameInstance game = whitelistManageableHostedGame(
+                hostId, gameId);
         if (game == null) {
             return hostChangeFailure(hostId, gameId);
         }
@@ -322,7 +323,8 @@ public final class HostedGameService implements AutoCloseable {
             UUID gameId,
             UUID playerId
     ) {
-        GameInstance game = editableHostedGame(hostId, gameId);
+        GameInstance game = whitelistManageableHostedGame(
+                hostId, gameId);
         if (game == null) {
             return hostChangeFailure(hostId, gameId);
         }
@@ -463,6 +465,23 @@ public final class HostedGameService implements AutoCloseable {
             GameInstance game = requireHostedBy(hostId, gameId);
             return game.lifecycle() == GameLifecycleState.PREPARING
                     || game.lifecycle() == GameLifecycleState.LOBBY
+                    ? game
+                    : null;
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
+    private GameInstance whitelistManageableHostedGame(
+            UUID hostId,
+            UUID gameId
+    ) {
+        try {
+            GameInstance game = requireHostedBy(hostId, gameId);
+            return game.lifecycle() == GameLifecycleState.PREPARING
+                    || game.lifecycle() == GameLifecycleState.LOBBY
+                    || game.lifecycle() == GameLifecycleState.COUNTDOWN
+                    || game.lifecycle() == GameLifecycleState.RUNNING
                     ? game
                     : null;
         } catch (IllegalArgumentException exception) {

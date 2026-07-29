@@ -602,6 +602,11 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
   two initial modifiers and late joining. Custom HP, player/team/captain
   targeting and exact kit bans use `/hostgame`; a dedicated paginated captain
   kit-ban inventory is not yet implemented.
+- Match start removes host setup controls and makes the host an ordinary
+  participant. All live configuration is immutable except add/remove/list
+  access to the instance whitelist, which affects later admission without
+  ejecting active players. This is an owner-selected Hosted-game policy, not a
+  sourced Shotbow mechanic.
 - The creation wizard still confirms map and visibility before provisioning
   the disposable arena; Hosted rules are then edited from the shared protected
   `VotingLobby`.

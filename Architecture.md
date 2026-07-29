@@ -127,6 +127,13 @@ instance after ordinary account access, so registered/enabled, banned,
 temporary-all and normal-access checks occur in that order and are enforced
 below inventory presentation.
 
+The transition to `RUNNING` is also the Hosted authority boundary. Setup
+controls are removed before the normal class loadout is applied, and every
+configuration mutation remains lifecycle-locked. `HostedGameService.allow`
+and `disallow` are the sole running host mutations: they update only that
+instance's admission whitelist and do not alter active participants or match
+rules.
+
 `GameModifierRegistry` contains immutable definitions keyed by
 `GameModifierId`. `GameModifierEngine` composes player Nexus damage exactly
 once and owns the idempotent, unattributed Phase-5 bleed task in the

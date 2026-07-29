@@ -95,6 +95,10 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   with independent phase clocks, Nexus health/damage, diamond activation,
   team/class state, respawn handling, combat attribution, scoreboards,
   boss bars, modifier tasks, abandonment deadlines and terminal cleanup.
+  Match start removes the host's setup controls and locks visibility, teams,
+  captains, kits, bans, Nexus health, modifiers, late joining, start and
+  cancellation. The host then plays as an ordinary participant; only the
+  instance whitelist remains host-manageable for admission while running.
   Running games can accept a validated late join or one-use rejoin without
   reading or mutating the Public match state.
   Public and Hosted player totals are isolated behind a mandatory statistics

@@ -50,6 +50,20 @@ lifecycle, root configuration version 9 and one-click deployment changes.
 
 ## Recently completed
 
+- Hosted authority now ends at match start. The host receives the same active
+  route and class loadout as every participant, and the command surface hides
+  all setup mutations while the game is running. Existing lifecycle checks
+  continue to lock rules, visibility and cancellation; only instance
+  whitelist add/remove/list remains available for running-game admission. The
+  focused Hosted lifecycle tests and warning-enabled clean composite build
+  pass (996 tests, 0 failures, 2 skipped). The final command-gating change also
+  passed the complete suite and a warning-enabled composite build. The
+  12,298,151-byte plugin JAR has
+  SHA-256
+  `5775D69FDE4FA05FCD9A910D941921702D1032ACCF7E9C255868EE9212CA186F`.
+  A live Paper check should still verify the post-start command suggestions,
+  normal class inventory and whitelist-gated late join.
+
 - Hosted creation now places the host and authorized guests at the configured
   `VotingLobby` spawn instead of inside the disposable arena before start.
   Their routes, sidebars and protected controls remain instance-scoped; the

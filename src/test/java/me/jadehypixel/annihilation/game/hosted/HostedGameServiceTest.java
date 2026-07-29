@@ -228,6 +228,33 @@ class HostedGameServiceTest {
                         .orElseThrow().id());
     }
 
+    @Test
+    void runningHostCanManageOnlyTheInstanceWhitelist() {
+        Harness harness = new Harness();
+        UUID host = UUID.randomUUID();
+        UUID invited = UUID.randomUUID();
+        GameInstance game = harness.create(host);
+        game.setVisibility(GameVisibility.WHITELISTED);
+        game.transitionTo(
+                GameLifecycleState.RUNNING, harness.clock.instant());
+
+        assertEquals(
+                HostedGameService.HostChangeStatus.SETTINGS_LOCKED,
+                harness.service.setVisibility(
+                        host, game.id(), GameVisibility.PUBLIC));
+        assertEquals(
+                HostedGameService.CancelStatus.SETTINGS_LOCKED,
+                harness.service.cancel(host, game.id()));
+        assertEquals(
+                HostedGameService.HostChangeStatus.UPDATED,
+                harness.service.allow(host, game.id(), invited));
+        assertTrue(game.whitelist().contains(invited));
+        assertEquals(
+                HostedGameService.HostChangeStatus.UPDATED,
+                harness.service.disallow(host, game.id(), invited));
+        assertFalse(game.whitelist().contains(invited));
+    }
+
     private static final class Harness {
         private final MutableClock clock = new MutableClock();
         private final GameInstanceManager games =
