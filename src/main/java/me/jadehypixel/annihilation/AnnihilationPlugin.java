@@ -89,6 +89,7 @@ import me.jadehypixel.annihilation.game.instance.GameInstance;
 import me.jadehypixel.annihilation.game.instance.GameInstanceManager;
 import me.jadehypixel.annihilation.game.instance.GameLifecycleState;
 import me.jadehypixel.annihilation.game.instance.GameRewardPolicy;
+import me.jadehypixel.annihilation.game.instance.GameStatisticsCategory;
 import me.jadehypixel.annihilation.game.instance.GameTaskScope;
 import me.jadehypixel.annihilation.game.instance.GameVisibility;
 import me.jadehypixel.annihilation.game.hosted.HostedGameCommand;
@@ -97,6 +98,10 @@ import me.jadehypixel.annihilation.game.hosted.HostedGameService;
 import me.jadehypixel.annihilation.game.hosted.HostedGameSettings;
 import me.jadehypixel.annihilation.game.hosted.HostedGameRuleService;
 import me.jadehypixel.annihilation.game.modifier.GameModifierRegistry;
+import me.jadehypixel.annihilation.game.stats.GameStatisticsLedger;
+import me.jadehypixel.annihilation.game.stats.GameStatisticsYaml;
+import me.jadehypixel.annihilation.game.stats.PlayerStatistics;
+import me.jadehypixel.annihilation.game.stats.StatsApiPresenter;
 import me.jadehypixel.annihilation.game.rejoin.GameRejoinSession;
 import me.jadehypixel.annihilation.game.rejoin.PlayerStateSnapshot;
 import me.jadehypixel.annihilation.game.rejoin.RejoinLocationResolver;
@@ -147,6 +152,7 @@ import me.jadehypixel.annihilation.rank.DefaultRankXpService;
 import me.jadehypixel.annihilation.rank.RankAdminCommand;
 import me.jadehypixel.annihilation.rank.RankCommand;
 import me.jadehypixel.annihilation.rank.RankMatchService;
+import me.jadehypixel.annihilation.rank.RankMatchSessionSnapshot;
 import me.jadehypixel.annihilation.rank.RankMatchSummaryPresenter;
 import me.jadehypixel.annihilation.rank.RankPlayerDirectory;
 import me.jadehypixel.annihilation.rank.RankPlayerDirectory.RankPlayer;
@@ -321,7 +327,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private final Map<UUID, ClassId> selectedClasses = new HashMap<>();
     private final Map<UUID, ClassId> activeClasses = new HashMap<>();
     private final Map<UUID, Integer> playerKitXp = new HashMap<>();
-    private final Map<UUID, PlayerStats> playerStats = new HashMap<>();
+    private GameStatisticsLedger statistics = new GameStatisticsLedger();
+    private final StatsApiPresenter statsApiPresenter =
+            new StatsApiPresenter();
     private final Map<UUID, String> playerNames = new HashMap<>();
     private final Map<UUID, PlayerExpSnapshot> arenaExpSnapshots = new HashMap<>();
     private final Map<UUID, Set<ClassId>> ownedClasses = new HashMap<>();
@@ -3472,7 +3480,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         UUID playerId = player.getUniqueId();
         hostedGames.hostConnected(playerId);
         playerNames.put(player.getUniqueId(), player.getName());
-        getStats(player.getUniqueId());
         savePlayerData();
         ensureDefaultKits(player);
         applyResourcePack(player);
@@ -3615,9 +3622,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         // During a game: suppress kit-default and lobby items from dropping
         event.getDrops().removeIf(item -> isKitDefaultItem(item) || isLobbyItem(item));
         boolean pluginKill = pluginKillDeaths.remove(victim.getUniqueId());
-        if ((!pluginKill || isCombatTagged(victim))
-                && recordsPublicStats(victim.getUniqueId())) {
-            getStats(victim.getUniqueId()).deaths++;
+        if (!pluginKill || isCombatTagged(victim)) {
+            statistics.recordDeath(publicGame, victim.getUniqueId());
         }
         Player killer = victim.getKiller();
         if (killer == null) {
@@ -3630,9 +3636,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             }
         }
         damageAttributions.remove(victim.getUniqueId());
+        RankMatchService.DeathReward deathReward =
+                RankMatchService.DeathReward.none();
         if (rankMatches != null
                 && awardsRankXp(victim.getUniqueId())) {
-            rankMatches.processDeath(
+            deathReward = rankMatches.processDeath(
                     killer == null ? null : killer.getUniqueId(),
                     victim.getUniqueId(),
                     isInArenaBaseProtection(victim.getLocation()),
@@ -3640,18 +3648,13 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                             killer, victim.getLocation()),
                     Instant.now());
         }
+        deathReward.assistedPlayers().forEach(
+                playerId -> statistics.recordAssist(publicGame, playerId));
         if (killer != null) {
             event.deathMessage(null);
             boolean bowKill = wasBowKill(victim, killer);
-            if (recordsPublicStats(killer.getUniqueId())) {
-                PlayerStats killerStats = getStats(killer.getUniqueId());
-                if (bowKill) {
-                    killerStats.bowKills++;
-                } else {
-                    killerStats.kills++;
-                }
-                killerStats.totalKills++;
-            }
+            statistics.recordKill(
+                    publicGame, killer.getUniqueId(), bowKill);
             int reward = bowKill ? gameplaySettings.bowKillXp() : gameplaySettings.killXp();
             giveExperience(killer, reward, bowKill ? "Bow kill" : "Kill");
             playKillCosmetics(killer, victim);
@@ -4434,6 +4437,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         if (!awardsKitXp(player.getUniqueId())) {
             return;
         }
+        gameInstances.findByPlayer(player.getUniqueId()).ifPresent(game ->
+                statistics.recordKitXp(
+                        game, player.getUniqueId(), amount));
         int balance = playerKitXp.merge(player.getUniqueId(), amount, Integer::sum);
         savePlayerData();
         player.sendActionBar(Component.text("+" + amount + " XP: " + reason, NamedTextColor.GREEN));
@@ -4486,63 +4492,105 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private boolean handleStatsCommand(Player player, String[] args) {
-        UUID targetId = args.length == 0 ? player.getUniqueId() : findKnownPlayerId(args[0]);
+        if (args.length > 2) {
+            player.sendMessage(Component.text(
+                    "Usage: /stats [player] [public|hosted]",
+                    NamedTextColor.RED));
+            return true;
+        }
+        boolean firstIsCategory = args.length > 0
+                && isStatsCategory(args[0]);
+        if (args.length == 2 && !isStatsCategory(args[1])) {
+            player.sendMessage(Component.text(
+                    "Stats category must be public or hosted.",
+                    NamedTextColor.RED));
+            return true;
+        }
+        UUID targetId = args.length == 0 || firstIsCategory
+                ? player.getUniqueId()
+                : findKnownPlayerId(args[0]);
         if (targetId == null) {
             player.sendMessage(Component.text("No stats found for that player.", NamedTextColor.RED));
             return true;
         }
 
-        String name = playerNames.getOrDefault(targetId, args.length == 0 ? player.getName() : args[0]);
-        PlayerStats stats = getStats(targetId);
-        openStatsGui(player, name, stats);
+        String name = playerNames.getOrDefault(
+                targetId,
+                args.length == 0 || firstIsCategory
+                        ? player.getName() : args[0]);
+        String categoryArgument = firstIsCategory
+                ? args[0]
+                : args.length == 2 ? args[1] : "public";
+        GameStatisticsCategory category =
+                StatsApiPresenter.parseCategory(categoryArgument);
+        PlayerStatistics stats = statistics.snapshot(targetId, category);
+        openStatsGui(player, name, category, stats);
         return true;
     }
 
-    private void openStatsGui(Player viewer, String playerName, PlayerStats stats) {
-        Inventory inventory = Bukkit.createInventory(new StatsGuiHolder(), 27, Component.text(playerName + "'s Stats"));
+    private void openStatsGui(
+            Player viewer,
+            String playerName,
+            GameStatisticsCategory category,
+            PlayerStatistics stats
+    ) {
+        String categoryName =
+                category == GameStatisticsCategory.PUBLIC_GAME_STATS
+                        ? "Public" : "Hosted";
+        Inventory inventory = Bukkit.createInventory(
+                new StatsGuiHolder(),
+                27,
+                Component.text(playerName + "'s " + categoryName
+                        + " Stats"));
         inventory.setItem(4, cosmeticMenuItem(
                 Material.PLAYER_HEAD,
                 playerName,
                 NamedTextColor.GOLD,
-                "Annihilation player stats",
-                "K/D: " + formatKd(stats)));
+                categoryName + " Annihilation stats",
+                "K/D: " + stats.killDeathRatio()));
         inventory.setItem(10, cosmeticMenuItem(
                 Material.IRON_SWORD,
                 "Combat",
                 NamedTextColor.RED,
-                "Total Kills: " + stats.totalKills,
-                "Melee Kills: " + stats.kills,
-                "Bow Kills: " + stats.bowKills,
-                "Deaths: " + stats.deaths));
+                "Total Kills: " + stats.totalKills(),
+                "Melee Kills: " + stats.kills(),
+                "Bow Kills: " + stats.bowKills(),
+                "Deaths: " + stats.deaths(),
+                "Assists: " + stats.assists()));
         inventory.setItem(12, cosmeticMenuItem(
                 Material.BOW,
                 "Bow Kills",
                 NamedTextColor.YELLOW,
-                "Bow Kills: " + stats.bowKills));
+                "Bow Kills: " + stats.bowKills()));
         inventory.setItem(14, cosmeticMenuItem(
                 Material.END_STONE,
                 "Nexus",
                 NamedTextColor.LIGHT_PURPLE,
-                "Nexus Hits: " + stats.nexusHits,
-                "Nexus Heals: " + stats.nexusHeals,
-                "Nexus Final Blows: " + stats.nexusFinalBlows));
+                "Nexus Damage: " + stats.nexusDamage(),
+                "Nexus Hits: " + stats.nexusHits(),
+                "Nexus Heals: " + stats.nexusHeals(),
+                "Nexus Final Blows: " + stats.nexusFinalBlows()));
         inventory.setItem(16, cosmeticMenuItem(
                 Material.GOLDEN_APPLE,
                 "Rounds",
                 NamedTextColor.GREEN,
-                "Wins: " + stats.wins,
-                "Losses: " + stats.losses));
+                "Games: " + stats.gamesPlayed(),
+                "Wins: " + stats.wins(),
+                "Losses: " + stats.losses(),
+                "Games Hosted: " + stats.gamesHosted()));
         viewer.openInventory(inventory);
     }
 
-    private PlayerStats getStats(UUID uuid) {
-        return playerStats.computeIfAbsent(uuid, ignored -> new PlayerStats());
+    private boolean isStatsCategory(String value) {
+        return value.equalsIgnoreCase("public")
+                || value.equalsIgnoreCase("hosted");
     }
 
     private UUID findKnownPlayerId(String input) {
         try {
             UUID uuid = UUID.fromString(input);
-            return playerStats.containsKey(uuid) || playerNames.containsKey(uuid) ? uuid : null;
+            return statistics.knownPlayerIds().contains(uuid)
+                    || playerNames.containsKey(uuid) ? uuid : null;
         } catch (IllegalArgumentException ignored) {
             String normalized = input.toLowerCase(Locale.ROOT);
             for (Map.Entry<UUID, String> entry : playerNames.entrySet()) {
@@ -4585,13 +4633,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         };
     }
 
-    private String formatKd(PlayerStats stats) {
-        if (stats.deaths == 0) {
-            return String.valueOf(stats.totalKills);
-        }
-        return String.format(Locale.ROOT, "%.2f", stats.totalKills / (double) stats.deaths);
-    }
-
     private void loadPlayerData() {
         if (!getDataFolder().exists() && !getDataFolder().mkdirs()) {
             getLogger().warning("Could not create plugin data folder.");
@@ -4599,6 +4640,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
         playerDataFile = new File(getDataFolder(), "playerdata.yml");
         playerData = YamlConfiguration.loadConfiguration(playerDataFile);
+        GameStatisticsYaml.LoadResult loadedStatistics =
+                GameStatisticsYaml.load(playerData);
+        statistics = loadedStatistics.ledger();
+        loadedStatistics.problems().forEach(problem ->
+                getLogger().warning("Player statistics: " + problem));
         ConfigurationSection players = playerData.getConfigurationSection("players");
         if (players == null) {
             return;
@@ -4619,18 +4665,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             }
             playerKitXp.put(uuid, playerData.getInt(path + ".xp", 0));
             rankXpService.restoreRankXp(uuid, RankXpDataField.read(playerData, path));
-            PlayerStats stats = new PlayerStats();
-            stats.kills = playerData.getInt(path + ".stats.kills", 0);
-            stats.bowKills = playerData.getInt(path + ".stats.bowKills", 0);
-            stats.totalKills = playerData.getInt(path + ".stats.totalKills", stats.kills + stats.bowKills);
-            stats.deaths = playerData.getInt(path + ".stats.deaths", 0);
-            stats.nexusHits = playerData.getInt(path + ".stats.nexusHits", 0);
-            stats.nexusHeals = playerData.getInt(path + ".stats.nexusHeals", 0);
-            stats.nexusFinalBlows = playerData.getInt(path + ".stats.nexusFinalBlows", 0);
-            stats.wins = playerData.getInt(path + ".stats.wins", 0);
-            stats.losses = playerData.getInt(path + ".stats.losses", 0);
-            playerStats.put(uuid, stats);
-
             ClassId selected = parseStoredClassId(playerData.getString(path + ".selectedKit"));
             if (selected != null && classFramework.registry().find(selected).isPresent()) {
                 selectedClasses.put(uuid, selected);
@@ -4695,7 +4729,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
 
         YamlConfiguration data = new YamlConfiguration();
-        data.set("schemaVersion", 3);
+        data.set("schemaVersion",
+                GameStatisticsYaml.PLAYER_DATA_SCHEMA_VERSION);
         for (UUID uuid : getKnownPlayerIds()) {
             String path = "players." + uuid;
             data.set(path + ".name", playerNames.get(uuid));
@@ -4704,17 +4739,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     ? 0L : rankXpService.getRankXp(uuid));
             data.set(path + ".selectedKit", selectedClasses
                     .getOrDefault(uuid, OfficialClassIds.CIVILIAN).value());
-            PlayerStats stats = playerStats.getOrDefault(uuid, new PlayerStats());
-            data.set(path + ".stats.kills", stats.kills);
-            data.set(path + ".stats.bowKills", stats.bowKills);
-            data.set(path + ".stats.totalKills", stats.totalKills);
-            data.set(path + ".stats.deaths", stats.deaths);
-            data.set(path + ".stats.nexusHits", stats.nexusHits);
-            data.set(path + ".stats.nexusHeals", stats.nexusHeals);
-            data.set(path + ".stats.nexusFinalBlows", stats.nexusFinalBlows);
-            data.set(path + ".stats.wins", stats.wins);
-            data.set(path + ".stats.losses", stats.losses);
-
             Set<ClassId> classes = new HashSet<>(ownedClasses.getOrDefault(
                     uuid, Set.of(OfficialClassIds.CIVILIAN)));
             classes.add(OfficialClassIds.CIVILIAN);
@@ -4742,6 +4766,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             data.set(path + ".cosmetics.nexusMessage",
                     selectedNexusMessages.getOrDefault(uuid, NexusMessage.DEFAULT).name());
         }
+        GameStatisticsYaml.write(data, statistics);
 
         try {
             data.save(playerDataFile);
@@ -4757,7 +4782,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         if (rankXpService != null) {
             ids.addAll(rankXpService.knownPlayerIds());
         }
-        ids.addAll(playerStats.keySet());
+        ids.addAll(statistics.knownPlayerIds());
         ids.addAll(playerNames.keySet());
         ids.addAll(selectedClasses.keySet());
         ids.addAll(ownedClasses.keySet());
@@ -5412,18 +5437,14 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         String name = nexus == NexusTeam.RED ? "Red" : "Blue";
         NamedTextColor color = nexus == NexusTeam.RED ? NamedTextColor.RED : NamedTextColor.BLUE;
         Component damageMessage = getNexusDamageMessage(player, name, color);
-        if (recordsPublicStats(player.getUniqueId())) {
-            getStats(player.getUniqueId()).nexusHits++;
-        }
+        statistics.recordNexusDamage(
+                publicGame, player.getUniqueId(), damage, hp == 0);
         giveExperience(player, gameplaySettings.nexusDamageXp(), "Nexus damage");
         player.sendActionBar(damageMessage);
         Bukkit.broadcast(damageMessage);
         updateSidebar();
 
         if (hp == 0) {
-            if (recordsPublicStats(player.getUniqueId())) {
-                getStats(player.getUniqueId()).nexusFinalBlows++;
-            }
             giveExperience(player, gameplaySettings.nexusDestroyXp(), "Nexus destroyed");
             if (rankMatches != null && awardsRankXp(player.getUniqueId())) {
                 getFrameworkTeam(player.getUniqueId()).ifPresent(attackingTeam ->
@@ -5462,11 +5483,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
         int repaired = publicGame.nexuses().repair(checkedTeam, amount);
         int current = currentNexusHealth(checkedTeam);
-        if (recordsPublicStats(checkedSource.getUniqueId())) {
-            PlayerStats stats = getStats(checkedSource.getUniqueId());
-            stats.nexusHeals = (int) Math.min(
-                    Integer.MAX_VALUE, (long) stats.nexusHeals + repaired);
-        }
+        statistics.recordNexusHeal(
+                publicGame, checkedSource.getUniqueId(), repaired);
         updateSidebar();
         return new NexusRepairResult(previous, current);
     }
@@ -5753,12 +5771,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 .orElse(false);
     }
 
-    private boolean recordsPublicStats(UUID playerId) {
-        return gameInstances.rewardPolicyForPlayer(playerId)
-                .map(GameRewardPolicy::recordsPublicStats)
-                .orElse(false);
-    }
-
     private BukkitTask trackGameTask(BukkitTask task) {
         publicGame.tasks().track(new BukkitGameTask(task));
         return task;
@@ -5822,18 +5834,30 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
 
+        Instant endedAt = Instant.now();
+        TeamId winningTeam =
+                winner == NexusTeam.RED ? TeamId.RED : TeamId.BLUE;
         transitionPublicGame(GameLifecycleState.ENDING);
         cancelPhaseProgression();
         if (rankMatches != null
                 && publicGame.rewardPolicy().awardsRankXp()) {
             rankMatches.completeMatch(
-                    winner == NexusTeam.RED ? TeamId.RED : TeamId.BLUE,
-                    Instant.now(),
+                    winningTeam,
+                    endedAt,
                     playerId -> Optional.ofNullable(Bukkit.getPlayer(playerId))
                             .filter(player -> isOnArenaTeam(player)
                                     && isArenaWorld(player.getLocation()))
                             .isPresent());
+            for (UUID playerId :
+                    publicGame.teams().assignments().keySet()) {
+                rankMatches.snapshot(playerId)
+                        .map(RankMatchSessionSnapshot::rankXpEarned)
+                        .filter(amount -> amount > 0L)
+                        .ifPresent(amount -> statistics.recordRankXp(
+                                publicGame, playerId, amount));
+            }
         }
+        statistics.complete(publicGame, winningTeam, endedAt);
         String winnerName = winner == NexusTeam.RED ? "Red" : "Blue";
         NamedTextColor winnerColor = winner == NexusTeam.RED ? NamedTextColor.RED : NamedTextColor.BLUE;
         Bukkit.broadcast(Component.text(winnerName + " Team wins!", winnerColor));
@@ -5841,15 +5865,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 Component.text("Game closing in 30 seconds...", NamedTextColor.GRAY));
         String winnerTeam = winner == NexusTeam.RED ? RED_TEAM : BLUE_TEAM;
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (isOnTeam(player, winnerTeam)
-                    && recordsPublicStats(player.getUniqueId())) {
-                getStats(player.getUniqueId()).wins++;
+            if (isOnTeam(player, winnerTeam)) {
                 giveExperience(player, gameplaySettings.winXp(), "Win");
-            } else if (isOnTeam(
-                    player,
-                    winner == NexusTeam.RED ? BLUE_TEAM : RED_TEAM)
-                    && recordsPublicStats(player.getUniqueId())) {
-                getStats(player.getUniqueId()).losses++;
             }
         }
         savePlayerData();
@@ -7533,7 +7550,24 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
 
-        sendJson(exchange, 200, statsJson(uuid));
+        GameStatisticsCategory category;
+        try {
+            category = StatsApiPresenter.parseCategory(
+                    params.get("category"));
+        } catch (IllegalArgumentException exception) {
+            sendJson(exchange, 400,
+                    "{\"error\":\"invalid_category\"}");
+            return;
+        }
+        exchange.getResponseHeaders().set(
+                "X-Stats-Schema-Version",
+                Integer.toString(StatsApiPresenter.SCHEMA_VERSION));
+        sendJson(exchange, 200, statsApiPresenter.playerJson(
+                uuid,
+                playerNames.getOrDefault(uuid, ""),
+                category,
+                statistics.snapshot(uuid, category),
+                statistics.recentGames(uuid, category, 5)));
     }
 
     private Map<String, String> parseQuery(String rawQuery) {
@@ -7549,28 +7583,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             params.put(key, value);
         }
         return params;
-    }
-
-    private String statsJson(UUID uuid) {
-        PlayerStats stats = getStats(uuid);
-        return "{"
-                + "\"uuid\":\"" + uuid + "\","
-                + "\"name\":\"" + escapeJson(playerNames.getOrDefault(uuid, "")) + "\","
-                + "\"kills\":" + stats.kills + ","
-                + "\"bowKills\":" + stats.bowKills + ","
-                + "\"totalKills\":" + stats.totalKills + ","
-                + "\"deaths\":" + stats.deaths + ","
-                + "\"kd\":\"" + formatKd(stats) + "\","
-                + "\"nexusHits\":" + stats.nexusHits + ","
-                + "\"nexusHeals\":" + stats.nexusHeals + ","
-                + "\"nexusFinalBlows\":" + stats.nexusFinalBlows + ","
-                + "\"wins\":" + stats.wins + ","
-                + "\"losses\":" + stats.losses
-                + "}";
-    }
-
-    private String escapeJson(String input) {
-        return input.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     private void sendJson(HttpExchange exchange, int status, String json) throws IOException {
@@ -7726,18 +7738,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             this.exp = exp;
             this.totalExperience = totalExperience;
         }
-    }
-
-    private static final class PlayerStats {
-        private int kills;
-        private int bowKills;
-        private int totalKills;
-        private int deaths;
-        private int nexusHits;
-        private int nexusHeals;
-        private int nexusFinalBlows;
-        private int wins;
-        private int losses;
     }
 
     private enum Kit {

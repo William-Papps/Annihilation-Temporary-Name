@@ -17,6 +17,16 @@ const commands = [
         .setDescription('Player name or UUID')
         .setRequired(true)
     )
+    .addStringOption(option =>
+      option
+        .setName('category')
+        .setDescription('Public or Hosted game statistics')
+        .addChoices(
+          { name: 'Public', value: 'public' },
+          { name: 'Hosted', value: 'hosted' },
+        )
+        .setRequired(false)
+    )
     .toJSON(),
   new SlashCommandBuilder()
     .setName('devlog')

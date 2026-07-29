@@ -19,6 +19,20 @@ all persistent rewards and select Hosted statistics. Current kill, Nexus,
 repair, win and class kit-XP entry points consult the owning player's policy.
 Administrator XP remains a separate explicit command path.
 
+`GameStatisticsLedger` is the statistics write boundary. Every event accepts
+its owning `GameInstance` and derives the mandatory statistics category from
+that instance's reward policy; callers cannot merge Public and Hosted totals.
+It owns category-specific player aggregates, transient per-game rows and an
+idempotent completed-game journal. Completion records map, host, visibility,
+start/end/result, Nexus starting health, modifiers, kit bans, captains and
+player team/result rows, but deliberately has no whitelist field.
+
+`GameStatisticsYaml` persists player data schema 4. Existing flat `stats`
+objects migrate once into Public only, while Hosted begins empty.
+`StatsApiPresenter` exposes HTTP schema 2 with an explicit category and recent
+same-category games. The Discord bot requires that version and category,
+making a stale or cross-category response a visible compatibility error.
+
 The current playable match is registered as one Public instance. Its lifecycle
 replaces the former plugin `roundState` field; Nexus health and team ownership
 are instance state; and countdown, phase, boss and end tasks are registered to
@@ -862,7 +876,14 @@ Unknown official values are not assigned arbitrary canonical defaults. The affec
 
 Player data is versioned. The first migration preserves current YAML ownership, selected class, and layout data while translating legacy enum names to stable IDs. Reads tolerate old data; successful writes use the new schema. A backup is made before an irreversible schema migration.
 
-Player-data schema 3 adds `players.<uuid>.rank_xp` as a non-negative `long`. A missing field loads as zero. Kit XP remains at the unchanged `.xp` key, and neither it nor the dormant historical `.rankPoints` field is converted into Rank XP. Every accepted Rank XP mutation uses the existing immediate YAML save boundary; synchronized in-memory mutation prevents close-together awards from losing increments.
+Player-data schema 3 added `players.<uuid>.rank_xp` as a non-negative `long`.
+Schema 4 adds mandatory Public and Hosted statistic objects plus the completed
+session journal; legacy flat statistics migrate into Public only. A missing
+Rank XP field loads as zero. Kit XP remains at the unchanged `.xp` key, and
+neither it nor the dormant historical `.rankPoints` field is converted into
+Rank XP. Every accepted Rank XP mutation uses the existing immediate YAML save
+boundary; synchronized in-memory mutation prevents close-together awards from
+losing increments.
 
 Runtime objects are not assumed to survive a server restart unless an official mechanic requires it and the implementation explicitly serializes them. Official persistence through player death or class changes is distinct from restart persistence.
 

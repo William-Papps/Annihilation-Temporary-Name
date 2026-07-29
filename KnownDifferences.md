@@ -11,10 +11,16 @@
   instance's phase object. A separate class runtime bundle per instance is
   required before concurrent instances can activate kits. No class behavior
   was changed in Milestone 1.
-- Persistent storage is still YAML schema 3 and the Discord `/stats` contract
-  still represents existing Public totals. Separate Public/Hosted session and
-  player statistics belong to Milestone 8; Hosted play remains inaccessible
-  until that reward/statistics path is safe.
+- Persistent storage is YAML schema 4. Legacy flat totals migrate into Public
+  only, while Public and Hosted aggregates and completed-game records remain
+  separate. The in-game, schema-2 HTTP and Discord queries expose an explicit
+  category. Hosted totals remain zero in normal operation because playable
+  Hosted runtime is still fail-closed; Public activity is never copied into
+  Hosted as placeholder data.
+- Boss damage and boss kills exist in the category schema but are not yet
+  connected to the older boss damage-attribution owner. Completion delivery is
+  restart-idempotent in the local journal; there is no outbound completion
+  webhook or database delivery queue yet.
 - Milestone 4 supports one concurrent next-game voting session, not a second
   active match. Ordinary late joining closes after Phase 2 and the permission
   adapter `annihilation.public.latejoin.phase3` closes after Phase 3.

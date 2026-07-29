@@ -49,8 +49,8 @@ commands:
     description: Open the cosmetics menu.
     usage: /c
   stats:
-    description: Show player stats.
-    usage: /stats [player]
+    description: Show category-separated player stats.
+    usage: /stats [player] [public|hosted]
   enchants:
     description: View custom enchantments.
     usage: /enchants

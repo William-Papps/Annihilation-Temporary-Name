@@ -1,7 +1,13 @@
 import config from './config.js';
+import {
+  normalizeStatsCategory,
+  normalizeStatsPayload,
+} from './statsContract.js';
 
-export async function fetchStats(player) {
-  const url = `${config.statsApiBaseUrl}/stats?player=${encodeURIComponent(player)}`;
+export async function fetchStats(player, category = 'public') {
+  const normalizedCategory = normalizeStatsCategory(category);
+  const url = `${config.statsApiBaseUrl}/stats?player=${encodeURIComponent(player)}`
+    + `&category=${encodeURIComponent(normalizedCategory)}`;
 
   let response;
   try {
@@ -14,8 +20,16 @@ export async function fetchStats(player) {
   }
 
   if (response.status === 401) throw { code: 'UNAUTHORIZED' };
-  if (response.status === 400 || response.status === 404) throw { code: 'NOT_FOUND' };
+  if (response.status === 404) throw { code: 'NOT_FOUND' };
+  if (response.status === 400) throw { code: 'INVALID_REQUEST' };
   if (!response.ok) throw { code: 'UNREACHABLE' };
 
-  return response.json();
+  try {
+    return normalizeStatsPayload(
+      await response.json(),
+      normalizedCategory,
+    );
+  } catch {
+    throw { code: 'INCOMPATIBLE' };
+  }
 }

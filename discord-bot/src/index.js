@@ -1,6 +1,7 @@
 import { Client, GatewayIntentBits, EmbedBuilder, Colors } from 'discord.js';
 import config from './config.js';
 import { fetchStats } from './statsApi.js';
+import { categoryLabel } from './statsContract.js';
 import { startAnticheatSubscriber } from './anticheatFeed.js';
 import { handleDevlogCommand } from './devlog/devlogCommand.js';
 
@@ -14,38 +15,70 @@ client.once('ready', () => startAnticheatSubscriber(client));
 
 async function handleStatsCommand(interaction) {
   const player = interaction.options.getString('player', true);
+  const category =
+    interaction.options.getString('category', false) ?? 'public';
   await interaction.deferReply();
 
-  let stats;
+  let response;
   try {
-    stats = await fetchStats(player);
-  } catch (err) {
+    response = await fetchStats(player, category);
+  } catch (error) {
     const message =
-      err.code === 'UNAUTHORIZED' ? 'Stats API key is invalid or missing.' :
-      err.code === 'NOT_FOUND'    ? `No stats found for **${player}**.` :
-                                    'Stats API is offline or unreachable.';
+      error.code === 'UNAUTHORIZED'
+        ? 'Stats API key is invalid or missing.'
+        : error.code === 'NOT_FOUND'
+          ? `No stats found for **${player}**.`
+          : error.code === 'INCOMPATIBLE'
+            ? 'The server and bot stats versions do not match.'
+            : error.code === 'INVALID_REQUEST'
+              ? 'The stats request was invalid.'
+              : 'Stats API is offline or unreachable.';
     await interaction.editReply(`⚠️ ${message}`);
     return;
   }
 
+  const stats = response.stats;
+  const label = categoryLabel(response.requestedCategory);
+  const latest = response.recentGames[0];
   const embed = new EmbedBuilder()
-    .setTitle(`${stats.name}'s Annihilation Stats`)
-    .setColor(Colors.Blue)
+    .setTitle(`${response.name}'s ${label} Annihilation Stats`)
+    .setColor(label === 'Public' ? Colors.Blue : Colors.Purple)
     .addFields(
-      { name: 'Total Kills',       value: String(stats.totalKills),      inline: true },
-      { name: 'Melee Kills',       value: String(stats.kills),           inline: true },
-      { name: 'Bow Kills',         value: String(stats.bowKills),        inline: true },
-      { name: 'Deaths',            value: String(stats.deaths),          inline: true },
-      { name: 'K/D',               value: stats.kd,                      inline: true },
-      { name: '​',                  value: '​',                           inline: true },
-      { name: 'Nexus Hits',        value: String(stats.nexusHits),       inline: true },
-      { name: 'Nexus Final Blows', value: String(stats.nexusFinalBlows), inline: true },
-      { name: '​',                  value: '​',                           inline: true },
-      { name: 'Wins',              value: String(stats.wins),            inline: true },
-      { name: 'Losses',            value: String(stats.losses),          inline: true },
+      { name: 'Games', value: String(stats.gamesPlayed), inline: true },
+      { name: 'Wins', value: String(stats.wins), inline: true },
+      { name: 'Losses', value: String(stats.losses), inline: true },
+      { name: 'Total Kills', value: String(stats.totalKills), inline: true },
+      { name: 'Deaths', value: String(stats.deaths), inline: true },
+      { name: 'Assists', value: String(stats.assists), inline: true },
+      { name: 'Melee Kills', value: String(stats.kills), inline: true },
+      { name: 'Bow Kills', value: String(stats.bowKills), inline: true },
+      { name: 'K/D', value: stats.kd, inline: true },
+      { name: 'Nexus Damage', value: String(stats.nexusDamage), inline: true },
+      { name: 'Nexus Hits', value: String(stats.nexusHits), inline: true },
+      {
+        name: 'Nexus Final Blows',
+        value: String(stats.nexusFinalBlows),
+        inline: true,
+      },
     )
-    .setFooter({ text: `UUID: ${stats.uuid}` })
+    .setFooter({ text: `UUID: ${response.uuid}` })
     .setTimestamp();
+
+  if (label === 'Hosted') {
+    embed.addFields({
+      name: 'Games Hosted',
+      value: String(stats.gamesHosted),
+      inline: true,
+    });
+  }
+  if (latest) {
+    embed.addFields({
+      name: `Most Recent ${label} Game`,
+      value: `${latest.mapId} • ${latest.player.team}`
+        + ` • ${latest.player.won ? 'Won' : 'Lost'}`,
+      inline: false,
+    });
+  }
 
   await interaction.editReply({ embeds: [embed] });
 }
@@ -61,7 +94,10 @@ client.on('interactionCreate', async interaction => {
     }
   } catch (error) {
     console.error(`[interaction:${interaction.commandName}]`, error);
-    const response = { content: 'The command could not be completed.', ephemeral: true };
+    const response = {
+      content: 'The command could not be completed.',
+      ephemeral: true,
+    };
     if (interaction.deferred || interaction.replied) {
       await interaction.editReply(response);
     } else {

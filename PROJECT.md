@@ -49,7 +49,8 @@ The research snapshot was taken on 14–15 July 2026. The primary references are
 The existing plugin is a playable prototype, not yet an accurate Shotbow implementation.
 
 - The multi-game migration now has an audited architecture contract and its
-  first seven architecture milestones through the Hosted-rules boundary.
+  first eight architecture milestones through the Hosted-rules and separated
+  statistics boundaries.
   Every registered match carries an explicit
   Public/Hosted category; the registry enforces unique IDs, mutable worlds and
   player ownership; phases, teams, Nexus health, kit rules, modifier choices
@@ -91,6 +92,15 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   Nexus, death/respawn, region and several gameplay listeners still belong to
   the one Public runtime; it never starts a Hosted match against that shared
   state.
+  Public and Hosted player totals are isolated behind a mandatory statistics
+  category derived from the owning game. Public match completion writes a
+  restart-persistent, idempotent session record with map, timing, result,
+  Nexus/rule metadata and per-player rows. Legacy flat totals migrate into
+  Public only under `playerdata.yml` schema 4. `/stats [player]
+  [public|hosted]`, stats API schema 2 and the Discord category option expose
+  the ledgers separately. UUIDs are canonical, names remain display metadata,
+  and private instance whitelist membership is never persisted in or returned
+  by the stats contract.
 - The repository now has a clean shared-development baseline: generated output, dependencies, private environment state, IDE files, and unrelated projects are excluded; `README.md` is the entry point; `AGENTS.md` defines mandatory agent boundaries; `DEVELOPMENT.md` defines setup/testing/releases; `HANDOFF.md` records subsystem ownership; and pull requests use a validation/deployment checklist.
 - GitHub pushes on any development branch can now publish one plain-language Discord embed per commit through the shared bot identity. The notification contains its branch, author, clickable commit, change size, and changed files; commit bodies provide the explanation and a tested changed-area summary is used as fallback. Administrator-only `/devlog status`, `/devlog test`, and `/devlog announce` commands support configuration checks and manual notices without weakening `/stats`.
 - All 40 official classes now have selectable framework implementations: Civilian, Miner, Archer, Warrior, Healer, Handyman, Mercenary, Scout, Alchemist, Acrobat, Lumberjack, Pyro, Thor, Berserker, Assassin, Immobilizer, Swapper, Succubus, Scorpio, Vampire, Dasher, Tinkerer, Transporter, Bard, Defender, Enchanter, Farmer, Builder, Neptune, Spider, Rift Walker, Robin Hood, Tank, Sniper, Ninja, Hunter, Engineer, Bloodmage, Spy, and Wizard. No selectable class ability remains in the embedded legacy handler.
@@ -171,12 +181,12 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   Reaper fangs, frost snapshots, bow marks, charge/hold sessions, and GUI state
   all have explicit death, logout, match-end, or disable cleanup.
 - The clean composite build succeeds without compiler warnings on Java 21
-  against Paper `1.21.11-R0.1-SNAPSHOT`. The current plugin suite has 850
-  tests: 848 pass and two obsolete Builder Replication Cache scenarios are
+  against Paper `1.21.11-R0.1-SNAPSHOT`. The current plugin suite has 917
+  tests: 915 pass and two obsolete Builder Replication Cache scenarios are
   explicitly skipped because that controller was removed. The current
-  11,991,569-byte JAR has SHA-256
-  `C561F8EB691FB85275F0B72F11F5B0D1688276CC93F955D0C95FBB2148BDAA0F`.
-  Every tracked anticheat test and all nine Discord-bot tests also pass.
+  12,249,279-byte JAR has SHA-256
+  `4550BC40F0643C73892FBD5F271766C0C816070D446E6310FEC2D02731CB96C5`.
+  All 62 tracked anticheat tests and all 12 Discord-bot tests also pass.
 - The July 2026 correction adds ability-item-only action-bar presentation with progressive whole-second cooldowns, unique non-merging class-item identities, Tank-only shields, desired-tool block breaking, locked brewing fuel, pre-Phase-3 diamond suppression, phase timing boss bars, concurrent adult bosses, and recent-player damage attribution for effect deaths. Passive equipment, ordinary tools, the Nexus Compass, and starter potions no longer produce class READY/cooldown messages.
 - The follow-up correction makes class selection immediately clean Tinkerer pads and Bard boxes, keeps Spy/Assassin inventories physically intact during viewer-only concealment, repairs repeatable Acrobat recharge, separates Scout casting from its 0.2-second boost cooldown, requires Scout's hook to connect to solid terrain before applying velocity, delays Scorpio pulls by 0.3 seconds, and applies the requested Wizard and Robin Hood timing/mount rules. Existing version-3 configurations migrate only unchanged prior defaults.
 - The latest playtest correction makes any enemy main-hand right-click destroy the full Transporter connection even through a previously cancelled protected-block interaction, allows ordinary `/kill` while only one endpoint exists, guarantees the resulting death removes that endpoint, and charges Enchanting Table uses from the complete displayed pre-enchant level requirement.

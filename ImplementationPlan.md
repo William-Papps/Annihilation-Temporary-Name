@@ -5,7 +5,8 @@
 The owner-approved eight-milestone migration is specified in
 `MultiGameArchitecture.md`.
 
-Milestones 1 through 7 are implemented through the safe Hosted start boundary.
+Milestones 1 through 8 are implemented through the safe Hosted start and
+separated statistics boundaries.
 Milestone 1 supplies explicit Public/Hosted categories and reward
 policies, the `GameInstance` aggregate, registry/world/player uniqueness,
 isolated teams/Nexuses/phases/kit bans/modifiers, instance task scopes, and an
@@ -51,10 +52,16 @@ damage and bleed hooks, and complete start validation. Its runtime gateway is
 intentionally unavailable in the Paper adapter until the singleton Public
 phase/Nexus/region/death owners are extracted; no second match is faked.
 
-Next is Milestone 8: category-separated Public/Hosted statistics plus the
-versioned idempotent API and Discord contract. Playable concurrent Hosted
-runtime extraction remains a prerequisite before Hosted session completion can
-produce real statistics.
+Milestone 8 adds category-separated Public/Hosted aggregate persistence,
+idempotent completed-game records, schema-4 legacy migration, in-game category
+selection, a versioned schema-2 API and a Discord Public/Hosted option. Legacy
+flat totals migrate into Public only and whitelist membership is absent from
+the external contract.
+
+Next is the coordinated per-instance gameplay runtime extraction. Playable
+concurrent Hosted runtime remains a prerequisite before real Hosted session
+completion can produce statistics; the Hosted ledger is deliberately not
+backfilled from Public play.
 
 ## Shadow anticheat milestone
 

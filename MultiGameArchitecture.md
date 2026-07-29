@@ -26,8 +26,8 @@ The audit was performed before Milestone 1 changes.
 | Maps and worlds | `MapConfigurationSettings`, `GameMapBootstrap` | One mutable active map world | Milestone 2 adds a template registry and disposable world copies |
 | Inventory transitions | Direct clears and kit/lobby grants | No typed context transition | Milestones 3–5 introduce a routing service and rejoin snapshots |
 | Disconnect/reconnect | Quit removes team and aborts the round | No rejoin session | Milestone 5 adds instance-owned rejoin sessions and abandonment grace |
-| Persistence | `playerdata.yml`, schema 3 | No database or game-session schema | Public and Hosted statistics receive mandatory separate categories in Milestone 8 |
-| Stats API and Discord | Embedded `/stats` HTTP endpoint and bot `/stats` command | Public flat totals only | Milestone 8 versions the contract and exposes Public/Hosted categories |
+| Persistence | `playerdata.yml`, schema 4 | Category player aggregates and completed session journal | Legacy flat totals migrate into Public only; every new write has a mandatory category |
+| Stats API and Discord | Embedded schema-2 `/stats` HTTP endpoint and bot `/stats` command | Explicit Public/Hosted query | Clients reject stale or cross-category payloads |
 | Commands and GUIs | Plugin executor plus internal `InventoryHolder` types | Most menus are nested in the plugin | New menus use dedicated holders/services and validate owner, instance and revision |
 | Tests | JUnit, MockBukkit, pure service tests | Strong kit/map/rank coverage; no instance tests | Each milestone adds pure isolation tests before Paper integration tests |
 
@@ -73,8 +73,8 @@ World names and host presence never determine the category.
    preference, modifier registry/hooks and complete start validation. The
    current runtime gateway deliberately rejects launch until Public singleton
    gameplay owners are extracted.
-8. **Statistics and Discord:** strictly separated Public/Hosted persistence and
-   a versioned, idempotent API/bot contract.
+8. **Statistics and Discord (implemented):** strictly separated
+   Public/Hosted persistence and a versioned, idempotent API/bot contract.
 
 ## Milestone 2 world lifecycle
 
@@ -232,6 +232,39 @@ runtime gateway. The production gateway remains unavailable because the
 playable phase/Nexus/region/death runtime is still owned by the Public
 compatibility adapter. A rejected gateway leaves the instance in `LOBBY`;
 settings do not lock and no Public state changes.
+
+## Milestone 8 statistics and external contract
+
+`GameStatisticsLedger` stores one aggregate per player per mandatory
+`GameStatisticsCategory`. Kill, death, assist, Nexus, kit-XP and rank-XP
+writes accept an owning game and derive their category from
+`GameRewardPolicy`; no write API accepts a free category. Its active-game
+rows become a completed `GameSessionRecord` at most once per game UUID.
+Public completion counts every retained team assignment, including a player
+with a live reconnect reservation, rather than only currently online players.
+
+`GameSessionRecord` is schema 1 and contains safe delivery metadata: category,
+map, optional host, visibility, timestamps, end reason, winner, starting
+Nexus health, modifiers, banned kits, captains and per-player team/result
+statistics. UUID is canonical identity. Player names are mutable presentation
+metadata outside the session. Instance whitelist membership has no field and
+cannot leak through persistence or API presentation.
+
+`GameStatisticsYaml` upgrades `playerdata.yml` to schema 4. The old flat
+`players.<uuid>.stats` object is interpreted as historical Public data only;
+Hosted totals start at zero. Both category aggregates and completed game IDs
+survive restart, preserving completion-delivery idempotency.
+
+The embedded `/stats` API is schema 2 and requires an explicit response
+category, with Public as the backwards query default. It returns category
+totals plus only that player's recent games in the same category. The Discord
+slash command adds a Public/Hosted choice and rejects mismatched schema or
+category payloads. Plugin and bot therefore need to be deployed together when
+moving from the legacy flat response.
+
+The Hosted ledger is ready but remains empty in production until the
+Milestone-7 fail-closed runtime gateway is replaced by an isolated playable
+Hosted runtime. It is not populated from Public gameplay as a preview.
 
 ## Milestone 1 compatibility adapter
 

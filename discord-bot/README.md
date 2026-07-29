@@ -85,8 +85,33 @@ npm start
 ### Player statistics
 
 ```text
-/stats player:<name-or-uuid>
+/stats player:<name-or-uuid> category:<public-or-hosted>
 ```
+
+The category is optional and defaults to `Public`. Public and Hosted totals
+are stored and displayed independently. The plugin exposes stats API schema
+version 2; deploy the matching plugin and bot together when upgrading.
+
+### Stats API schema 2
+
+The bot calls:
+
+```text
+GET /stats?player=<name-or-uuid>&category=<public-or-hosted>
+X-API-Key: <configured key>
+```
+
+The response contains `schemaVersion`, canonical `uuid`, display `name`,
+mandatory `category`, a `stats` aggregate, and `recentGames` from that same
+category. `stats` contains games played, wins/losses, melee/bow/total kills,
+deaths, assists, K/D, Nexus damage/hits/heals/final blows, boss damage/kills,
+Rank XP earned, kit XP earned, played seconds, and games hosted.
+
+Each recent game contains its session schema version, game/category/map IDs,
+optional host UUID, visibility, start/end timestamps, end reason, optional
+winning team, starting Nexus HP, modifiers, banned kits, and the queried
+player's team, kills, deaths, assists, Nexus damage, and win result. Names are
+display metadata only. Private instance whitelist contents are never included.
 
 ### Administrator-only development tools
 

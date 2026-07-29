@@ -21,17 +21,22 @@ or after merging a milestone.
 
 ## Current ownership
 
-Milestone 7 ownership update: `codex/multi-game-m1` now contains the
-instance-scoped Nexus, kit/captain-ban, modifier, and start-validation layer.
-The Paper runtime gateway remains fail-closed until the Public singleton
-phase/Nexus/region/death owners are extracted. The next safe milestone is
-Milestone 8 statistics/API work or that coordinated runtime extraction.
+Milestones 7 and 8 on `codex/multi-game-m1` now contain the instance-scoped
+Nexus, kit/captain-ban, modifier, start-validation and category-separated
+statistics/API layers. The Paper runtime gateway remains fail-closed until the
+Public singleton phase/Nexus/region/death owners are extracted.
+
+Milestone 8 is now owned on `codex/multi-game-m1`: mandatory Public/Hosted
+statistics categories, YAML migration, idempotent game-session summaries, and
+the versioned stats API/Discord contract. Other branches should avoid
+`playerdata.yml` schema, the embedded `/stats` handler, and `discord-bot` stats
+commands until this ownership is released.
 
 | Subsystem | Owner/branch | State | Safe integration point |
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
-| Multi-game instance migration | `codex/multi-game-m1` | Milestones 1–6 implemented; Hosted drafts, isolated protected lobbies, visibility, whitelist, reconnect grace, browser joining and host controls are complete and validated on this branch | Next safe work is Milestone 7 per-instance Nexus/kit-ban/modifier configuration and the isolated Hosted gameplay runtime; coordinate high-conflict plugin bootstrap edits |
+| Multi-game instance migration | `codex/multi-game-m1` | Milestones 1–8 implemented through fail-closed Hosted start and category-separated stats/API/Discord; Hosted drafts, staging, rules and external stats contracts are isolated and validated | Next safe work is coordinated extraction of the per-instance gameplay runtime; coordinate high-conflict plugin bootstrap edits |
 | Map package/import/validation | `codex/map-protection-boxes` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, legacy-map clone recovery, and named map-wide full-height protection footprints implemented; live map-edit/protection playtest pending | Coordinate map schema additions with lobby/match owner |
 | Isolated boss arena, portals, rewards, and stash | `codex/boss-loot-items` | Boss-loot milestone complete: fixed boss identities, typed 37-item registry, one-choice Boss Buff shop, fixed Legendary pools/catalogue, and executable item abilities; live multiplayer verification pending | Extend through `BossFactory`, `BossItemRuntime`, and registry definitions; final boss AI/maps remain deliberately deferred |
 | Existing class framework and kits | Protected | Established | Modify only for an explicit class task |
@@ -50,6 +55,22 @@ Milestone 8 statistics/API work or that coordinated runtime extraction.
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
 ## Recently completed
+
+- Added Milestone 8 category-separated statistics. Public and Hosted writes
+  derive their mandatory category from the owning game, player aggregates and
+  completed session rows persist independently, duplicate completion by game
+  UUID is rejected, and legacy flat totals migrate only into Public under
+  player-data schema 4. `/stats`, HTTP stats schema 2 and Discord now query
+  Public/Hosted explicitly and reject stale/cross-category payloads. Session
+  output includes safe match/rule/player metadata and structurally excludes
+  instance whitelist contents. The warning-enabled clean composite build
+  passes 917 plugin tests across 283 suites (915 passing and the two existing
+  Builder skips), all 62 anticheat tests and all 12 Discord tests. The
+  resulting 12,249,279-byte plugin JAR has SHA-256
+  `4550BC40F0643C73892FBD5F271766C0C816070D446E6310FEC2D02731CB96C5`.
+  Hosted totals remain empty until the runtime gateway can safely launch
+  isolated Hosted gameplay. Live end-to-end Public completion, restart
+  migration, authenticated API and Discord slash-command checks remain.
 
 - Added Milestone 7 Hosted rules. Nexus HP uses configured bounds, all-kit
   access remains temporary, global host/captain bans override access, captain
@@ -349,9 +370,10 @@ rewrite match lifecycle, map schema, and boss-world orchestration.
 
 ## Active branch ownership
 
-- `codex/multi-game-m1` is currently owned for multi-game Milestone 7:
-  instance-scoped Hosted Nexus health, kit access/bans, captains, modifiers,
-  pregame validation, and the isolated Hosted runtime start boundary.
+- `codex/multi-game-m1` is currently owned through multi-game Milestone 8:
+  instance-scoped Hosted rules plus category-separated persistence, stats API
+  and Discord querying. The next integration point is the isolated Hosted
+  gameplay runtime extraction.
 - The class implementations remain out of scope. Integration is limited to
   resolving kit availability through the owning `GameInstance`.
 
