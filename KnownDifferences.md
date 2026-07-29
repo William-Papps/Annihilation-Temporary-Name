@@ -565,10 +565,9 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
 
 ### Milestone 3 staged behavior
 
-- `server.display-address` defaults to the explicit placeholder
-  `play.example.net`. Operators must configure the intended public address;
-  automatic backend, machine, tunnel or proxy discovery is intentionally
-  prohibited.
+- `server.display-address` now defaults to the explicit public identity
+  `play.anniheaven.net`; automatic backend, machine, tunnel or proxy discovery
+  is intentionally prohibited.
 - The Game Browser has safe registry projections for Public voting/running
   games and viewer-authorized Hosted entries. It cannot show maximum player
   counts because `GameInstance` has no capacity contract yet.
@@ -576,10 +575,12 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
   one-use Rejoin entries. A rejoin restores the retained team and selected
   class without generating starter gear; an unsafe saved stand uses team
   spawn.
-- Hosted and spectator in-match sidebar variants remain future work. Hosted
-  pregame lobbies now render an instance-specific staging sidebar. The shared
-  explicit address is present in main-lobby, voting, Public-game and Hosted
-  staging sidebars.
+- Main-lobby, voting, team-selection, active-game and spectator sidebars are
+  instance-scoped and update in place. Hosted games use their own map, phase,
+  configured teams and Nexus health. The isolated Hosted boss-world clone is
+  not yet backed by a per-game boss lifecycle, so P4+ Hosted sidebars show
+  `Boss: Unavailable` (or `Not Configured` to administrators) instead of
+  leaking the Public encounter.
 
 ### Milestone 6–7 staged Hosted behavior
 

@@ -1,10 +1,27 @@
-config-version: 9
+config-version: 10
 
 # Public presentation only. This is never inferred from server.properties,
 # backend bind addresses, local IPs, tunnels, or proxy configuration.
 server:
   display-name: "ANNI HEAVEN"
-  display-address: "play.example.net"
+  display-address: "play.anniheaven.net"
+
+scoreboard:
+  enabled: true
+  main-lobby:
+    show-current-games: true
+    maximum-game-lines: 8
+    show-voting: true
+    show-hosted-count: false
+  game:
+    show-map: true
+    show-phase: true
+    show-nexus-health: true
+    show-boss-from-phase: 4
+  boss:
+    show-live-boss-name: true
+    show-next-spawn-timer: true
+    timer-format: "MM:SS"
 
 # Current official ordinary admission ends after Phase 2. The privileged Phase
 # 3 permission is an adapter for Shotbow's active-premium admission boundary.

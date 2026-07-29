@@ -131,8 +131,6 @@ import me.jadehypixel.annihilation.lobby.HostedLobbyItems;
 import me.jadehypixel.annihilation.lobby.HostedLobbyProtectionListener;
 import me.jadehypixel.annihilation.lobby.LobbyNavigationItems;
 import me.jadehypixel.annihilation.lobby.LobbyItemProtectionListener;
-import me.jadehypixel.annihilation.lobby.LobbyScoreboardRenderer;
-import me.jadehypixel.annihilation.lobby.LobbyScoreboardView;
 import me.jadehypixel.annihilation.lobby.LobbySetupCommand;
 import me.jadehypixel.annihilation.lobby.hostedui.HostedGameUiUpdateService;
 import me.jadehypixel.annihilation.lobby.hostedui.HostedGameStateChange;
@@ -177,6 +175,12 @@ import me.jadehypixel.annihilation.rank.RankService;
 import me.jadehypixel.annihilation.rank.RankUpPresentationListener;
 import me.jadehypixel.annihilation.rank.RankXpService;
 import me.jadehypixel.annihilation.rank.RankXpDataField;
+import me.jadehypixel.annihilation.scoreboard.AnnihilationScoreboardService;
+import me.jadehypixel.annihilation.scoreboard.BossScoreboardView;
+import me.jadehypixel.annihilation.scoreboard.ScoreboardContext;
+import me.jadehypixel.annihilation.scoreboard.ScoreboardSettings;
+import me.jadehypixel.annihilation.scoreboard.ShotbowSidebarRenderer;
+import me.jadehypixel.annihilation.scoreboard.SidebarView;
 import me.jadehypixel.annihilation.shop.PhysicalShopService;
 import me.jadehypixel.annihilation.shop.ShopCatalog;
 import me.jadehypixel.annihilation.shop.ShopInventoryListener;
@@ -275,6 +279,7 @@ import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.event.world.WorldUnloadEvent;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
@@ -420,7 +425,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private HostedMatchRuntimeService hostedRuntime;
     private GameModifierEngine hostedModifiers;
     private GameModifierRegistry gameModifierRegistry;
-    private LobbyScoreboardRenderer lobbyScoreboardRenderer;
+    private volatile ScoreboardSettings scoreboardSettings;
+    private AnnihilationScoreboardService scoreboardService;
     private final PlayerRoutingService playerRoutes =
             new PlayerRoutingService();
     private final PublicVotingService publicVoting =
@@ -937,7 +943,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 this::lobbySpawn,
                 this::isEligibleBossParticipant,
                 event -> PlayerDamageSourceResolver.resolve(
-                        event, classFramework.fires()));
+                        event, classFramework.fires()),
+                this::updatePublicGameSidebar);
         BossAdminCommand bossAdmin = new BossAdminCommand(
                 bossLifecycle, this::reloadBossConfiguration);
         getCommand("bossadmin").setExecutor(bossAdmin);
@@ -1060,6 +1067,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         themeService = new ThemeService(snapshot);
         menuDefinitionService = new MenuDefinitionService(snapshot);
         serverPresentationSettings = ServerPresentationSettings.from(snapshot);
+        scoreboardSettings = ScoreboardSettings.from(snapshot);
         publicRoutingSettings = PublicGameRoutingSettings.from(snapshot);
         HostedGameSettings nextHostedGameSettings =
                 HostedGameSettings.from(snapshot);
@@ -1190,6 +1198,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     @Override
     public void onDisable() {
         if (!runtimeInitialized) {
+            if (scoreboardService != null) {
+                scoreboardService.close();
+                scoreboardService = null;
+            }
             if (adminModeService != null) {
                 adminModeService.close();
                 adminModeService = null;
@@ -1252,6 +1264,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             stashGui.close();
         }
         endRoundToLobby(false);
+        if (scoreboardService != null) {
+            scoreboardService.close();
+            scoreboardService = null;
+        }
         closeGameInfrastructure();
         bossLifecycle = null;
         configurationManager = null;
@@ -1550,7 +1566,13 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 lobbyNavigationActionKey,
                 this::openGameBrowser,
                 this::openHostedGameEntry);
-        lobbyScoreboardRenderer = new LobbyScoreboardRenderer();
+        scoreboardService = new AnnihilationScoreboardService(
+                this,
+                new ShotbowSidebarRenderer(Clock.systemUTC()),
+                this::sidebarView,
+                () -> scoreboardSettings,
+                () -> serverPresentationSettings,
+                this::copyPluginTeams);
     }
 
     private void openGameBrowser(Player player) {
@@ -1781,7 +1803,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         player.sendMessage(Component.text(
                 "Entered the Hosted match.",
                 NamedTextColor.GREEN));
-        updateSidebar();
+        updateGameSidebar(game);
     }
 
     private void enterCreatedHostedLobby(
@@ -4574,6 +4596,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         UUID playerId = player.getUniqueId();
+        if (scoreboardService != null) {
+            scoreboardService.remove(playerId);
+        }
         GameInstance assignedGame = gameInstances.findByPlayer(
                 playerId).orElse(null);
         hostedGames.hostDisconnected(playerId);
@@ -4646,6 +4671,13 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             }
             updateSidebar();
         });
+    }
+
+    @EventHandler
+    public void onWorldUnload(WorldUnloadEvent event) {
+        if (runtimeInitialized && isEnabled()) {
+            Bukkit.getScheduler().runTask(this, this::updateSidebar);
+        }
     }
 
     @EventHandler
@@ -6550,7 +6582,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         giveExperience(player, gameplaySettings.nexusDamageXp(), "Nexus damage");
         player.sendActionBar(damageMessage);
         Bukkit.broadcast(damageMessage);
-        updateSidebar();
+        updatePublicGameSidebar();
 
         if (hp == 0) {
             giveExperience(player, gameplaySettings.nexusDestroyXp(), "Nexus destroyed");
@@ -7301,7 +7333,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             phaseSecondsRemaining--;
             updatePhaseBossBar();
             if (phaseSecondsRemaining > 0) {
-                updateSidebar();
                 return;
             }
 
@@ -7336,7 +7367,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             } else {
                 phaseSecondsRemaining = gameplaySettings.phaseDurationSeconds(phase);
             }
-            updateSidebar();
+            updatePublicGameSidebar();
         }, 20L, 20L));
     }
 
@@ -7492,7 +7523,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             } else {
                 bossSpawnSeconds--;
             }
-            updateSidebar();
+            updatePublicGameSidebar();
         }, 0L, 20L));
     }
 
@@ -7866,30 +7897,14 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private void updateSidebar() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            Scoreboard scoreboard = Bukkit.getScoreboardManager().getNewScoreboard();
-            copyPluginTeams(scoreboard);
-            if (isInLobbyWorld(player)) {
-                fillLobbySidebar(scoreboard);
-            } else if (hostedLobbyFor(player).isPresent()) {
-                fillHostedLobbySidebar(
-                        scoreboard,
-                        hostedLobbyFor(player).orElseThrow());
-            } else if (hostedRunningFor(player).isPresent()) {
-                fillHostedGameSidebar(
-                        scoreboard,
-                        hostedRunningFor(player).orElseThrow());
-            } else if (shouldShowNexusSidebar(player)) {
-                fillNexusSidebar(scoreboard);
-            } else if (shouldShowVotingSidebar(player)) {
-                fillVotingSidebar(scoreboard);
-            }
-            player.setScoreboard(scoreboard);
+        if (scoreboardService != null) {
+            scoreboardService.reconcile(Bukkit.getOnlinePlayers());
         }
     }
 
     private void hostedUiChanged(GameInstance game) {
-        updateSidebar();
+        updateGameSidebar(game);
+        updateMainLobbySidebar();
         if (hostedGuiUpdates == null || game == null) {
             return;
         }
@@ -7899,30 +7914,221 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 game.uiRevision()));
     }
 
+    private void updateGameSidebar(GameInstance game) {
+        if (scoreboardService != null && game != null) {
+            scoreboardService.refreshGame(game.id());
+        }
+    }
+
+    private void updatePublicGameSidebar() {
+        updateGameSidebar(publicGame);
+        updateMainLobbySidebar();
+    }
+
+    private void updateMainLobbySidebar() {
+        if (scoreboardService != null) {
+            scoreboardService.refreshContext(ScoreboardContext.MAIN_LOBBY);
+        }
+    }
+
+    private SidebarView sidebarView(Player player) {
+        Optional<GameInstance> hostedLobby = hostedLobbyFor(player);
+        if (hostedLobby.isPresent()) {
+            return gameSidebarView(
+                    player,
+                    hostedLobby.orElseThrow(),
+                    ScoreboardContext.TEAM_SELECTION,
+                    false);
+        }
+        Optional<GameInstance> hostedRunning = hostedRunningFor(player);
+        if (hostedRunning.isPresent()) {
+            GameInstance game = hostedRunning.orElseThrow();
+            return gameSidebarView(
+                    player,
+                    game,
+                    game.spectators().contains(player.getUniqueId())
+                            ? ScoreboardContext.SPECTATING_GAME
+                            : ScoreboardContext.ACTIVE_GAME,
+                    false);
+        }
+        if (isInLobbyWorld(player)) {
+            return mainLobbySidebarView();
+        }
+        if (shouldShowVotingSidebar(player)) {
+            return gameSidebarView(
+                    player,
+                    publicGame,
+                    ScoreboardContext.VOTING_LOBBY,
+                    true);
+        }
+        if (shouldShowNexusSidebar(player) && publicGame != null) {
+            return gameSidebarView(
+                    player,
+                    publicGame,
+                    publicGame.spectators().contains(player.getUniqueId())
+                            ? ScoreboardContext.SPECTATING_GAME
+                            : ScoreboardContext.ACTIVE_GAME,
+                    false);
+        }
+        return mainLobbySidebarView();
+    }
+
+    private SidebarView mainLobbySidebarView() {
+        List<SidebarView.GameSummary> games = new ArrayList<>();
+        if (publicGame != null
+                && (publicGame.lifecycle() == GameLifecycleState.RUNNING
+                || publicGame.lifecycle() == GameLifecycleState.ENDING)) {
+            String state = publicGame.phases().current()
+                    .map(phase -> "Phase " + phase.number())
+                    .orElse(publicGame.lifecycle()
+                            == GameLifecycleState.ENDING
+                            ? "Ending" : "Running");
+            games.add(new SidebarView.GameSummary(
+                    mapTemplates.require(
+                            publicGame.mapTemplateId()).displayName(),
+                    state,
+                    publicGame.id()));
+        }
+        return new SidebarView(
+                ScoreboardContext.MAIN_LOBBY,
+                null,
+                false,
+                "",
+                0,
+                publicVoting.current().isPresent(),
+                games,
+                gameBrowserDirectory == null
+                        ? 0
+                        : gameBrowserDirectory.joinableHostedGameCount(),
+                List.of(),
+                BossScoreboardView.hidden());
+    }
+
+    private SidebarView gameSidebarView(
+            Player viewer,
+            GameInstance game,
+            ScoreboardContext context,
+            boolean voting
+    ) {
+        if (game == null) {
+            return new SidebarView(
+                    context,
+                    null,
+                    false,
+                    "",
+                    0,
+                    voting,
+                    List.of(),
+                    0,
+                    List.of(),
+                    BossScoreboardView.hidden());
+        }
+        int phase = context == ScoreboardContext.ACTIVE_GAME
+                || context == ScoreboardContext.SPECTATING_GAME
+                ? game.phases().current().map(GamePhase::number).orElse(1)
+                : 0;
+        List<SidebarView.NexusSummary> nexuses =
+                game.nexuses().snapshot().entrySet().stream()
+                        .sorted(Map.Entry.comparingByKey())
+                        .map(entry -> new SidebarView.NexusSummary(
+                                entry.getKey(),
+                                entry.getValue().startingHealth(),
+                                entry.getValue().currentHealth()))
+                        .toList();
+        return new SidebarView(
+                context,
+                game.id(),
+                game.category() == GameCategory.HOSTED,
+                mapTemplates.require(game.mapTemplateId()).displayName(),
+                phase,
+                voting,
+                List.of(),
+                0,
+                nexuses,
+                bossScoreboardView(viewer, game, phase));
+    }
+
+    private BossScoreboardView bossScoreboardView(
+            Player viewer,
+            GameInstance game,
+            int phase
+    ) {
+        if (phase < scoreboardSettings.showBossFromPhase()) {
+            return BossScoreboardView.hidden();
+        }
+        boolean administrator = viewer.isOp()
+                || viewer.hasPermission("annihilation.admin");
+        if (game.category() == GameCategory.HOSTED) {
+            // Hosted boss worlds are isolated, but encounter runtime ownership
+            // is not connected yet. Never leak the Public encounter here.
+            return BossScoreboardView.unavailable(administrator);
+        }
+        if (bossLifecycle == null) {
+            return BossScoreboardView.unavailable(administrator);
+        }
+        BossLifecycleService.Status status = bossLifecycle.status();
+        return switch (status.state()) {
+            case ACTIVE -> {
+                Entity entity = status.bossId() == null
+                        ? null : Bukkit.getEntity(status.bossId());
+                if (entity != null && entity.isValid()
+                        && !entity.isDead() && status.type() != null) {
+                    yield BossScoreboardView.active(
+                            status.type().displayName());
+                }
+                yield BossScoreboardView.preparing();
+            }
+            case COOLDOWN -> BossScoreboardView.cooldown(
+                    status.cooldownEndsAtEpochMillis());
+            case SPAWNING -> BossScoreboardView.spawning();
+            case CONFIGURATION_BLOCKED, DISABLED ->
+                    BossScoreboardView.unavailable(administrator);
+            case WAITING_FOR_PHASE_4, DEATH_RESOLUTION, MATCH_ENDED ->
+                    BossScoreboardView.preparing();
+        };
+    }
+
     private void copyPluginTeams(Scoreboard scoreboard) {
-        Team red = scoreboard.registerNewTeam(RED_TEAM);
+        Team red = scoreboard.getTeam(RED_TEAM);
+        if (red == null) {
+            red = scoreboard.registerNewTeam(RED_TEAM);
+        }
         red.displayName(Component.text("Red", NamedTextColor.RED));
         red.color(NamedTextColor.RED);
         red.setAllowFriendlyFire(false);
 
-        Team blue = scoreboard.registerNewTeam(BLUE_TEAM);
+        Team blue = scoreboard.getTeam(BLUE_TEAM);
+        if (blue == null) {
+            blue = scoreboard.registerNewTeam(BLUE_TEAM);
+        }
         blue.displayName(Component.text("Blue", NamedTextColor.BLUE));
         blue.color(NamedTextColor.BLUE);
         blue.setAllowFriendlyFire(false);
 
-        Team yellow = scoreboard.registerNewTeam(
-                scoreboardTeamName(TeamId.YELLOW));
+        String yellowId = scoreboardTeamName(TeamId.YELLOW);
+        Team yellow = scoreboard.getTeam(yellowId);
+        if (yellow == null) {
+            yellow = scoreboard.registerNewTeam(yellowId);
+        }
         yellow.displayName(Component.text(
                 "Yellow", NamedTextColor.YELLOW));
         yellow.color(NamedTextColor.YELLOW);
         yellow.setAllowFriendlyFire(false);
 
-        Team green = scoreboard.registerNewTeam(
-                scoreboardTeamName(TeamId.GREEN));
+        String greenId = scoreboardTeamName(TeamId.GREEN);
+        Team green = scoreboard.getTeam(greenId);
+        if (green == null) {
+            green = scoreboard.registerNewTeam(greenId);
+        }
         green.displayName(Component.text(
                 "Green", NamedTextColor.GREEN));
         green.color(NamedTextColor.GREEN);
         green.setAllowFriendlyFire(false);
+
+        red.getEntries().forEach(red::removeEntry);
+        blue.getEntries().forEach(blue::removeEntry);
+        yellow.getEntries().forEach(yellow::removeEntry);
+        green.getEntries().forEach(green::removeEntry);
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (isOnTeam(player, RED_TEAM)) {
@@ -8015,17 +8221,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         obj.getScore(SIDEBAR_KEYS[7]).customName(Component.text(
                 serverPresentationSettings.displayAddress(),
                 NamedTextColor.GOLD));
-    }
-
-    private void fillLobbySidebar(Scoreboard scoreboard) {
-        lobbyScoreboardRenderer.render(
-                scoreboard,
-                serverPresentationSettings,
-                new LobbyScoreboardView(
-                        currentPublicGameSummary(),
-                        votingPlayerCount(),
-                        gameBrowserDirectory.joinableHostedGameCount(),
-                        Bukkit.getOnlinePlayers().size()));
     }
 
     private Optional<GameInstance> hostedLobbyFor(Player player) {
@@ -9262,7 +9457,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     game, GamePhase.PHASE_1,
                     gameplaySettings.phaseDurationSeconds(
                             GamePhase.PHASE_1));
-            updateSidebar();
+            updateGameSidebar(game);
         }
 
         @Override
@@ -9302,7 +9497,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                                 + "You were returned safely.",
                         NamedTextColor.RED));
             }
-            updateSidebar();
+            updateGameSidebar(game);
         }
 
         @Override
@@ -9345,7 +9540,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                         0.8F,
                         0.8F + (phase.number() * 0.08F));
             });
-            updateSidebar();
+            updateGameSidebar(game);
         }
 
         @Override
@@ -9390,7 +9585,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                         gameplaySettings.destroyedNexusMaterial());
             }
             savePlayerData();
-            updateSidebar();
+            updateGameSidebar(game);
         }
 
         @Override
@@ -9415,7 +9610,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                         nexusTeam,
                         gameplaySettings.destroyedNexusMaterial());
             }
-            updateSidebar();
+            updateGameSidebar(game);
         }
 
         @Override

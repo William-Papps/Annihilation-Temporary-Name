@@ -7,7 +7,7 @@ import java.util.Objects;
 
 /** Applies narrowly scoped migrations to configuration files created by older plugin builds. */
 public final class PluginConfigurationMigrator {
-    public static final int CURRENT_VERSION = 9;
+    public static final int CURRENT_VERSION = 10;
     private static final String VERSION_PATH = "config-version";
     private static final String TRANSPORTER_COOLDOWN_PATH =
             "classes.transporter.travel.cooldown-seconds";
@@ -76,6 +76,20 @@ public final class PluginConfigurationMigrator {
                     "hosted-games.modifiers.phase-5-nexus-bleed.enabled-in-creator", true,
                     "hosted-games.modifiers.phase-5-nexus-bleed.interval-seconds", 120,
                     "hosted-games.modifiers.phase-5-nexus-bleed.damage", 1);
+    private static final Map<String, Object> VERSION_TEN_ADDITIONS =
+            Map.ofEntries(
+                    Map.entry("scoreboard.enabled", true),
+                    Map.entry("scoreboard.main-lobby.show-current-games", true),
+                    Map.entry("scoreboard.main-lobby.maximum-game-lines", 8),
+                    Map.entry("scoreboard.main-lobby.show-voting", true),
+                    Map.entry("scoreboard.main-lobby.show-hosted-count", false),
+                    Map.entry("scoreboard.game.show-map", true),
+                    Map.entry("scoreboard.game.show-phase", true),
+                    Map.entry("scoreboard.game.show-nexus-health", true),
+                    Map.entry("scoreboard.game.show-boss-from-phase", 4),
+                    Map.entry("scoreboard.boss.show-live-boss-name", true),
+                    Map.entry("scoreboard.boss.show-next-spawn-timer", true),
+                    Map.entry("scoreboard.boss.timer-format", "MM:SS"));
 
     private PluginConfigurationMigrator() {
     }
@@ -176,6 +190,19 @@ public final class PluginConfigurationMigrator {
                     checked.set(path, value);
                 }
             });
+        }
+        if (version < 10) {
+            VERSION_TEN_ADDITIONS.forEach((path, value) -> {
+                if (!checked.contains(path, true)) {
+                    checked.set(path, value);
+                }
+            });
+            if ("play.example.net".equals(
+                    checked.getString("server.display-address"))) {
+                checked.set(
+                        "server.display-address",
+                        "play.anniheaven.net");
+            }
         }
         checked.set(VERSION_PATH, CURRENT_VERSION);
         return true;

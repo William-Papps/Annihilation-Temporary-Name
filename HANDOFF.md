@@ -24,12 +24,13 @@ or after merging a milestone.
 `codex/multi-game-m1` now contains Milestones 1 through 8 plus the playable
 instance-scoped Hosted runtime and launcher update. The branch remains the
 owner through live verification of the high-conflict Paper adapter, Hosted
-lifecycle, root configuration version 9 and one-click deployment changes.
+lifecycle, root configuration version 10 and one-click deployment changes.
 
 | Subsystem | Owner/branch | State | Safe integration point |
 |---|---|---|---|
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
+| Instance-scoped sidebar | `codex/multi-game-m1` | Shotbow-inspired retained sessions, five contexts, per-game targeted refresh, authoritative Public boss display and configured public address implemented; live visual check pending | Extend `scoreboard/` records/renderers and publish instance events; connect Hosted boss status only through a real per-game lifecycle |
 | Multi-game instance migration | `codex/multi-game-m1` | Milestones 1–8 plus playable Hosted runtime, isolated pregame/arena/boss world ownership, live GUI rebinding and empty-lobby cleanup implemented and automated-test validated | Live two-Hosted-game Paper playtest; coordinate high-conflict plugin bootstrap edits |
 | Map package/import/validation | `codex/map-protection-boxes` | Isolated void/clone workshops, external publication, dynamic registry validation, WorldEdit deployment, legacy-map clone recovery, and named map-wide full-height protection footprints implemented; live map-edit/protection playtest pending | Coordinate map schema additions with lobby/match owner |
 | Isolated boss arena, portals, rewards, and stash | `codex/boss-loot-items` | Boss-loot milestone complete: fixed boss identities, typed 37-item registry, one-choice Boss Buff shop, fixed Legendary pools/catalogue, and executable item abilities; live multiplayer verification pending | Extend through `BossFactory`, `BossItemRuntime`, and registry definitions; final boss AI/maps remain deliberately deferred |
@@ -49,6 +50,18 @@ lifecycle, root configuration version 9 and one-click deployment changes.
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
 ## Recently completed
+
+- The Annihilation sidebar now has one retained session per viewer and exact
+  main-lobby, voting/team-selection, active and spectating layouts. It renders
+  map, configured teams, starting/live Nexus health and phase from the owning
+  `GameInstance`, formats destroyed Nexuses explicitly, and uses the permanent
+  `play.anniheaven.net` footer. Public boss state is projected from the tracked
+  encounter and its absolute cooldown timestamp; one shared task updates only
+  viewers with a visible cooldown. Hosted boss data remains unavailable until
+  its isolated world has an instance-owned lifecycle. The warning-enabled clean
+  composite build passes 952 plugin tests (950 passing and the two existing
+  Builder skips), all 62 anticheat tests, and all 12 Discord tests. Live client
+  spacing and context transitions remain.
 
 - Hosted games now receive unique `anni_lobby_<game>` and
   `anni_<map>_<game>` clones, plus `anni_boss_<game>` when the authored boss

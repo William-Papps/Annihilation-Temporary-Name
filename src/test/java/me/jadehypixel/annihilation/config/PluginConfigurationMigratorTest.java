@@ -261,4 +261,35 @@ class PluginConfigurationMigratorTest {
         assertEquals(2, configuration.getInt(
                 "hosted-games.modifiers.phase-5-nexus-bleed.damage"));
     }
+
+    @Test
+    void versionTenAddsSidebarDefaultsAndMigratesPlaceholderAddress() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("config-version", 9);
+        configuration.set("server.display-address", "play.example.net");
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+
+        assertTrue(configuration.getBoolean("scoreboard.enabled"));
+        assertEquals(8, configuration.getInt(
+                "scoreboard.main-lobby.maximum-game-lines"));
+        assertEquals("MM:SS", configuration.getString(
+                "scoreboard.boss.timer-format"));
+        assertEquals("play.anniheaven.net", configuration.getString(
+                "server.display-address"));
+    }
+
+    @Test
+    void versionTenPreservesExplicitSidebarAndAddressValues() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("config-version", 9);
+        configuration.set("scoreboard.enabled", false);
+        configuration.set("server.display-address", "play.custom.example");
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+
+        assertFalse(configuration.getBoolean("scoreboard.enabled"));
+        assertEquals("play.custom.example", configuration.getString(
+                "server.display-address"));
+    }
 }

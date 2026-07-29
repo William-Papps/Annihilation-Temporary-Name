@@ -75,6 +75,7 @@ public final class BossLifecycleService implements Listener {
     private final Supplier<Location> fallbackReturn;
     private final java.util.function.Predicate<Player> eligibleParticipant;
     private final Function<EntityDamageEvent, Optional<UUID>> damageResolver;
+    private final Runnable statusChanged;
     private final BossSelector selector = new BossSelector();
     private final BossDamageTracker damage = new BossDamageTracker();
     private final NamespacedKey bossMarker;
@@ -100,6 +101,7 @@ public final class BossLifecycleService implements Listener {
     private String configurationProblem = "Boss system has not started.";
     private BossBar bossBar;
     private boolean resolving;
+    private String lastNotifiedStatus = "";
 
     public BossLifecycleService(
             Plugin plugin,
@@ -116,7 +118,8 @@ public final class BossLifecycleService implements Listener {
             Function<TeamId, Location> teamSpawn,
             Supplier<Location> fallbackReturn,
             java.util.function.Predicate<Player> eligibleParticipant,
-            Function<EntityDamageEvent, Optional<UUID>> damageResolver
+            Function<EntityDamageEvent, Optional<UUID>> damageResolver,
+            Runnable statusChanged
     ) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.settings = Objects.requireNonNull(settings, "settings");
@@ -132,6 +135,7 @@ public final class BossLifecycleService implements Listener {
         this.eligibleParticipant = Objects.requireNonNull(
                 eligibleParticipant, "eligibleParticipant");
         this.damageResolver = Objects.requireNonNull(damageResolver, "damageResolver");
+        this.statusChanged = Objects.requireNonNull(statusChanged, "statusChanged");
         bossMarker = new NamespacedKey(plugin, "boss_entity");
         bossTypeKey = new NamespacedKey(plugin, "boss_type");
         matchKey = new NamespacedKey(plugin, "boss_match_id");
@@ -357,6 +361,7 @@ public final class BossLifecycleService implements Listener {
                 encounterId,
                 health,
                 Math.max(0L, (cooldownEndsAt - System.currentTimeMillis()) / 1000L),
+                Math.max(0L, cooldownEndsAt),
                 portals.active(),
                 Bukkit.getWorld(settings.worldName()) != null,
                 configurationProblem);
@@ -591,6 +596,16 @@ public final class BossLifecycleService implements Listener {
     }
 
     private void tick() {
+        tickLifecycle();
+        String signature = state + "|" + bossId + "|" + encounterId + "|"
+                + type + "|" + cooldownEndsAt;
+        if (!signature.equals(lastNotifiedStatus)) {
+            lastNotifiedStatus = signature;
+            statusChanged.run();
+        }
+    }
+
+    private void tickLifecycle() {
         if (state == BossLifecycleState.ACTIVE) {
             LivingEntity boss = activeBoss().orElse(null);
             if (boss == null) {
@@ -853,6 +868,7 @@ public final class BossLifecycleService implements Listener {
             UUID encounterId,
             double health,
             long cooldownSeconds,
+            long cooldownEndsAtEpochMillis,
             boolean portalActive,
             boolean worldLoaded,
             String configurationProblem

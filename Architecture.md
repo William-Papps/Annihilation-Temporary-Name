@@ -90,9 +90,13 @@ Every selection compares PDC action/UUID data and then resolves and revalidates
 the live registry object, lifecycle and access before delegating routing.
 
 `ServerPresentationSettings` is the validated explicit public identity.
-`LobbyScoreboardRenderer` owns only main-lobby rows; current voting and Public
-sidebars reuse the same settings through the existing scoreboard adapter.
-Scoreboards are refreshed by meaningful existing events rather than a timer.
+`AnnihilationScoreboardService` is the only Annihilation sidebar owner. It
+retains one scoreboard session per viewer, indexes UUIDs by
+`ScoreboardContext` and optional `GameInstance` ID, and updates changed
+Adventure-component lines in place. `ShotbowSidebarRenderer` is a pure
+15-line-safe renderer for main-lobby, voting, team-selection, active and
+spectating views. Match state changes target the owning instance; one shared
+task touches only sessions currently displaying an absolute boss cooldown.
 The address is never inferred from a bind or backend address.
 
 ## Hosted creation and staging boundary
@@ -813,7 +817,14 @@ Scorpio owns the first framework-thrown projectile lifecycle. It launches a nati
 
 `PrivateBlockPreview` owns one viewer-specific fake block. Replacing or hiding the marker restores the server's current block data rather than a stale snapshot, and close is idempotent. Dasher refreshes this component every two ticks while its tagged Blink is held, selecting Emerald, Gold, or Diamond from the resolved actual landing distance. The target resolver snapshots mutable Bukkit locations before deriving a centered landing, while Paper-only passability remains behind an injectable collision seam so geometry rules can be tested without weakening the live predicate. Future placement previews should reuse this ownership component instead of sending untracked block-change packets.
 
-`HealthDisplaySession` owns one per-viewer dummy below-name objective, filters and updates entries without leaking team data, removes stale scores, and restores any objective it temporarily displaced. It detects when the monolithic sidebar owner replaces the player's entire scoreboard and rebinds on the next refresh, so phase and boss updates cannot permanently discard the display. Healer uses it for nearby ally/enemy values and Succubus for enemy-only current health; future health-display classes should compose this session rather than register competing objectives directly.
+`HealthDisplaySession` owns one per-viewer dummy below-name objective, filters
+and updates entries without leaking team data, removes stale scores, and
+restores any objective it temporarily displaced. The retained sidebar session
+no longer replaces a viewer's scoreboard on every refresh, while the existing
+rebind guard still handles genuine third-party replacement. Healer uses it for
+nearby ally/enemy values and Succubus for enemy-only current health; future
+health-display classes should compose this session rather than register
+competing objectives directly.
 
 `CombatService` makes damage intent explicit:
 

@@ -61,9 +61,13 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   completed worlds unload before bounded deletion, and map/class-portal/boss-
   portal coordinates retarget in memory without modifying the source template.
   The main lobby now supplies protected PDC Game Selector and Create Custom
-  Game items, a secure registry-backed `/games` browser and a compact live
-  scoreboard. Main, voting and Public-game sidebars use the configured public
-  server name/address and never inspect backend networking. Phase 3 now opens
+  Game items, a secure registry-backed `/games` browser and a Shotbow-inspired
+  live sidebar. One retained viewer session renders main-lobby, voting,
+  team-selection, active and spectating contexts from the owning
+  `GameInstance`; phase and Nexus changes refresh only that game's viewers,
+  and one shared one-second task updates visible authoritative boss
+  cooldowns. The permanent configured public address is
+  `play.anniheaven.net` and no networking value is inferred. Phase 3 now opens
   exactly one next-game ballot while the active match continues. Ongoing-game
   entry uses explicit team/class staging, phase-aware cutoffs, one-use loadout
   admission, Public rank entry, and five-second spawn protection. Players may

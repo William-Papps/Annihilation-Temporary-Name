@@ -10,6 +10,7 @@ import me.jadehypixel.annihilation.game.routing.PublicGameRoutingSettings;
 import me.jadehypixel.annihilation.map.MapConfigurationSettings;
 import me.jadehypixel.annihilation.presentation.ServerPresentationSettings;
 import me.jadehypixel.annihilation.rank.RankProgressionSettings;
+import me.jadehypixel.annihilation.scoreboard.ScoreboardSettings;
 import me.jadehypixel.annihilation.boss.BossSystemSettings;
 import me.jadehypixel.annihilation.boss.item.BossItemSettings;
 
@@ -69,6 +70,15 @@ final class StandardConfigurationValidator implements ConfigurationValidator {
                     "config.yml",
                     "server",
                     "Server presentation settings are inconsistent: "
+                            + exception.getMessage()));
+        }
+        try {
+            ScoreboardSettings.from(candidate);
+        } catch (IllegalArgumentException exception) {
+            problems.add(ConfigurationProblem.error(
+                    "config.yml",
+                    "scoreboard",
+                    "Scoreboard settings are inconsistent: "
                             + exception.getMessage()));
         }
         try {
