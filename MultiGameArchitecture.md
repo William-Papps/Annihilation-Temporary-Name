@@ -15,10 +15,10 @@ The audit was performed before Milestone 1 changes.
 | System | Current owner | Current constraint | Migration boundary |
 |---|---|---|---|
 | Match lifecycle | `AnnihilationPlugin` and its `RoundState` | One waiting/countdown/running/ending match | `GameInstance.lifecycle()` becomes authoritative per match |
-| Phase state | `ClassFramework` owns one `GamePhaseState` | One phase timeline for the server | Each `GameInstance` owns a distinct phase state; the legacy public adapter uses the framework's state until class services become instance factories |
+| Phase state | `ClassFramework` owns one `GamePhaseState` | One phase timeline for the server | Each `GameInstance` owns a distinct phase state; class queries resolve the player's owning instance |
 | Nexus state | Two plugin integer fields | Red/Blue only and globally shared | `GameNexusState` owns starting/current health per configured team |
 | Teams | Main Bukkit scoreboard teams | Membership is server-global | `GameTeamState` is authoritative; Bukkit teams become presentation only |
-| Kits | One established `ClassFramework` | Runtime services and active-player maps are global | Do not rewrite kits; create one framework/runtime bundle per instance in a later integration step |
+| Kits | One established `ClassFramework` | Runtime services and active-player maps are global | Do not rewrite kits; resolve phase, team, Nexus and map access through the owning instance while retaining exclusive player ownership |
 | Kit unlocks and kit XP | YAML-backed maps in `AnnihilationPlugin` | Reward calls are not category-aware | All match reward entry points consult `GameRewardPolicy` |
 | Rank XP | `RankMatchService` and YAML `rank_xp` | One active rank match | Public instances may run rank sessions; Hosted instances never do |
 | Lobby and voting | One `lobby` world, one `voting` world, one vote map | Cannot stage multiple games | Milestones 3 and 4 introduce explicit player contexts and voting instances |
@@ -68,11 +68,10 @@ World names and host presence never determine the category.
 6. **Hosted creation (implemented):** revision-checked expiring draft wizard,
    configured limits/cooldown, visibility, instance whitelist, isolated
    protected staging worlds, reconnect grace and host-scoped controls.
-7. **Hosted rules (implemented through the safe start boundary):** per-team
+7. **Hosted rules and runtime (implemented):** per-team
    Nexus HP, temporary kit access, host/captain kit bans, captains, late-join
-   preference, modifier registry/hooks and complete start validation. The
-   current runtime gateway deliberately rejects launch until Public singleton
-   gameplay owners are extracted.
+   preference, modifier registry/hooks, complete start validation and isolated
+   phase/Nexus/combat/resource/presentation/terminal gameplay ownership.
 8. **Statistics and Discord (implemented):** strictly separated
    Public/Hosted persistence and a versioned, idempotent API/bot contract.
 
@@ -109,9 +108,9 @@ class/boss portal metadata are retargeted in memory to the clone. The separate
 boss dimension is deliberately not retargeted. Completing the Public match or
 disabling the plugin unloads and deletes the clone.
 
-Hosted pregame lobbies and Milestone-7 rule state now use this boundary.
-Starting a second playable match
-against the legacy singleton would violate the isolation rules above.
+Hosted pregame lobbies and running Hosted matches use this boundary. Starting
+a second match creates another clone and runtime state; no mutable world,
+phase, Nexus or task scope is shared.
 
 ## Milestone 3 lobby presentation
 
@@ -135,8 +134,9 @@ and drags are cancelled, including player-inventory shift and number-key
 paths. A removed or changed instance makes the icon stale and non-actionable.
 
 The browser represents and revalidates authorized Hosted instances. Milestone
-6 routes their `LOBBY` entries into isolated staging worlds; later lifecycle
-states remain unavailable until Milestone 7 supplies their gameplay runtime.
+6 routes `LOBBY` entries into isolated staging worlds. Running entries now
+begin the validated late-join team/class transaction when enabled, while an
+owner-specific rejoin row restores a retained match snapshot.
 
 `ServerPresentationSettings` loads an explicit public display name and address
 from `config.yml` and rejects blank, multiline or overlong values. It never
@@ -228,10 +228,10 @@ unique bans with `/hostgame ban <kit>` and confirm with
 `/hostgame confirmbans`.
 
 Start validates every instance-owned prerequisite before calling a typed
-runtime gateway. The production gateway remains unavailable because the
-playable phase/Nexus/region/death runtime is still owned by the Public
-compatibility adapter. A rejected gateway leaves the instance in `LOBBY`;
-settings do not lock and no Public state changes.
+runtime gateway. The production gateway now owns an isolated phase clock,
+Nexus state, modifier tasks, event routing, presentation and terminal
+transaction for each Hosted instance. A rejected start leaves the instance in
+`LOBBY`; a successful start locks rules and never mutates Public match state.
 
 ## Milestone 8 statistics and external contract
 
@@ -262,9 +262,10 @@ slash command adds a Public/Hosted choice and rejects mismatched schema or
 category payloads. Plugin and bot therefore need to be deployed together when
 moving from the legacy flat response.
 
-The Hosted ledger is ready but remains empty in production until the
-Milestone-7 fail-closed runtime gateway is replaced by an isolated playable
-Hosted runtime. It is not populated from Public gameplay as a preview.
+Playable Hosted completion now populates only the Hosted ledger. Win,
+cancellation, failure and abandonment are idempotent terminal records, and
+participant team history keeps players who left before completion in the
+session. Public gameplay is never copied into Hosted as a preview.
 
 ## Milestone 1 compatibility adapter
 
@@ -274,10 +275,12 @@ Milestone-2 disposable world. It is registered as an explicit `PUBLIC`
 framework, while its teams, Nexus health, category, lifecycle and task
 ownership live in the aggregate.
 
-This adapter is temporary and does not claim concurrent gameplay support.
-Hosted pregame lobbies have their own worlds, but cannot transition to
-`RUNNING` until they have their own class runtime. The registry and isolation
-tests enforce that boundary without faking concurrency in shared state.
+The Public adapter remains for compatibility, but concurrent Hosted gameplay
+now resolves player and world state through each owning instance. Class
+implementations remain shared code with exclusive player ownership and
+instance-aware phase/Nexus/map adapters rather than duplicated kit registries.
+Isolation tests cover independent clocks, worlds, tasks, teams, Nexuses,
+modifiers, statistics and terminal cleanup.
 
 ## Safety rules
 

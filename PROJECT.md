@@ -88,14 +88,19 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   checked, duplicate captain bans are rejected, confirmation readiness is
   enforced, and direct kit selection revalidates bans below the GUI. Start
   performs the complete instance validation and delegates through an explicit
-  runtime gateway. The deployed gateway remains fail-closed because phase,
-  Nexus, death/respawn, region and several gameplay listeners still belong to
-  the one Public runtime; it never starts a Hosted match against that shared
-  state.
+  runtime gateway. Hosted matches now launch in their own disposable arena
+  with independent phase clocks, Nexus health/damage, diamond activation,
+  team/class state, respawn handling, combat attribution, scoreboards,
+  boss bars, modifier tasks, abandonment deadlines and terminal cleanup.
+  Running games can accept a validated late join or one-use rejoin without
+  reading or mutating the Public match state.
   Public and Hosted player totals are isolated behind a mandatory statistics
   category derived from the owning game. Public match completion writes a
   restart-persistent, idempotent session record with map, timing, result,
-  Nexus/rule metadata and per-player rows. Legacy flat totals migrate into
+  Nexus/rule metadata and per-player rows. Hosted wins, cancellations,
+  failures and abandonment use the same idempotent journal under the separate
+  Hosted category; players who leave before the terminal event remain in that
+  game's participation history. Legacy flat totals migrate into
   Public only under `playerdata.yml` schema 4. `/stats [player]
   [public|hosted]`, stats API schema 2 and the Discord category option expose
   the ledgers separately. UUIDs are canonical, names remain display metadata,
@@ -107,7 +112,14 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
 - None yet satisfies every completion criterion in [ImplementedClasses.md](ImplementedClasses.md); Civilian has the common Nexus Compass behavior for configured targets and Paper-facing interaction coverage, but is awaiting four-team map integration and manual multiplayer verification.
 - Most production logic is held in one `AnnihilationPlugin` class, including game flow, item creation, storage, commands, teams, cosmetics, resource regeneration, and HTTP stat submission.
 - The game currently supports Red and Blue only and uses the owner-supplied Siege 1v1 arena in place of Coastal. The map bundle contains only the two required Anvil regions and verified Red/Blue spawn markers, End Stone Nexuses, protection regions, center/diamond marker, bounds, build cap, and paired boss-portal structures. `annihilation_siege_1v1` is now the canonical template identity; each match installs and validates a unique `anni_siege-1v1_<game>` runtime clone and deletes it at completion. The "Siege 1v1" name is owner-supplied and is not represented as an official Shotbow map revision.
-- The one-click launcher pins OldCombatMechanics 2.5.1 and KnockbackSync 1.3.6-dev-b141, verifies both official artifacts by SHA-256, and deploys matching tracked configuration. OCM owns the base pre-1.9 damage, blocking, and knockback profile; KnockbackSync applies ping-aware vertical synchronization to direct player melee. The selected KnockbackSync build is an upstream alpha explicitly published for Paper 1.21.11, so two-player latency and class-velocity testing remains required. Automatic updates are disabled so reviewed combat behavior cannot silently drift.
+- The one-click launcher builds and deploys the current game and anticheat
+  bridge, pins OldCombatMechanics 2.5.1 and KnockbackSync
+  1.3.6-dev-b141, verifies external artifacts by SHA-256, and deploys matching
+  tracked configuration. When `discord-bot/.env` exists it also requires
+  Node.js 18+, performs a clean dependency install, runs the bot tests,
+  registers slash commands and starts the verified bot beside Paper. A
+  missing bot environment file leaves bot startup explicitly skipped rather
+  than failing the Minecraft deployment.
 - Operators can grant immediately persisted local kit-purchase currency with `/givexp <player> <amount>` or `/addxp`; other senders are denied by `annihilation.admin.givexp`.
 - The supplied angel-and-apples artwork is installed as the multiplayer-list
   server icon. A canonical 64-by-64 PNG is tracked under `server-config/`, and

@@ -81,6 +81,7 @@ public final class GameInstanceManager implements AutoCloseable {
         claim(game, playerId);
         game.addParticipant(playerId);
         game.teams().assign(playerId, team);
+        game.recordParticipantTeam(playerId, team);
     }
 
     public synchronized void assignStagingParticipant(UUID gameId, UUID playerId) {

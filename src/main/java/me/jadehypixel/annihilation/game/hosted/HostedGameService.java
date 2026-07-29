@@ -206,6 +206,50 @@ public final class HostedGameService implements AutoCloseable {
         return JoinStatus.JOINED;
     }
 
+    public synchronized RunningJoinStatus joinRunning(
+            UUID playerId,
+            UUID gameId,
+            boolean visibilityBypass
+    ) {
+        return joinRunning(
+                playerId, gameId, visibilityBypass, false);
+    }
+
+    public synchronized RunningJoinStatus joinRunning(
+            UUID playerId,
+            UUID gameId,
+            boolean visibilityBypass,
+            boolean lateJoinBypass
+    ) {
+        UUID checkedPlayer = Objects.requireNonNull(
+                playerId, "playerId");
+        GameInstance game = games.find(
+                Objects.requireNonNull(gameId, "gameId"))
+                .orElse(null);
+        if (game == null
+                || game.category() != GameCategory.HOSTED
+                || game.lifecycle() != GameLifecycleState.RUNNING) {
+            return RunningJoinStatus.UNAVAILABLE;
+        }
+        if (!game.allowLateJoining() && !lateJoinBypass) {
+            return RunningJoinStatus.LATE_JOINING_DISABLED;
+        }
+        if (!game.canView(checkedPlayer, visibilityBypass)) {
+            return RunningJoinStatus.NOT_ALLOWED;
+        }
+        Optional<GameInstance> owner = games.findByPlayer(
+                checkedPlayer);
+        if (owner.isPresent()
+                && !owner.orElseThrow().id().equals(game.id())) {
+            return RunningJoinStatus.ALREADY_IN_GAME;
+        }
+        if (game.rejoins().find(checkedPlayer).isPresent()) {
+            return RunningJoinStatus.REJOIN_REQUIRED;
+        }
+        games.assignStagingParticipant(game.id(), checkedPlayer);
+        return RunningJoinStatus.JOINED;
+    }
+
     public synchronized void leaveLobby(UUID playerId) {
         games.releasePlayer(Objects.requireNonNull(playerId, "playerId"));
     }
@@ -519,6 +563,15 @@ public final class HostedGameService implements AutoCloseable {
         UNAVAILABLE,
         NOT_ALLOWED,
         ALREADY_IN_GAME
+    }
+
+    public enum RunningJoinStatus {
+        JOINED,
+        UNAVAILABLE,
+        NOT_ALLOWED,
+        ALREADY_IN_GAME,
+        LATE_JOINING_DISABLED,
+        REJOIN_REQUIRED
     }
 
     public enum HostChangeStatus {

@@ -1,4 +1,4 @@
-config-version: 8
+config-version: 9
 
 # Public presentation only. This is never inferred from server.properties,
 # backend bind addresses, local IPs, tunnels, or proxy configuration.
@@ -34,6 +34,14 @@ hosted-games:
     default-mode: TEAM_CAPTAINS
     default-bans-per-team: 1
     maximum-bans-per-team: 5
+  modifiers:
+    double-nexus-damage-phase-5:
+      enabled-in-creator: true
+      multiplier: 2.0
+    phase-5-nexus-bleed:
+      enabled-in-creator: true
+      interval-seconds: 120
+      damage: 1
 
 # Class configuration values are added as classes migrate from the legacy implementation.
 # Bundled defaults follow Shotbow except explicitly documented local overrides and are validated at startup.

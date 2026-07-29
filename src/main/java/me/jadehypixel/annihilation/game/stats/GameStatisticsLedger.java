@@ -193,7 +193,7 @@ public final class GameStatisticsLedger {
         Map<UUID, PlayerGameStatistics> rows = new LinkedHashMap<>();
 
         for (Map.Entry<UUID, TeamId> assignment :
-                checkedGame.teams().assignments().entrySet()) {
+                participationAssignments(checkedGame).entrySet()) {
             UUID playerId = assignment.getKey();
             TeamId team = assignment.getValue();
             MutableStatistics total = player(
@@ -219,30 +219,74 @@ public final class GameStatisticsLedger {
                     won));
         }
 
-        if (checkedGame.category() == GameCategory.HOSTED) {
-            checkedGame.hostId().ifPresent(hostId -> {
-                MutableStatistics host = player(category, hostId);
-                host.gamesHosted = add(host.gamesHosted, 1L);
-            });
-        }
-
-        GameSessionRecord record = new GameSessionRecord(
-                GameSessionRecord.CURRENT_SCHEMA_VERSION,
-                checkedGame.id(),
+        recordHostedGame(checkedGame, category);
+        GameSessionRecord record = session(
+                checkedGame,
                 category,
-                checkedGame.mapTemplateId(),
-                checkedGame.hostId(),
-                checkedGame.visibility(),
                 startedAt,
                 checkedEnd,
                 GameSessionRecord.EndReason.WIN,
                 Optional.of(checkedWinner),
-                startingNexusHealth(checkedGame),
-                checkedGame.modifiers().enabled(),
-                checkedGame.kitRules().bannedKits(),
-                checkedGame.kitBans().captains(),
                 rows);
         completedGames.put(checkedGame.id(), record);
+        activeGames.remove(checkedGame.id());
+        return true;
+    }
+
+    public synchronized boolean terminate(
+            GameInstance game,
+            GameSessionRecord.EndReason endReason,
+            Instant endedAt
+    ) {
+        GameInstance checkedGame = Objects.requireNonNull(game, "game");
+        GameSessionRecord.EndReason checkedReason = Objects.requireNonNull(
+                endReason, "endReason");
+        if (checkedReason == GameSessionRecord.EndReason.WIN) {
+            throw new IllegalArgumentException(
+                    "A win must use complete with its winning team");
+        }
+        if (completedGames.containsKey(checkedGame.id())) {
+            return false;
+        }
+        Instant startedAt = checkedGame.startedAt().orElseThrow(() ->
+                new IllegalStateException(
+                        "A terminated game needs a start timestamp"));
+        Instant checkedEnd = Objects.requireNonNull(endedAt, "endedAt");
+        long playedSeconds = Math.max(
+                0L, Duration.between(startedAt, checkedEnd).toSeconds());
+        GameStatisticsCategory category = category(checkedGame);
+        ActiveGame active = activeGames.computeIfAbsent(
+                checkedGame.id(), ignored -> new ActiveGame());
+        Map<UUID, PlayerGameStatistics> rows = new LinkedHashMap<>();
+        for (Map.Entry<UUID, TeamId> assignment :
+                participationAssignments(checkedGame).entrySet()) {
+            UUID playerId = assignment.getKey();
+            MutableStatistics total = player(category, playerId);
+            total.gamesPlayed = add(total.gamesPlayed, 1L);
+            total.timePlayedSeconds = add(
+                    total.timePlayedSeconds, playedSeconds);
+            MutableGamePlayer row = active.players.getOrDefault(
+                    playerId, new MutableGamePlayer());
+            rows.put(playerId, new PlayerGameStatistics(
+                    playerId,
+                    assignment.getValue(),
+                    row.kills,
+                    row.deaths,
+                    row.assists,
+                    row.nexusDamage,
+                    false));
+        }
+        recordHostedGame(checkedGame, category);
+        completedGames.put(
+                checkedGame.id(),
+                session(
+                        checkedGame,
+                        category,
+                        startedAt,
+                        checkedEnd,
+                        checkedReason,
+                        Optional.empty(),
+                        rows));
         activeGames.remove(checkedGame.id());
         return true;
     }
@@ -281,6 +325,46 @@ public final class GameStatisticsLedger {
                 .filter(game -> game.players().containsKey(checkedPlayer))
                 .limit(limit)
                 .toList();
+    }
+
+    private void recordHostedGame(
+            GameInstance game,
+            GameStatisticsCategory category
+    ) {
+        if (game.category() != GameCategory.HOSTED) {
+            return;
+        }
+        game.hostId().ifPresent(hostId -> {
+            MutableStatistics host = player(category, hostId);
+            host.gamesHosted = add(host.gamesHosted, 1L);
+        });
+    }
+
+    private static GameSessionRecord session(
+            GameInstance game,
+            GameStatisticsCategory category,
+            Instant startedAt,
+            Instant endedAt,
+            GameSessionRecord.EndReason reason,
+            Optional<TeamId> winner,
+            Map<UUID, PlayerGameStatistics> rows
+    ) {
+        return new GameSessionRecord(
+                GameSessionRecord.CURRENT_SCHEMA_VERSION,
+                game.id(),
+                category,
+                game.mapTemplateId(),
+                game.hostId(),
+                game.visibility(),
+                startedAt,
+                endedAt,
+                reason,
+                winner,
+                startingNexusHealth(game),
+                game.modifiers().enabled(),
+                game.kitRules().bannedKits(),
+                game.kitBans().captains(),
+                rows);
     }
 
     private MutableStatistics player(
@@ -327,6 +411,15 @@ public final class GameStatisticsLedger {
                     "Session schema requires one shared starting Nexus HP");
         }
         return values.getFirst();
+    }
+
+    private static Map<UUID, TeamId> participationAssignments(
+            GameInstance game
+    ) {
+        Map<UUID, TeamId> assignments = new LinkedHashMap<>(
+                game.participantTeamHistory());
+        assignments.putAll(game.teams().assignments());
+        return Map.copyOf(assignments);
     }
 
     private static long add(long current, long increment) {

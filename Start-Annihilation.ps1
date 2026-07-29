@@ -17,6 +17,10 @@ $PaperJar = Join-Path $ServerRoot 'paper.jar'
 $EulaFile = Join-Path $ServerRoot 'eula.txt'
 $ServerIconSource = Join-Path $PluginProject 'server-config\server-icon.png'
 $ServerIconTarget = Join-Path $ServerRoot 'server-icon.png'
+$DiscordBotDirectory = Join-Path $PluginProject 'discord-bot'
+$DiscordBotEntryPoint = Join-Path $DiscordBotDirectory 'src\index.js'
+$DiscordBotEnvironment = Join-Path $DiscordBotDirectory '.env'
+$script:DiscordNodeCommand = $null
 $GrimVersion = '2.3.73'
 $GrimFileName = 'grimac-bukkit-2.3.73.jar'
 $GrimDownloadUrl = 'https://cdn.modrinth.com/data/LJNGWSvH/versions/1FIGlM6Q/grimac-bukkit-2.3.73.jar'
@@ -144,6 +148,52 @@ function Copy-Atomically {
     $temporary = $Destination + '.new'
     [System.IO.File]::Copy($Source, $temporary, $true)
     Move-Item -LiteralPath $temporary -Destination $Destination -Force
+}
+
+function Prepare-OptionalDiscordBot {
+    if (-not (Test-Path -LiteralPath $DiscordBotEntryPoint -PathType Leaf)) {
+        throw "Tracked Discord bot entry point is missing: $DiscordBotEntryPoint"
+    }
+    if (-not (Test-Path -LiteralPath (
+            Join-Path $DiscordBotDirectory 'package-lock.json') -PathType Leaf)) {
+        throw 'discord-bot/package-lock.json is required for reproducible npm ci installs.'
+    }
+    if (-not (Test-Path -LiteralPath $DiscordBotEnvironment -PathType Leaf)) {
+        Write-Host 'Discord bot update/start skipped because discord-bot/.env is unavailable.' -ForegroundColor Yellow
+        return
+    }
+
+    $node = Get-Command 'node.exe' -ErrorAction SilentlyContinue
+    $npm = Get-Command 'npm.cmd' -ErrorAction SilentlyContinue
+    if ($null -eq $node -or $null -eq $npm) {
+        throw 'discord-bot/.env exists, but Node.js/npm is unavailable. Install Node.js 18 or newer.'
+    }
+    $versionText = (& $node.Source '--version').Trim()
+    if ($LASTEXITCODE -ne 0 -or
+        $versionText -notmatch '^v(?<major>\d+)') {
+        throw "Could not determine the Node.js version from '$versionText'."
+    }
+    if ([int] $Matches.major -lt 18) {
+        throw "The Discord bot requires Node.js 18 or newer; found $versionText."
+    }
+
+    Write-Step "Updating and testing Discord bot with Node $versionText"
+    & $npm.Source '--prefix' $DiscordBotDirectory 'ci' '--no-audit' '--no-fund'
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Discord bot dependencies could not be installed with npm ci.'
+    }
+    & $npm.Source '--prefix' $DiscordBotDirectory 'test'
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Discord bot tests failed. Paper was not started.'
+    }
+
+    Write-Step 'Registering current Discord slash commands'
+    & $npm.Source '--prefix' $DiscordBotDirectory 'run' 'register'
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Discord slash-command registration failed. Check DISCORD_TOKEN, CLIENT_ID, GUILD_ID and network access.'
+    }
+    $script:DiscordNodeCommand = $node.Source
+    Write-Host 'Discord bot dependencies, tests, and slash commands are current.'
 }
 
 function Install-ServerIcon {
@@ -520,20 +570,15 @@ function Install-PendingWorldReplacements {
 }
 
 function Start-OptionalDiscordBot {
-    $botDirectory = Join-Path $PluginProject 'discord-bot'
-    $entryPoint = Join-Path $botDirectory 'src\index.js'
-    $environment = Join-Path $botDirectory '.env'
-    $node = Get-Command 'node.exe' -ErrorAction SilentlyContinue
-    if ($null -eq $node -or -not (Test-Path -LiteralPath $entryPoint -PathType Leaf) -or
-        -not (Test-Path -LiteralPath $environment -PathType Leaf)) {
-        Write-Host 'Discord bot was not started (Node.js or discord-bot/.env is unavailable). Discord is optional.' -ForegroundColor Yellow
+    if ($null -eq $script:DiscordNodeCommand) {
+        Write-Host 'Discord bot was not started because it was not configured.' -ForegroundColor Yellow
         return $null
     }
 
     $logs = Join-Path $ServerRoot 'logs'
     New-Item -ItemType Directory -Path $logs -Force | Out-Null
-    Write-Host 'Starting the optional Discord bot in the background.'
-    return Start-Process -FilePath $node.Source -ArgumentList @($entryPoint) -WorkingDirectory $botDirectory `
+    Write-Host 'Starting the tested Discord bot in the background.'
+    return Start-Process -FilePath $script:DiscordNodeCommand -ArgumentList @($DiscordBotEntryPoint) -WorkingDirectory $DiscordBotDirectory `
         -WindowStyle Hidden -RedirectStandardOutput (Join-Path $logs 'discord-bot.out.log') `
         -RedirectStandardError (Join-Path $logs 'discord-bot.err.log') -PassThru
 }
@@ -594,9 +639,10 @@ try {
     Remove-OldPluginCopies `
         -Patterns @('WorldEdit.jar', 'WorldEdit-*.jar', 'worldedit-bukkit-*.jar') `
         -Keep @($WorldEditTarget)
+    Prepare-OptionalDiscordBot
 
     if ($DeployOnly) {
-        Write-Step 'Deployment validation complete; server start was skipped'
+        Write-Step 'Plugin and Discord deployment validation complete; server start was skipped'
         exit 0
     }
 

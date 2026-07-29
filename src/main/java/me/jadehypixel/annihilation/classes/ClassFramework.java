@@ -27,6 +27,7 @@ import me.jadehypixel.annihilation.classes.unlock.ClassAccessProvider;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.Plugin;
 import me.jadehypixel.annihilation.game.GamePhaseState;
+import me.jadehypixel.annihilation.game.GamePhase;
 import me.jadehypixel.annihilation.game.FreshSpawnService;
 import me.jadehypixel.annihilation.game.NexusCompassService;
 import me.jadehypixel.annihilation.game.NexusTargetProvider;
@@ -54,6 +55,9 @@ import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * Plugin-owned aggregate for the incremental class framework.
@@ -73,6 +77,7 @@ public final class ClassFramework implements ClassEnvironment {
     private final ClassScheduler scheduler;
     private final ChanceRoller random;
     private final GamePhaseState phases;
+    private Function<UUID, Optional<GamePhase>> phaseResolver;
     private final NexusCompassService nexusCompass;
     private final OreRewardService oreRewards;
     private final LogRewardService logRewards;
@@ -136,6 +141,7 @@ public final class ClassFramework implements ClassEnvironment {
         this.scheduler = scheduler;
         this.random = random;
         this.phases = phases;
+        this.phaseResolver = ignored -> phases.current();
         this.nexusCompass = nexusCompass;
         this.oreRewards = oreRewards;
         this.logRewards = logRewards;
@@ -744,6 +750,18 @@ public final class ClassFramework implements ClassEnvironment {
 
     public GamePhaseState phases() {
         return phases;
+    }
+
+    @Override
+    public Optional<GamePhase> phase(UUID playerId) {
+        return phaseResolver.apply(Objects.requireNonNull(
+                playerId, "playerId"));
+    }
+
+    public void configurePhaseResolver(
+            Function<UUID, Optional<GamePhase>> resolver
+    ) {
+        phaseResolver = Objects.requireNonNull(resolver, "resolver");
     }
 
     public NexusCompassService nexusCompass() {

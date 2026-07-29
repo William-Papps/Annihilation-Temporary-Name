@@ -101,6 +101,9 @@ public final class GameBrowserDirectory {
     public int joinableHostedGameCount() {
         return (int) games.games(GameCategory.HOSTED).stream()
                 .filter(game -> game.visibility() == GameVisibility.PUBLIC)
+                .filter(game -> game.lifecycle()
+                        != GameLifecycleState.RUNNING
+                        || game.allowLateJoining())
                 .filter(game -> browserLifecycle(game.lifecycle()))
                 .count();
     }

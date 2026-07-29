@@ -228,7 +228,8 @@ public final class HostedGameRuleService {
                 .filter(checkedTeam::equals).isPresent()) {
             return ChangeResult.NO_CHANGE;
         }
-        game.teams().assign(checkedPlayer, checkedTeam);
+        games.assignParticipant(
+                game.id(), checkedPlayer, checkedTeam);
         return ChangeResult.UPDATED;
     }
 
@@ -323,6 +324,37 @@ public final class HostedGameRuleService {
         }
         UUID checkedPlayer = Objects.requireNonNull(playerId, "playerId");
         if (!game.participants().contains(checkedPlayer)) {
+            return ChangeResult.NOT_PARTICIPANT;
+        }
+        ClassId checkedClass = requireRegistered(classId);
+        return game.kitRules().select(
+                checkedPlayer,
+                checkedClass,
+                normalKitAccess.test(checkedPlayer, checkedClass))
+                ? ChangeResult.UPDATED
+                : ChangeResult.KIT_UNAVAILABLE;
+    }
+
+    public ChangeResult selectLateJoinKit(
+            UUID playerId,
+            UUID gameId,
+            ClassId classId
+    ) {
+        GameInstance game = games.find(
+                Objects.requireNonNull(gameId, "gameId"))
+                .filter(candidate -> candidate.category()
+                        == GameCategory.HOSTED)
+                .filter(candidate -> candidate.lifecycle()
+                        == GameLifecycleState.RUNNING)
+                .orElse(null);
+        if (game == null) {
+            return ChangeResult.GAME_UNAVAILABLE;
+        }
+        UUID checkedPlayer = Objects.requireNonNull(
+                playerId, "playerId");
+        if (!game.allowLateJoining()
+                || !game.participants().contains(checkedPlayer)
+                || game.teams().teamOf(checkedPlayer).isEmpty()) {
             return ChangeResult.NOT_PARTICIPANT;
         }
         ClassId checkedClass = requireRegistered(classId);

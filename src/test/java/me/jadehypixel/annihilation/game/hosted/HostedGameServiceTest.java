@@ -189,6 +189,45 @@ class HostedGameServiceTest {
                 limited.service.beginDraft(UUID.randomUUID()).status());
     }
 
+    @Test
+    void runningJoinHonoursVisibilityLateJoinAndRejoinBoundaries() {
+        Harness harness = new Harness();
+        UUID host = UUID.randomUUID();
+        GameInstance game = harness.create(host);
+        UUID guest = UUID.randomUUID();
+        game.transitionTo(
+                GameLifecycleState.RUNNING, harness.clock.instant());
+
+        assertEquals(
+                HostedGameService.RunningJoinStatus.JOINED,
+                harness.service.joinRunning(
+                        guest, game.id(), false));
+        assertTrue(game.participants().contains(guest));
+
+        Harness lockedHarness = new Harness();
+        UUID lockedHost = UUID.randomUUID();
+        GameInstance locked = lockedHarness.create(lockedHost);
+        locked.setVisibility(GameVisibility.WHITELISTED);
+        locked.setAllowLateJoining(false);
+        locked.transitionTo(
+                GameLifecycleState.RUNNING,
+                lockedHarness.clock.instant());
+        UUID administrator = UUID.randomUUID();
+        assertEquals(
+                HostedGameService.RunningJoinStatus
+                        .LATE_JOINING_DISABLED,
+                lockedHarness.service.joinRunning(
+                        administrator, locked.id(), false));
+        assertEquals(
+                HostedGameService.RunningJoinStatus.JOINED,
+                lockedHarness.service.joinRunning(
+                        administrator, locked.id(), true, true));
+        assertEquals(
+                locked.id(),
+                lockedHarness.games.findByPlayer(administrator)
+                        .orElseThrow().id());
+    }
+
     private static final class Harness {
         private final MutableClock clock = new MutableClock();
         private final GameInstanceManager games =

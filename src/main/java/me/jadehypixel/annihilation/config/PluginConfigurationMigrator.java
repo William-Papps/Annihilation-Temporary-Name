@@ -7,7 +7,7 @@ import java.util.Objects;
 
 /** Applies narrowly scoped migrations to configuration files created by older plugin builds. */
 public final class PluginConfigurationMigrator {
-    public static final int CURRENT_VERSION = 8;
+    public static final int CURRENT_VERSION = 9;
     private static final String VERSION_PATH = "config-version";
     private static final String TRANSPORTER_COOLDOWN_PATH =
             "classes.transporter.travel.cooldown-seconds";
@@ -69,6 +69,13 @@ public final class PluginConfigurationMigrator {
                     "hosted-games.kit-bans.default-mode", "TEAM_CAPTAINS",
                     "hosted-games.kit-bans.default-bans-per-team", 1,
                     "hosted-games.kit-bans.maximum-bans-per-team", 5);
+    private static final Map<String, Object> VERSION_NINE_ADDITIONS =
+            Map.of(
+                    "hosted-games.modifiers.double-nexus-damage-phase-5.enabled-in-creator", true,
+                    "hosted-games.modifiers.double-nexus-damage-phase-5.multiplier", 2.0D,
+                    "hosted-games.modifiers.phase-5-nexus-bleed.enabled-in-creator", true,
+                    "hosted-games.modifiers.phase-5-nexus-bleed.interval-seconds", 120,
+                    "hosted-games.modifiers.phase-5-nexus-bleed.damage", 1);
 
     private PluginConfigurationMigrator() {
     }
@@ -158,6 +165,13 @@ public final class PluginConfigurationMigrator {
         }
         if (version < 8) {
             VERSION_EIGHT_ADDITIONS.forEach((path, value) -> {
+                if (!checked.contains(path, true)) {
+                    checked.set(path, value);
+                }
+            });
+        }
+        if (version < 9) {
+            VERSION_NINE_ADDITIONS.forEach((path, value) -> {
                 if (!checked.contains(path, true)) {
                     checked.set(path, value);
                 }

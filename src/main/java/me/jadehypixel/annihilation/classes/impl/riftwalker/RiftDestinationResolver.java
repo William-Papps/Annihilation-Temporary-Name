@@ -37,12 +37,14 @@ final class RiftDestinationResolver {
             return List.of();
         }
         List<RiftDestination> destinations = new ArrayList<>();
-        if (environment.nexuses().snapshot(team.orElseThrow()).isPresent()) {
+        if (environment.nexuses().snapshot(
+                caster.getUniqueId(), team.orElseThrow()).isPresent()) {
             destinations.add(RiftDestination.base(team.orElseThrow()));
         }
         Arrays.stream(TeamId.values())
                 .filter(candidate -> candidate != team.orElseThrow())
-                .filter(candidate -> environment.nexuses().snapshot(candidate).isPresent())
+                .filter(candidate -> environment.nexuses().snapshot(
+                        caster.getUniqueId(), candidate).isPresent())
                 .forEach(candidate -> destinations.add(RiftDestination.enemyLand(candidate)));
         environment.plugin().getServer().getOnlinePlayers().stream()
                 .filter(target -> !target.equals(caster))
@@ -62,7 +64,8 @@ final class RiftDestinationResolver {
         }
         return switch (destination.type()) {
             case PLAYER -> resolvePlayer(caster, destination.playerId());
-            case BASE -> resolveBase(casterTeam.orElseThrow(), destination.teamId());
+            case BASE -> resolveBase(
+                    caster, casterTeam.orElseThrow(), destination.teamId());
             case ENEMY_LAND -> resolveEnemyLand(
                     caster, casterTeam.orElseThrow(), destination.teamId());
         };
@@ -91,19 +94,24 @@ final class RiftDestinationResolver {
                     RiftDestinationResult.Failure.TARGET_HIDDEN);
         }
         if (RiftWalkerRules.isNearAnyNexus(
-                location, nexusSnapshots(), settings.nexusExclusionRadius())) {
+                location, nexusSnapshots(caster), settings.nexusExclusionRadius())) {
             return RiftDestinationResult.failure(
                     RiftDestinationResult.Failure.TARGET_NEAR_NEXUS);
         }
         return RiftDestinationResult.success(location, target);
     }
 
-    private RiftDestinationResult resolveBase(TeamId casterTeam, TeamId requestedTeam) {
+    private RiftDestinationResult resolveBase(
+            Player caster,
+            TeamId casterTeam,
+            TeamId requestedTeam
+    ) {
         if (casterTeam != requestedTeam) {
             return RiftDestinationResult.failure(
                     RiftDestinationResult.Failure.BASE_UNAVAILABLE);
         }
-        return environment.nexuses().snapshot(casterTeam)
+        return environment.nexuses().snapshot(
+                        caster.getUniqueId(), casterTeam)
                 .map(snapshot -> RiftDestinationResult.success(
                         snapshot.warpDestination(), null))
                 .orElseGet(() -> RiftDestinationResult.failure(
@@ -123,7 +131,8 @@ final class RiftDestinationResolver {
             return RiftDestinationResult.failure(
                     RiftDestinationResult.Failure.ENEMY_LAND_DISABLED);
         }
-        Optional<NexusSnapshot> snapshot = environment.nexuses().snapshot(enemyTeam);
+        Optional<NexusSnapshot> snapshot = environment.nexuses().snapshot(
+                caster.getUniqueId(), enemyTeam);
         if (snapshot.isEmpty()) {
             return RiftDestinationResult.failure(
                     RiftDestinationResult.Failure.ENEMY_LAND_UNAVAILABLE);
@@ -139,9 +148,10 @@ final class RiftDestinationResolver {
                         RiftDestinationResult.Failure.ENEMY_LAND_UNAVAILABLE));
     }
 
-    private List<NexusSnapshot> nexusSnapshots() {
+    private List<NexusSnapshot> nexusSnapshots(Player caster) {
         return Arrays.stream(TeamId.values())
-                .map(environment.nexuses()::snapshot)
+                .map(team -> environment.nexuses().snapshot(
+                        caster.getUniqueId(), team))
                 .flatMap(Optional::stream)
                 .toList();
     }

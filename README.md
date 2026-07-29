@@ -72,9 +72,18 @@ tree, downloads the checksum-pinned Grim, OldCombatMechanics, KnockbackSync,
 and WorldEdit artifacts, deploys the tracked pre-1.9 combat and
 ping-compensation configuration, and applies the project-owned Paper world
 restrictions for dimensions, advancements, fire, and natural spawning.
+If `discord-bot/.env` exists, the same launch also checks Node.js 18+, runs
+`npm ci`, executes the bot tests, registers its slash commands and starts the
+tested bot. Without that environment file, Minecraft still starts and the
+launcher reports that Discord was skipped.
 WorldEdit is included as an operator tool for the isolated map-workshop
 workflow documented in
 [MapWorkshop.md](MapWorkshop.md).
+
+Hosted players can inspect their locked match setup with `/gamerules`.
+Operators use `/gameadmin list`, `inspect`, `stop`, `join`, `cleanup`, or
+`voting-status`; these actions require the corresponding
+`annihilation.admin.games` permissions.
 
 For the Discord bot:
 

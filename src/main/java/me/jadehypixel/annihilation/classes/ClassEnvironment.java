@@ -10,6 +10,7 @@ import me.jadehypixel.annihilation.classes.menu.ClassMenuService;
 import me.jadehypixel.annihilation.classes.random.ChanceRoller;
 import me.jadehypixel.annihilation.classes.scheduler.ClassScheduler;
 import me.jadehypixel.annihilation.game.GamePhaseState;
+import me.jadehypixel.annihilation.game.GamePhase;
 import me.jadehypixel.annihilation.game.FreshSpawnService;
 import me.jadehypixel.annihilation.game.NexusCompassService;
 import me.jadehypixel.annihilation.combat.CombatService;
@@ -27,6 +28,9 @@ import me.jadehypixel.annihilation.progression.AnnihilationXpService;
 import me.jadehypixel.annihilation.region.RegionService;
 import me.jadehypixel.annihilation.team.TeamService;
 import org.bukkit.plugin.Plugin;
+
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Services available to class listener/ability components.
@@ -57,6 +61,10 @@ public interface ClassEnvironment {
     ChanceRoller random();
 
     GamePhaseState phases();
+
+    default Optional<GamePhase> phase(UUID playerId) {
+        return phases().current();
+    }
 
     NexusCompassService nexusCompass();
 

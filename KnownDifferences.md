@@ -14,9 +14,8 @@
 - Persistent storage is YAML schema 4. Legacy flat totals migrate into Public
   only, while Public and Hosted aggregates and completed-game records remain
   separate. The in-game, schema-2 HTTP and Discord queries expose an explicit
-  category. Hosted totals remain zero in normal operation because playable
-  Hosted runtime is still fail-closed; Public activity is never copied into
-  Hosted as placeholder data.
+  category. Playable Hosted matches now populate only the Hosted ledger;
+  Public activity is never copied into Hosted as placeholder data.
 - Boss damage and boss kills exist in the category schema but are not yet
   connected to the older boss damage-attribution owner. Completion delivery is
   restart-idempotent in the local journal; there is no outbound completion
@@ -554,11 +553,12 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
 - Portal and map coordinates are retargeted to the disposable arena in memory.
   Operator edits still belong in a workshop/canonical map definition; terrain
   edits made directly inside a live match clone are intentionally discarded.
-- The world and Hosted-rules layers can own multiple isolated clones.
-  Hosted gameplay remains unavailable until phase, Nexus, region,
-  death/respawn and related listener ownership move out of the Public
-  compatibility runtime. Start is an explicit fail-closed gateway and does not
-  transition the Hosted instance.
+- The world and Hosted-rules layers can own multiple isolated clones. Hosted
+  gameplay now has independent phase, Nexus, region, death/respawn, class,
+  combat, resource, presentation and terminal ownership. The remaining
+  singleton Public boss director is intentionally not shared with Hosted
+  matches; Hosted games currently use the documented Nexus modifiers rather
+  than Public boss encounters.
 
 ### Milestone 3 staged behavior
 
@@ -606,10 +606,11 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
   The specification's suggested single pre-provision review of every rule is
   not yet implemented, although all stored values and mutations are validated.
 - `double_nexus_damage_phase_5` and `phase_5_nexus_bleed` have registered,
-  tested hooks. They are not exercised in live gameplay while Hosted launch is
-  unavailable. Bleed uses an unattributed damage sink and instance task scope;
-  that sink must be bound to normal Hosted destruction/victory checks when
-  the runtime is extracted.
+  tested live-runtime hooks. Bleed uses an unattributed damage sink and
+  instance task scope and reaches the normal Hosted destruction/victory
+  checks without awarding a player Nexus statistic. Their creator
+  availability, multiplier, interval and damage are operator-configurable;
+  non-default values are private-server behavior rather than official claims.
 - The original specification does not define a numerical minimum-player
   preset. Validation therefore requires one assigned participant per
   configured map team, with `/hostgame start force` as the explicit host

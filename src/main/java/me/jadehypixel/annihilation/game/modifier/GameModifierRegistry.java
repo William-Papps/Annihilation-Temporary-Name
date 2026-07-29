@@ -1,6 +1,7 @@
 package me.jadehypixel.annihilation.game.modifier;
 
 import me.jadehypixel.annihilation.game.GamePhase;
+import me.jadehypixel.annihilation.game.hosted.HostedModifierSettings;
 import me.jadehypixel.annihilation.game.instance.GameCategory;
 
 import java.util.LinkedHashMap;
@@ -34,8 +35,20 @@ public final class GameModifierRegistry {
     }
 
     public static GameModifierRegistry standard() {
-        return new GameModifierRegistry(List.of(
-                new GameModifierDefinition(
+        return standard(new HostedModifierSettings(
+                true, 2.0D, true,
+                java.time.Duration.ofSeconds(120), 1));
+    }
+
+    public static GameModifierRegistry standard(
+            HostedModifierSettings settings
+    ) {
+        HostedModifierSettings checked = Objects.requireNonNull(
+                settings, "settings");
+        List<GameModifierDefinition> definitions =
+                new java.util.ArrayList<>();
+        if (checked.doubleDamageEnabled()) {
+            definitions.add(new GameModifierDefinition(
                         DOUBLE_NEXUS_DAMAGE_PHASE_5,
                         "Double Nexus Damage at Phase 5",
                         "Player Nexus attacks deal double damage from Phase 5.",
@@ -43,10 +56,14 @@ public final class GameModifierRegistry {
                         false,
                         (phase, damage) ->
                                 phase.isAtLeast(GamePhase.PHASE_5)
-                                        ? Math.multiplyExact(damage, 2)
+                                        ? Math.toIntExact(Math.round(
+                                        damage * checked
+                                                .phaseFiveDamageMultiplier()))
                                         : damage,
-                        false),
-                new GameModifierDefinition(
+                        false));
+        }
+        if (checked.bleedEnabled()) {
+            definitions.add(new GameModifierDefinition(
                         PHASE_5_NEXUS_BLEED,
                         "Phase 5 Nexus Bleed",
                         "Every living Nexus loses one HP every two minutes "
@@ -54,7 +71,9 @@ public final class GameModifierRegistry {
                         java.util.Set.of(GameCategory.HOSTED),
                         false,
                         (phase, damage) -> damage,
-                        true)));
+                        true));
+        }
+        return new GameModifierRegistry(definitions);
     }
 
     public Optional<GameModifierDefinition> find(GameModifierId id) {

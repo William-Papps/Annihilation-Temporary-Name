@@ -64,6 +64,8 @@ public final class GameInstance implements AutoCloseable {
     private final GameTaskScope tasks;
     private final GameRejoinState rejoins;
     private final Set<UUID> participants = new LinkedHashSet<>();
+    private final Map<UUID, TeamId> participantTeamHistory =
+            new java.util.LinkedHashMap<>();
     private final Set<UUID> spectators = new LinkedHashSet<>();
     private final Set<UUID> whitelist = new LinkedHashSet<>();
     private final Instant createdAt;
@@ -242,6 +244,15 @@ public final class GameInstance implements AutoCloseable {
         participants.add(checked);
     }
 
+    synchronized void recordParticipantTeam(
+            UUID playerId,
+            TeamId team
+    ) {
+        participantTeamHistory.put(
+                Objects.requireNonNull(playerId, "playerId"),
+                Objects.requireNonNull(team, "team"));
+    }
+
     synchronized void addSpectator(UUID playerId) {
         requireNotTerminal();
         UUID checked = Objects.requireNonNull(playerId, "playerId");
@@ -260,6 +271,10 @@ public final class GameInstance implements AutoCloseable {
 
     public synchronized Set<UUID> participants() {
         return Set.copyOf(participants);
+    }
+
+    public synchronized Map<UUID, TeamId> participantTeamHistory() {
+        return Map.copyOf(participantTeamHistory);
     }
 
     public synchronized Set<UUID> spectators() {
@@ -310,6 +325,7 @@ public final class GameInstance implements AutoCloseable {
         } finally {
             synchronized (this) {
                 participants.clear();
+                participantTeamHistory.clear();
                 spectators.clear();
                 whitelist.clear();
                 teams.clear();

@@ -219,4 +219,46 @@ class PluginConfigurationMigratorTest {
         assertEquals("NONE", configuration.getString(
                 "hosted-games.kit-bans.default-mode"));
     }
+
+    @Test
+    void versionNineAddsHostedModifierTuning() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("config-version", 8);
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+
+        assertTrue(configuration.getBoolean(
+                "hosted-games.modifiers.double-nexus-damage-phase-5"
+                        + ".enabled-in-creator"));
+        assertEquals(2.0D, configuration.getDouble(
+                "hosted-games.modifiers.double-nexus-damage-phase-5"
+                        + ".multiplier"));
+        assertTrue(configuration.getBoolean(
+                "hosted-games.modifiers.phase-5-nexus-bleed"
+                        + ".enabled-in-creator"));
+        assertEquals(120, configuration.getInt(
+                "hosted-games.modifiers.phase-5-nexus-bleed"
+                        + ".interval-seconds"));
+        assertEquals(1, configuration.getInt(
+                "hosted-games.modifiers.phase-5-nexus-bleed.damage"));
+    }
+
+    @Test
+    void versionNinePreservesExplicitHostedModifierTuning() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("config-version", 8);
+        configuration.set(
+                "hosted-games.modifiers.double-nexus-damage-phase-5"
+                        + ".multiplier", 3.0D);
+        configuration.set(
+                "hosted-games.modifiers.phase-5-nexus-bleed.damage", 2);
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+
+        assertEquals(3.0D, configuration.getDouble(
+                "hosted-games.modifiers.double-nexus-damage-phase-5"
+                        + ".multiplier"));
+        assertEquals(2, configuration.getInt(
+                "hosted-games.modifiers.phase-5-nexus-bleed.damage"));
+    }
 }

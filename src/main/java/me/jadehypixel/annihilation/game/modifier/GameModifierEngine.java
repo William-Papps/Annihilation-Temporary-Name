@@ -27,6 +27,7 @@ public final class GameModifierEngine implements AutoCloseable {
     private final RepeatingScheduler scheduler;
     private final NexusDamageSink nexusDamage;
     private final Duration bleedInterval;
+    private final int bleedDamage;
     private final Map<UUID, GameTaskScope.CancellableTask> bleedTasks =
             new LinkedHashMap<>();
 
@@ -35,6 +36,18 @@ public final class GameModifierEngine implements AutoCloseable {
             RepeatingScheduler scheduler,
             NexusDamageSink nexusDamage,
             Duration bleedInterval
+    ) {
+        this(
+                registry, scheduler, nexusDamage,
+                bleedInterval, 1);
+    }
+
+    public GameModifierEngine(
+            GameModifierRegistry registry,
+            RepeatingScheduler scheduler,
+            NexusDamageSink nexusDamage,
+            Duration bleedInterval,
+            int bleedDamage
     ) {
         this.registry = Objects.requireNonNull(registry, "registry");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
@@ -46,6 +59,11 @@ public final class GameModifierEngine implements AutoCloseable {
             throw new IllegalArgumentException(
                     "bleedInterval must be positive");
         }
+        if (bleedDamage < 1) {
+            throw new IllegalArgumentException(
+                    "bleedDamage must be positive");
+        }
+        this.bleedDamage = bleedDamage;
     }
 
     public int playerNexusDamage(
@@ -105,7 +123,8 @@ public final class GameModifierEngine implements AutoCloseable {
                 me.jadehypixel.annihilation.game.instance.GameNexusState.NexusHealth>
                 entry : game.nexuses().snapshot().entrySet()) {
             if (!entry.getValue().destroyed()) {
-                nexusDamage.damageWithoutPlayer(game, entry.getKey(), 1);
+                nexusDamage.damageWithoutPlayer(
+                        game, entry.getKey(), bleedDamage);
             }
         }
     }

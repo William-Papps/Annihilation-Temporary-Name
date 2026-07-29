@@ -92,6 +92,36 @@ class GameBrowserDirectoryTest {
     }
 
     @Test
+    void mainLobbyCountExcludesRunningHostedGamesWithLateJoinDisabled() {
+        GameInstanceManager games = new GameInstanceManager();
+        GameInstance locked = games.register(GameInstance.builder(
+                        me.jadehypixel.annihilation.game.instance.GameCategory.HOSTED)
+                .displayId("locked-hosted")
+                .mapTemplateId("siege-1v1")
+                .worldId("locked-world")
+                .hostId(UUID.randomUUID())
+                .visibility(GameVisibility.PUBLIC)
+                .allowLateJoining(false)
+                .lifecycle(GameLifecycleState.RUNNING)
+                .build());
+        games.register(GameInstance.builder(
+                        me.jadehypixel.annihilation.game.instance.GameCategory.HOSTED)
+                .displayId("open-hosted")
+                .mapTemplateId("siege-1v1")
+                .worldId("open-world")
+                .hostId(UUID.randomUUID())
+                .visibility(GameVisibility.PUBLIC)
+                .allowLateJoining(true)
+                .lifecycle(GameLifecycleState.RUNNING)
+                .build());
+
+        assertFalse(locked.allowLateJoining());
+        assertEquals(1, new GameBrowserDirectory(
+                games, LobbyTestFixtures.maps())
+                .joinableHostedGameCount());
+    }
+
+    @Test
     void includesAndRevalidatesTheConcurrentNextVotingSession() {
         GameInstanceManager games = new GameInstanceManager();
         UUID votingId = UUID.randomUUID();

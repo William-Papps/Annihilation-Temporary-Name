@@ -63,8 +63,9 @@ cannot silently orphan a registered live world.
 
 The current Public adapter receives a unique `anni_<map>_<game>` clone and
 replaces it after a completed match. Hosted pregame lobbies use the same
-transactional clone boundary. Concurrent Hosted match play remains locked
-until a per-instance class/runtime bundle exists.
+transactional clone boundary. A Hosted match continues using its own clone
+through gameplay, then routes its players out and destroys only that clone
+after the terminal presentation callback.
 
 The complete audit, invariants and milestone boundaries are in
 `MultiGameArchitecture.md`.
@@ -125,17 +126,30 @@ below inventory presentation.
 `GameModifierRegistry` contains immutable definitions keyed by
 `GameModifierId`. `GameModifierEngine` composes player Nexus damage exactly
 once and owns the idempotent, unattributed Phase-5 bleed task in the
-instance's `GameTaskScope`. Its damage sink is the future instance runtime's
-normal Nexus-destruction/victory boundary; bleed never enters a player reward
-path.
+instance's `GameTaskScope`. Its damage sink is the Hosted runtime's normal
+Nexus-destruction/victory boundary; bleed never enters a player reward path.
+Availability, multiplier, interval and bleed damage come from validated root
+configuration, while enabled modifier IDs remain locked per game.
 
 Hosted Start validates the map, loaded isolated world, map/team/Nexus
 contract, minimum one assigned player per configured team unless the host
 explicitly uses the force option, captain completion, kit selections and
 configured Nexus bounds. It then calls `RuntimeGateway`. The current Paper
-adapter returns `UNAVAILABLE`: singleton Public phase/Nexus/region/death
-listeners have not yet been extracted, so the lifecycle remains `LOBBY`
-instead of sharing mutable gameplay state.
+adapter delegates to `HostedMatchRuntimeService`, which owns one phase clock,
+empty-player timer and terminal transaction per instance. Its Paper event
+adapter resolves combat, Nexus, resources, diamonds, bounds, protection,
+respawn, selected class, scoreboards and boss bars from the player's or
+world's owning `GameInstance`. Phase 5 remains open-ended; Nexus victory,
+administrative cancellation, failure and abandonment cancel instance tasks,
+record the correct Hosted session exactly once, return players to the lobby
+and destroy the disposable world.
+
+Running Hosted admission is an explicit two-stage team/class transaction.
+`HostedGameService` revalidates visibility, ownership and late-join policy;
+`HostedGameRuleService` revalidates the selected kit against registration,
+temporary access and bans. Rejoin retains the previous team, class and exact
+player snapshot. Neither path grants Public progression because
+`GameRewardPolicy` derives rewards from the owning instance category.
 
 ## Public routing and admission boundary
 
@@ -848,7 +862,9 @@ Framework configuration is stored separately from class defaults. Each implement
 Configuration can expose balance values needed for a private-server deployment, but changing them makes the server non-canonical. The running configuration is validated at startup for negative durations, impossible probabilities, invalid materials, missing item IDs, and mutually inconsistent ranges.
 
 `PluginConfigurationMigrator` versions generated root-configuration changes.
-Version 8 adds Hosted late-join, Nexus-health bounds/default and kit-ban
+Version 9 adds Hosted modifier availability and bounded Phase-5 damage/bleed
+tuning only when absent. Version 8 adds Hosted late-join, Nexus-health
+bounds/default and kit-ban
 mode/count defaults only when absent. Version 7 adds Hosted enablement,
 global/per-host limits, creation cooldown,
 draft expiry, default visibility, reconnect grace and abandonment grace only

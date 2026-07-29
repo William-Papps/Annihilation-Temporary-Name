@@ -17,6 +17,13 @@ commands:
   hostgame:
     description: Create and manage your isolated Hosted game lobby.
     usage: /hostgame [create|settings|rules|nexus|kits|bans|ban|confirmbans|team|captain|modifier|latejoin|start|visibility|whitelist|cancel]
+  gamerules:
+    description: Show the rules for your current Annihilation game.
+    usage: /gamerules
+  gameadmin:
+    description: Inspect and control registered Annihilation games.
+    usage: /gameadmin <list|inspect|stop|join|cleanup|voting-status> [game-id]
+    permission: annihilation.admin.games
   nexusreset:
     description: Reset both Nexus blocks.
     usage: /nexusreset
@@ -130,6 +137,18 @@ permissions:
     default: true
   annihilation.hosted.whitelist.bypass:
     description: Allows administrators to see whitelisted Hosted games.
+    default: op
+  annihilation.admin.games:
+    description: Allows inspecting and maintaining game instances.
+    default: op
+  annihilation.admin.games.forcejoin:
+    description: Allows force-joining a visible game instance.
+    default: op
+  annihilation.admin.games.stop:
+    description: Allows administratively stopping game instances.
+    default: op
+  annihilation.admin.games.inspect:
+    description: Allows detailed inspection of game instances.
     default: op
   annihilation.public.latejoin.phase3:
     description: Adapts Shotbow active-premium admission through Phase 3.

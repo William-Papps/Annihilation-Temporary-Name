@@ -2,6 +2,7 @@ package me.jadehypixel.annihilation.game.stats;
 
 import me.jadehypixel.annihilation.game.instance.GameCategory;
 import me.jadehypixel.annihilation.game.instance.GameInstance;
+import me.jadehypixel.annihilation.game.instance.GameInstanceManager;
 import me.jadehypixel.annihilation.game.instance.GameLifecycleState;
 import me.jadehypixel.annihilation.game.instance.GameStatisticsCategory;
 import me.jadehypixel.annihilation.game.instance.GameVisibility;
@@ -86,6 +87,37 @@ class GameStatisticsLedgerTest {
         assertEquals(HOST, session.hostId().orElseThrow());
         assertEquals(1, session.players().get(PLAYER).kills());
         assertEquals(1, session.players().get(OPPONENT).deaths());
+    }
+
+    @Test
+    void completionIncludesParticipantsWhoLeftBeforeTheGameEnded() {
+        GameStatisticsLedger ledger = new GameStatisticsLedger();
+        GameInstanceManager manager = new GameInstanceManager();
+        GameInstance game = manager.register(GameInstance.builder(
+                        GameCategory.HOSTED)
+                .displayId("hosted-history")
+                .mapTemplateId("siege-1v1")
+                .worldId("history-world")
+                .hostId(HOST)
+                .visibility(GameVisibility.PUBLIC)
+                .configuredTeams(Set.of(TeamId.RED, TeamId.BLUE))
+                .startingNexusHealth(75)
+                .createdAt(START)
+                .lifecycle(GameLifecycleState.LOBBY)
+                .build());
+        manager.assignParticipant(game.id(), PLAYER, TeamId.RED);
+        manager.assignParticipant(game.id(), OPPONENT, TeamId.BLUE);
+        game.transitionTo(GameLifecycleState.RUNNING, START);
+        manager.releasePlayer(PLAYER);
+
+        assertTrue(ledger.complete(
+                game, TeamId.RED, START.plusSeconds(30)));
+
+        assertEquals(1, ledger.snapshot(
+                PLAYER,
+                GameStatisticsCategory.HOSTED_GAME_STATS).wins());
+        assertEquals(TeamId.RED, ledger.completedGames().getFirst()
+                .players().get(PLAYER).team());
     }
 
     private static GameInstance game(

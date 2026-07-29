@@ -158,7 +158,7 @@ final class AlchemistTomeAbility implements Listener {
                 new AlchemistMenuHolder(player.getUniqueId(), MenuMode.REWARDS),
                 MENU_SIZE,
                 Component.text("Alchemist's Tome", NamedTextColor.DARK_PURPLE));
-        boolean phaseFour = environment.phases().current()
+        boolean phaseFour = environment.phase(player.getUniqueId())
                 .orElse(GamePhase.PHASE_1)
                 .isAtLeast(GamePhase.PHASE_4);
         int rewardCount = environment.random().betweenInclusive(

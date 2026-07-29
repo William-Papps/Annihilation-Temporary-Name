@@ -1,6 +1,7 @@
 package me.jadehypixel.annihilation.game.modifier;
 
 import me.jadehypixel.annihilation.game.GamePhase;
+import me.jadehypixel.annihilation.game.hosted.HostedModifierSettings;
 import me.jadehypixel.annihilation.game.instance.GameCategory;
 import me.jadehypixel.annihilation.game.instance.GameInstance;
 import me.jadehypixel.annihilation.game.instance.GameLifecycleState;
@@ -58,6 +59,38 @@ class GameModifierEngineTest {
 
         engine.onGameEnd(game);
         assertTrue(scheduler.tasks.getFirst().isCancelled());
+    }
+
+    @Test
+    void appliesConfiguredMultiplierAndBleedDamage() {
+        GameInstance game = hosted();
+        game.modifiers().enable(
+                GameModifierRegistry.DOUBLE_NEXUS_DAMAGE_PHASE_5.value());
+        game.modifiers().enable(
+                GameModifierRegistry.PHASE_5_NEXUS_BLEED.value());
+        game.transitionTo(
+                GameLifecycleState.RUNNING,
+                Instant.parse("2026-07-29T00:00:00Z"));
+        ManualScheduler scheduler = new ManualScheduler();
+        HostedModifierSettings settings = new HostedModifierSettings(
+                true, 3.0D, true, Duration.ofSeconds(45), 2);
+        GameModifierEngine engine = new GameModifierEngine(
+                GameModifierRegistry.standard(settings),
+                scheduler,
+                (owningGame, team, damage) ->
+                        owningGame.nexuses().damage(team, damage),
+                settings.bleedInterval(),
+                settings.bleedDamage());
+
+        assertEquals(9, engine.playerNexusDamage(
+                game, GamePhase.PHASE_5, 3));
+        engine.onPhaseChanged(game, GamePhase.PHASE_5);
+        scheduler.tasks.getFirst().run();
+
+        assertEquals(73, game.nexuses()
+                .require(TeamId.RED).currentHealth());
+        assertEquals(73, game.nexuses()
+                .require(TeamId.BLUE).currentHealth());
     }
 
     private static GameInstance hosted() {

@@ -162,6 +162,29 @@ class HostedGameRuleServiceTest {
                         host, game.id(), 6));
     }
 
+    @Test
+    void runningLateJoinCanSelectOnlyAnInstancePermittedKit() {
+        Harness harness = new Harness(
+                game -> HostedGameRuleService.RuntimeResult.STARTED);
+        UUID host = UUID.randomUUID();
+        GameInstance game = harness.hosted(host);
+        harness.rules.setBanMode(host, game.id(), KitBanMode.NONE);
+        harness.rules.setAllKitsUnlocked(host, game.id(), true);
+        harness.rules.assignTeam(
+                host, game.id(), host, TeamId.RED);
+        game.transitionTo(
+                GameLifecycleState.RUNNING,
+                Instant.parse("2026-07-29T00:00:00Z"));
+
+        assertEquals(
+                HostedGameRuleService.ChangeResult.UPDATED,
+                harness.rules.selectLateJoinKit(
+                        host, game.id(), SCOUT));
+        assertEquals(
+                SCOUT,
+                game.kitRules().selections().get(host));
+    }
+
     private static final class Harness {
         private final GameInstanceManager games =
                 new GameInstanceManager();
