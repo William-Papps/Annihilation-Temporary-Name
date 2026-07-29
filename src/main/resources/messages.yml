@@ -15,7 +15,7 @@ configuration:
   next-match: '<yellow>Some changes will apply to the next match.</yellow>'
   next-application: '<yellow>Item, loadout, or menu changes apply when those objects are next created.</yellow>'
   no-permission: '<red>You do not have permission to use that command.</red>'
-  usage: '<yellow>Use /anni reload, /anni validate, or /anni status.</yellow>'
+  usage: '<yellow>Use /anni reload, /anni validate, /anni status, or /anni debug combatlogout.</yellow>'
 
 commands:
   player-only: '<red>Only players can use this command.</red>'

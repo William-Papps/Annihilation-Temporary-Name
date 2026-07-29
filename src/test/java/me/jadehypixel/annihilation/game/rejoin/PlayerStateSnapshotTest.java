@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class PlayerStateSnapshotTest {
     private ServerMock server;
@@ -97,5 +98,25 @@ class PlayerStateSnapshotTest {
         assertEquals(160, restored.getDuration());
         assertEquals(1, restored.getAmplifier());
         assertFalse(snapshot.location().worldId().isBlank());
+    }
+
+    @Test
+    void equipmentCanBePermanentlyDiscardedForRestrictedRejoin() {
+        player.getInventory().setItem(
+                0, new ItemStack(Material.DIAMOND_SWORD));
+        player.getInventory().setHelmet(
+                new ItemStack(Material.IRON_HELMET));
+        player.getInventory().setItemInOffHand(
+                new ItemStack(Material.SHIELD));
+        PlayerStateSnapshot stripped = PlayerStateSnapshot
+                .capture(player).withoutEquipment();
+
+        stripped.restore(player);
+
+        assertNull(player.getInventory().getItem(0));
+        assertNull(player.getInventory().getHelmet());
+        assertEquals(
+                Material.AIR,
+                player.getInventory().getItemInOffHand().getType());
     }
 }

@@ -21,13 +21,14 @@ or after merging a milestone.
 
 ## Current ownership
 
-`codex/multi-game-m1` now contains Milestones 1 through 8 plus the playable
-instance-scoped Hosted runtime and runtime-only launcher workflow. The branch
-remains the owner through live verification of the high-conflict Paper adapter,
-Hosted lifecycle, root configuration version 10 and deployment changes.
+`codex/combat-logout` owns the combat-logout/rejoin outcome integration on top
+of the Milestones 1 through 8 combined baseline. The established class package
+is unchanged. Coordinate edits to the high-conflict Paper adapter's leave,
+damage, death, join, or rejoin paths until this branch is merged.
 
 | Subsystem | Owner/branch | State | Safe integration point |
 |---|---|---|---|
+| Combat logout NPC and restricted rejoin outcomes | `codex/combat-logout` | Implemented with one canonical rejoin snapshot, explicit exact-once body state, same-instance enemy damage, configurable expiry, enemy-Nexus gear-loss overrides, diagnostics and focused tests; live multiplayer rendering/chunk/race checks pending | Extend `combat/logout/`, `CombatTagTracker`, and `game/rejoin/`; coordinate changes to monolith leave/rejoin/death hooks |
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
 | Instance-scoped sidebar, TAB, nametags and bars | `codex/multi-game-m1` | Five-context sidebars, route/instance TAB, per-viewer instance-prefixed nametag teams and per-instance phase/boss/end viewer indexes implemented; live visual/concurrency check pending | Extend `scoreboard/` records/renderers and `presentation/playerlist/`; connect Hosted boss status only through a real per-game lifecycle |
@@ -50,6 +51,21 @@ Hosted lifecycle, root configuration version 10 and deployment changes.
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
 ## Recently completed
+
+- Added the combat-logout milestone without duplicating inventory authority.
+  Combat-tagged running-match disconnect, kick and `/lobby` paths create one
+  instance-tagged `[LOGGER]` body and retain its chunk. Valid enemy damage,
+  kill, safe expiry and reconnect are exact-once state transitions. Enemy
+  Nexus/base untagged leaves lose gear without an NPC; tagged bodies can drop
+  gear only when killed and otherwise expire to a kit respawn. `/anni debug
+  combatlogout` supplies list, inspect and confirmed no-loot removal tools.
+  The clean 53-task composite build passes 984 plugin tests (982 passing and
+  the two existing Builder skips), every tracked anticheat test, all 12
+  Discord tests and the launcher workflow checks. The verified 12,460,719-byte
+  game JAR SHA-256 is
+  `66ACD19BD0BF30E2CF8C515D2EC61A704C9972913CF08D8C952A8ADFC862DC4B`.
+  Process restart persistence remains deliberately unsupported; live Paper
+  rendering, chunk-ticket and simultaneous-player checks remain.
 
 - Hardened player and world boundaries across Public/Hosted games. `/lobby`
   and disconnect now retain one exact single-use rejoin snapshot while

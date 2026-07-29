@@ -75,6 +75,25 @@ class GameRejoinStateTest {
                 () -> second.rejoins().save(session(first)));
     }
 
+    @Test
+    void replacesOnlyTheExpectedReservation() {
+        GameInstance game = runningGame();
+        GameRejoinSession original = session(game);
+        GameRejoinSession replacement = original.withOutcome(
+                RejoinOutcome.RESPAWN_WITH_KIT,
+                original.playerState().withoutEquipment());
+        game.rejoins().save(original);
+
+        assertTrue(game.rejoins().replace(
+                original, replacement));
+        assertEquals(
+                replacement,
+                game.rejoins().find(
+                        player.getUniqueId()).orElseThrow());
+        assertTrue(!game.rejoins().replace(
+                original, original));
+    }
+
     private GameRejoinSession session(GameInstance game) {
         return new GameRejoinSession(
                 player.getUniqueId(),

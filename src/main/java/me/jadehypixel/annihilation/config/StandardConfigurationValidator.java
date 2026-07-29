@@ -32,6 +32,11 @@ final class StandardConfigurationValidator implements ConfigurationValidator {
         positive(candidate, "lobby.yml", "start.countdown-seconds", problems);
         positiveInteger(candidate, "nexus.yml", "maximum-health", problems);
         nonNegative(candidate, "combat.yml", "tag.duration-seconds", problems);
+        positive(candidate, "combat.yml",
+                "combat-logout.lifetime-seconds", problems);
+        nonNegative(candidate, "combat.yml",
+                "combat-logout.restricted-rejoin.enemy-nexus-radius",
+                problems);
         probability(candidate, "combat.yml", "shields.damage-reduction", problems);
         bounded(candidate, "combat.yml", "shields.horizontal-angle-degrees", 0.0D, 180.0D, problems);
         positive(candidate, "shops.yml", "bosses.fairy-warlord.maximum-health", problems);
@@ -49,6 +54,15 @@ final class StandardConfigurationValidator implements ConfigurationValidator {
         } catch (IllegalArgumentException exception) {
             problems.add(ConfigurationProblem.error("<bundle>", "gameplay",
                     "Global settings are inconsistent: " + exception.getMessage()));
+        }
+        try {
+            me.jadehypixel.annihilation.combat.logout.CombatLogoutSettings
+                    .from(candidate);
+        } catch (IllegalArgumentException exception) {
+            problems.add(ConfigurationProblem.error(
+                    "combat.yml", "combat-logout",
+                    "Combat logout settings are inconsistent: "
+                            + exception.getMessage()));
         }
         try {
             WorldEnvironmentSettings.from(candidate);

@@ -22,6 +22,7 @@ public final class PlayerStateSnapshot {
     private final ItemStack[] armor;
     private final ItemStack offhand;
     private final double health;
+    private final double maximumHealth;
     private final double absorption;
     private final int food;
     private final float saturation;
@@ -29,6 +30,7 @@ public final class PlayerStateSnapshot {
     private final float experience;
     private final int totalExperience;
     private final int fireTicks;
+    private final int freezeTicks;
     private final int heldSlot;
     private final GameMode gameMode;
     private final List<PotionEffect> potionEffects;
@@ -39,6 +41,7 @@ public final class PlayerStateSnapshot {
             ItemStack[] armor,
             ItemStack offhand,
             double health,
+            double maximumHealth,
             double absorption,
             int food,
             float saturation,
@@ -46,6 +49,7 @@ public final class PlayerStateSnapshot {
             float experience,
             int totalExperience,
             int fireTicks,
+            int freezeTicks,
             int heldSlot,
             GameMode gameMode,
             Collection<PotionEffect> potionEffects,
@@ -55,6 +59,7 @@ public final class PlayerStateSnapshot {
         this.armor = copyItems(armor);
         this.offhand = cloneItem(offhand);
         this.health = health;
+        this.maximumHealth = maximumHealth;
         this.absorption = absorption;
         this.food = food;
         this.saturation = saturation;
@@ -62,6 +67,7 @@ public final class PlayerStateSnapshot {
         this.experience = experience;
         this.totalExperience = totalExperience;
         this.fireTicks = fireTicks;
+        this.freezeTicks = freezeTicks;
         this.heldSlot = heldSlot;
         this.gameMode = Objects.requireNonNull(gameMode, "gameMode");
         this.potionEffects = copyEffects(potionEffects);
@@ -75,6 +81,9 @@ public final class PlayerStateSnapshot {
                 checked.getInventory().getArmorContents(),
                 checked.getInventory().getItemInOffHand(),
                 checked.getHealth(),
+                checked.getAttribute(
+                        org.bukkit.attribute.Attribute.MAX_HEALTH)
+                        .getValue(),
                 checked.getAbsorptionAmount(),
                 checked.getFoodLevel(),
                 checked.getSaturation(),
@@ -82,6 +91,7 @@ public final class PlayerStateSnapshot {
                 checked.getExp(),
                 checked.getTotalExperience(),
                 checked.getFireTicks(),
+                checked.getFreezeTicks(),
                 checked.getInventory().getHeldItemSlot(),
                 checked.getGameMode(),
                 checked.getActivePotionEffects(),
@@ -101,6 +111,8 @@ public final class PlayerStateSnapshot {
         checked.setFoodLevel(food);
         checked.setSaturation(saturation);
         checked.setFireTicks(fireTicks);
+        checked.setFreezeTicks(Math.max(
+                0, Math.min(checked.getMaxFreezeTicks(), freezeTicks)));
         checked.setAbsorptionAmount(Math.max(0.0D, absorption));
         checked.setTotalExperience(Math.max(0, totalExperience));
         checked.setLevel(Math.max(0, level));
@@ -117,6 +129,14 @@ public final class PlayerStateSnapshot {
         return location;
     }
 
+    public double health() {
+        return health;
+    }
+
+    public double maximumHealth() {
+        return maximumHealth;
+    }
+
     public ItemStack[] storageContents() {
         return copyItems(storage);
     }
@@ -127,6 +147,52 @@ public final class PlayerStateSnapshot {
 
     public ItemStack offhand() {
         return cloneItem(offhand);
+    }
+
+    public PlayerStateSnapshot withLocationAndHealth(
+            SavedLocation nextLocation,
+            double nextHealth
+    ) {
+        return new PlayerStateSnapshot(
+                storage,
+                armor,
+                offhand,
+                Math.max(0.01D, Math.min(maximumHealth, nextHealth)),
+                maximumHealth,
+                absorption,
+                food,
+                saturation,
+                level,
+                experience,
+                totalExperience,
+                fireTicks,
+                freezeTicks,
+                heldSlot,
+                gameMode,
+                potionEffects,
+                Objects.requireNonNull(nextLocation, "nextLocation"));
+    }
+
+    /** Keeps identity/vitals but permanently removes all carried match items. */
+    public PlayerStateSnapshot withoutEquipment() {
+        return new PlayerStateSnapshot(
+                new ItemStack[storage.length],
+                new ItemStack[armor.length],
+                null,
+                health,
+                maximumHealth,
+                absorption,
+                food,
+                saturation,
+                level,
+                experience,
+                totalExperience,
+                fireTicks,
+                freezeTicks,
+                heldSlot,
+                gameMode,
+                potionEffects,
+                location);
     }
 
     private static ItemStack[] copyItems(ItemStack[] source) {

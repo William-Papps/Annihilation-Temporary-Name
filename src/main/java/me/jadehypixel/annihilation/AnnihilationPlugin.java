@@ -112,6 +112,7 @@ import me.jadehypixel.annihilation.game.stats.StatsApiPresenter;
 import me.jadehypixel.annihilation.game.rejoin.GameRejoinSession;
 import me.jadehypixel.annihilation.game.rejoin.PlayerStateSnapshot;
 import me.jadehypixel.annihilation.game.rejoin.RejoinLocationResolver;
+import me.jadehypixel.annihilation.game.rejoin.RejoinOutcome;
 import me.jadehypixel.annihilation.game.routing.GameAbandonmentService;
 import me.jadehypixel.annihilation.game.routing.PlayerContext;
 import me.jadehypixel.annihilation.game.routing.PlayerRoute;
@@ -123,6 +124,9 @@ import me.jadehypixel.annihilation.game.routing.SpawnProtectionService;
 import me.jadehypixel.annihilation.game.routing.TeamAdmissionPolicy;
 import me.jadehypixel.annihilation.game.routing.TeamQueueService;
 import me.jadehypixel.annihilation.combat.PlayerDamageSourceResolver;
+import me.jadehypixel.annihilation.combat.CombatTagTracker;
+import me.jadehypixel.annihilation.combat.logout.CombatLogoutService;
+import me.jadehypixel.annihilation.combat.logout.CombatLogoutSettings;
 import me.jadehypixel.annihilation.lobby.GameBrowserController;
 import me.jadehypixel.annihilation.lobby.GameBrowserDirectory;
 import me.jadehypixel.annihilation.lobby.GameBrowserEntry;
@@ -369,7 +373,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private final Map<UUID, PlayerExpSnapshot> arenaExpSnapshots = new HashMap<>();
     private final Map<UUID, Set<ClassId>> ownedClasses = new HashMap<>();
     private final Map<UUID, Map<ClassId, Map<Integer, String>>> classLayouts = new HashMap<>();
-    private final Map<UUID, Long> combatTaggedUntil = new HashMap<>();
+    private final CombatTagTracker combatTags = new CombatTagTracker();
     private final Set<UUID> pluginKillDeaths = new HashSet<>();
     private final Map<UUID, Long> thorImmunityUntil = new HashMap<>();
     private final Map<UUID, Long> replenishCooldownUntil = new HashMap<>();
@@ -491,6 +495,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private BossLifecycleService bossLifecycle;
     private AdminModeService adminModeService;
     private PortalWandCommand portalWands;
+    private CombatLogoutService combatLogouts;
+    private volatile CombatLogoutSettings combatLogoutSettings;
 
     @Override
     public void onEnable() {
@@ -1012,8 +1018,23 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         ShopWandCommand shopWandCommand = new ShopWandCommand(shopPersistence);
         getCommand("shopwand").setExecutor(shopWandCommand);
         getCommand("shopwand").setTabCompleter(shopWandCommand);
+        combatLogouts = new CombatLogoutService(
+                this,
+                gameInstances,
+                combatLogoutSettings,
+                this::mapForGame,
+                event -> PlayerDamageSourceResolver.resolve(
+                        event, classFramework.fires()),
+                item -> !isLobbyItem(item)
+                        && !isKitDefaultItem(item)
+                        && !isKitAbilityItem(item),
+                this::recordCombatLogoutKill);
+        combatLogouts.start();
         AnniAdminCommand anniAdminCommand = new AnniAdminCommand(
-                configurationManager, () -> messageService, this::activateConfiguration);
+                configurationManager,
+                () -> messageService,
+                this::activateConfiguration,
+                combatLogouts);
         getCommand("anni").setExecutor(anniAdminCommand);
         getCommand("anni").setTabCompleter(anniAdminCommand);
         MapWorkshopCommand mapWorkshopCommand = new MapWorkshopCommand(
@@ -1043,6 +1064,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         getServer().getPluginManager().registerEvents(
                 new LobbyItemProtectionListener(lobbyItemKey), this);
         getServer().getPluginManager().registerEvents(this, this);
+        getServer().getPluginManager().registerEvents(
+                combatLogouts, this);
         getServer().getPluginManager().registerEvents(
                 gameBrowserController, this);
         getServer().getPluginManager().registerEvents(
@@ -1104,6 +1127,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         menuDefinitionService = new MenuDefinitionService(snapshot);
         serverPresentationSettings = ServerPresentationSettings.from(snapshot);
         scoreboardSettings = ScoreboardSettings.from(snapshot);
+        combatLogoutSettings = CombatLogoutSettings.from(snapshot);
+        if (combatLogouts != null) {
+            combatLogouts.replaceSettings(combatLogoutSettings);
+        }
         publicRoutingSettings = PublicGameRoutingSettings.from(snapshot);
         HostedGameSettings nextHostedGameSettings =
                 HostedGameSettings.from(snapshot);
@@ -1388,6 +1415,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
     private void closeGameInfrastructure() {
         RuntimeException failure = null;
+        if (combatLogouts != null) {
+            combatLogouts.close();
+            combatLogouts = null;
+        }
+        combatTags.clearAll();
         new ArrayList<>(gameWorldBaselines.keySet())
                 .forEach(this::restoreGameWorldBaselines);
         if (hostedDraftCleanupTask != null) {
@@ -1785,7 +1817,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 case NOT_ALLOWED ->
                         "You are not allowed to join that Hosted lobby.";
                 case ALREADY_IN_GAME ->
-                        "Leave your current game before joining another.";
+                        activeLogoutMessage(
+                                player.getUniqueId(),
+                                "Leave your current game before joining another.");
                 case JOINED -> throw new IllegalStateException(
                         "JOINED was handled as a failure");
             };
@@ -1852,7 +1886,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 case NOT_ALLOWED ->
                         "You are not allowed to join that Hosted game.";
                 case ALREADY_IN_GAME ->
-                        "Leave your current game before joining another.";
+                        activeLogoutMessage(
+                                player.getUniqueId(),
+                                "Leave your current game before joining another.");
                 case LATE_JOINING_DISABLED ->
                         "That Hosted game has late joining disabled.";
                 case REJOIN_REQUIRED ->
@@ -2094,7 +2130,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 player.getUniqueId());
         if (owner.isPresent()) {
             player.sendMessage(Component.text(
-                    "Leave your current game before joining the next vote.",
+                    activeLogoutMessage(
+                            player.getUniqueId(),
+                            "Leave your current game before joining the next vote."),
                     NamedTextColor.RED));
             return;
         }
@@ -2168,7 +2206,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
         String message = switch (result) {
             case ALREADY_IN_GAME ->
-                    "You already belong to an active game.";
+                    activeLogoutMessage(
+                            player.getUniqueId(),
+                            "You already belong to an active game.");
             case ALREADY_PARTICIPATED ->
                     "You already entered this match. Rejoin restoration is not available yet.";
             case LATE_JOINING_DISABLED ->
@@ -2203,8 +2243,24 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     NamedTextColor.RED));
             return;
         }
+        CombatLogoutService.RejoinClaim logoutClaim =
+                combatLogouts == null
+                        ? new CombatLogoutService.RejoinClaim(
+                        available, available, null)
+                        : combatLogouts.prepareRejoin(game, available)
+                        .orElse(null);
+        if (logoutClaim == null) {
+            player.sendMessage(Component.text(
+                    "Your logout body is being resolved. Try again.",
+                    NamedTextColor.YELLOW));
+            return;
+        }
+        GameRejoinSession session = logoutClaim.effective();
         World world = Bukkit.getWorld(game.worldId());
         if (world == null) {
+            if (combatLogouts != null) {
+                combatLogouts.cancelRejoin(logoutClaim);
+            }
             player.sendMessage(Component.text(
                     "The match world is not loaded.",
                     NamedTextColor.RED));
@@ -2212,9 +2268,14 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
         Location destination;
         try {
-            destination = safeRejoinLocation(
-                    game, available, world);
+            destination = session.outcome()
+                    == RejoinOutcome.RESPAWN_WITH_KIT
+                    ? teamSpawn(game, session.team())
+                    : safeRejoinLocation(game, session, world);
         } catch (RuntimeException failure) {
+            if (combatLogouts != null) {
+                combatLogouts.cancelRejoin(logoutClaim);
+            }
             getLogger().log(
                     Level.SEVERE,
                     "Could not resolve a safe rejoin location for "
@@ -2225,7 +2286,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     NamedTextColor.RED));
             return;
         }
-        GameRejoinSession session = available;
 
         try {
             clearMatchPlayerState(player);
@@ -2253,37 +2313,75 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             activeClasses.put(player.getUniqueId(), session.classId());
             classFramework.players().select(
                     player.getUniqueId(), session.classId());
-            classFramework.players().activate(
-                    player.getUniqueId(), session.classId());
+            if (session.outcome()
+                    == RejoinOutcome.RESTORE_SNAPSHOT) {
+                classFramework.players().activate(
+                        player.getUniqueId(), session.classId());
+            }
             if (!player.teleport(destination)) {
                 throw new IllegalStateException(
                         "Rejoin teleport was rejected");
             }
             applyWorldPlayerRules(player, world);
             arenaExpSnapshots.remove(player.getUniqueId());
-            session.playerState().restore(player);
+            if (session.outcome()
+                    == RejoinOutcome.RESPAWN_WITH_KIT) {
+                clearMatchPlayerState(player);
+                setPlayerMaxHealth(player, 20.0D);
+                player.setHealth(20.0D);
+                player.setFoodLevel(20);
+                player.setSaturation(20.0F);
+                player.setFireTicks(0);
+                player.setFreezeTicks(0);
+                clearExperienceBar(player);
+                applyKit(player);
+                spawnProtection.grant(
+                        player.getUniqueId(),
+                        publicRoutingSettings.spawnProtection());
+            } else {
+                session.playerState().restore(player);
+                spawnProtection.revoke(player.getUniqueId());
+            }
             playerRoutes.transition(
                     player.getUniqueId(),
                     PlayerRoute.targeted(
                             PlayerContext.ACTIVE_GAME, game.id()));
             reconcileGameBars(game);
-            spawnProtection.revoke(player.getUniqueId());
             player.closeInventory();
             if (game.rejoins().consume(player.getUniqueId())
-                    .filter(session::equals)
+                    .filter(logoutClaim.expected()::equals)
                     .isEmpty()) {
                 throw new IllegalStateException(
                         "Rejoin reservation changed during restoration");
+            }
+            if (combatLogouts != null) {
+                combatLogouts.completeRejoin(logoutClaim);
             }
             savePlayerData();
             if (game.category() == GameCategory.PUBLIC) {
                 updatePublicAbandonment();
             }
-            player.sendMessage(Component.text(
-                    "Rejoined your active match.",
-                    NamedTextColor.GREEN));
+            if (session.enemyNexusRestricted()) {
+                player.sendMessage(Component.text(
+                        "You logged out inside an enemy Nexus area "
+                                + "and your gear was lost.",
+                        NamedTextColor.RED));
+            } else if (session.outcome()
+                    == RejoinOutcome.RESPAWN_WITH_KIT) {
+                player.sendMessage(Component.text(
+                        "Your logout body was killed. "
+                                + "You respawned with your kit.",
+                        NamedTextColor.RED));
+            } else {
+                player.sendMessage(Component.text(
+                        "Rejoined your active match.",
+                        NamedTextColor.GREEN));
+            }
             updateSidebar();
         } catch (RuntimeException failure) {
+            if (combatLogouts != null) {
+                combatLogouts.cancelRejoin(logoutClaim);
+            }
             getLogger().log(
                     Level.SEVERE,
                     "Could not restore rejoin state for "
@@ -2305,6 +2403,16 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 updatePublicAbandonment();
             }
         }
+    }
+
+    private String activeLogoutMessage(
+            UUID playerId,
+            String fallback
+    ) {
+        return combatLogouts != null
+                && combatLogouts.hasUnresolved(playerId)
+                ? "You still have an active logout body in another match."
+                : fallback;
     }
 
     private Location safeRejoinLocation(
@@ -2553,7 +2661,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         publicJoins.cancel(playerId);
         publicVoting.leave(playerId);
         spawnProtection.revoke(playerId);
-        combatTaggedUntil.remove(playerId);
+        combatTags.clear(playerId);
         if (rejoinReserved) {
             removeBukkitTeamEntries(player);
         } else {
@@ -2608,7 +2716,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         GameInstance checkedGame = Objects.requireNonNull(
                 game, "game");
         if (checkedGame.lifecycle() != GameLifecycleState.RUNNING
-                || !checkedGame.participants().contains(playerId)) {
+                || !checkedGame.participants().contains(playerId)
+                || checkedGame.spectators().contains(playerId)
+                || player.isDead()
+                || player.getGameMode() == GameMode.SPECTATOR) {
             return false;
         }
         Optional<TeamId> team = checkedGame.teams().teamOf(playerId);
@@ -2622,6 +2733,14 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             ClassId classId = classFramework.players().active(playerId)
                     .orElseGet(() -> activeClasses.getOrDefault(
                             playerId, getSelectedClass(player)));
+            if (combatLogouts != null) {
+                return combatLogouts.reserve(
+                        player,
+                        checkedGame,
+                        team.orElseThrow(),
+                        classId,
+                        combatTags.isTagged(playerId));
+            }
             checkedGame.rejoins().save(new GameRejoinSession(
                     playerId,
                     checkedGame.id(),
@@ -4603,9 +4722,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     return;
                 }
                 spawnProtection.revoke(attacker.getUniqueId());
-                long grappleBlockedUntil = System.currentTimeMillis() + gameplaySettings.combatTag().toMillis();
-                combatTaggedUntil.put(victim.getUniqueId(), grappleBlockedUntil);
-                combatTaggedUntil.put(attacker.getUniqueId(), grappleBlockedUntil);
                 damageAttributions.put(victim.getUniqueId(), new DamageAttribution(
                         attacker.getUniqueId(), System.currentTimeMillis() + 15_000L));
                 UUID contributingAttackerId =
@@ -4638,12 +4754,51 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onEntityDamage(EntityDamageEvent event) {
+        trackCombatTag(event);
         if (isNexusBoss(event.getEntity()) && !event.isCancelled()) {
             Bukkit.getScheduler().runTask(this, () -> updateNexusBossBar(event.getEntity()));
         }
 
+    }
+
+    private void trackCombatTag(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Player victim)
+                || event.getFinalDamage() <= 0.0D
+                || switch (event.getCause()) {
+                    case FIRE, FIRE_TICK, LAVA, FALL, SUFFOCATION,
+                            DROWNING, VOID, CONTACT, CRAMMING,
+                            STARVATION, FREEZE, HOT_FLOOR,
+                            FLY_INTO_WALL, WORLD_BORDER, KILL -> true;
+                    default -> false;
+                }) {
+            return;
+        }
+        UUID attackerId = PlayerDamageSourceResolver.resolve(
+                event, classFramework.fires()).orElse(null);
+        Player attacker = attackerId == null
+                ? null : Bukkit.getPlayer(attackerId);
+        if (attacker == null
+                || attacker.equals(victim)
+                || !areEnemyPluginTeams(attacker, victim)) {
+            return;
+        }
+        Optional<GameInstance> attackerGame =
+                gameInstances.findByPlayer(attackerId);
+        Optional<GameInstance> victimGame =
+                gameInstances.findByPlayer(victim.getUniqueId());
+        if (attackerGame.isEmpty()
+                || victimGame.isEmpty()
+                || !attackerGame.orElseThrow().id().equals(
+                victimGame.orElseThrow().id())
+                || attackerGame.orElseThrow().lifecycle()
+                != GameLifecycleState.RUNNING) {
+            return;
+        }
+        combatTags.tag(attackerId, gameplaySettings.combatTag());
+        combatTags.tag(
+                victim.getUniqueId(), gameplaySettings.combatTag());
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
@@ -4742,14 +4897,23 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                         NamedTextColor.RED));
             }
         } else if (rejoinGame.isPresent()) {
-            removeBukkitTeamEntries(player);
-            playerRoutes.transition(playerId, PlayerRoute.mainLobby());
-            teleport(player, lobbySpawn());
-            giveLobbyItems(player);
-            player.sendMessage(Component.text(
-                    "Your previous match is still running. "
-                            + "Use /games and select Rejoin Game.",
-                    NamedTextColor.GOLD));
+            GameInstance game = rejoinGame.orElseThrow();
+            GameRejoinSession session = game.rejoins()
+                    .find(playerId).orElseThrow();
+            if (session.outcome() == RejoinOutcome.LOGGER_ACTIVE) {
+                Bukkit.getScheduler().runTask(
+                        this, () -> rejoinGame(player, game.id()));
+            } else {
+                removeBukkitTeamEntries(player);
+                playerRoutes.transition(
+                        playerId, PlayerRoute.mainLobby());
+                teleport(player, lobbySpawn());
+                giveLobbyItems(player);
+                player.sendMessage(Component.text(
+                        "Your previous match is still running. "
+                                + "Use /games and select Rejoin Game.",
+                        NamedTextColor.GOLD));
+            }
         } else if (!isOnTeam(player, RED_TEAM)
                 && !isOnTeam(player, BLUE_TEAM)) {
             playerRoutes.transition(
@@ -4787,6 +4951,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         boolean savedRejoin = activeGame
                 .map(game -> reserveRejoin(player, game))
                 .orElse(false);
+        combatTags.clear(playerId);
         if (classFramework != null) {
             classFramework.players().deactivate(
                     playerId, UnequipReason.DISCONNECT);
@@ -4882,6 +5047,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     @EventHandler
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player victim = event.getPlayer();
+        combatTags.clear(victim.getUniqueId());
         if (classFramework != null) {
             classFramework.players().deactivate(victim.getUniqueId(), UnequipReason.DEATH);
         }
@@ -4982,6 +5148,45 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         });
     }
 
+    private void recordCombatLogoutKill(
+            CombatLogoutService.Kill kill,
+            Location location
+    ) {
+        GameInstance game = kill.game();
+        if (game.lifecycle() != GameLifecycleState.RUNNING) {
+            return;
+        }
+        statistics.recordDeath(game, kill.victimId());
+        statistics.recordKill(game, kill.killerId(), false);
+        Player killer = Bukkit.getPlayer(kill.killerId());
+        if (killer != null && killer.isOnline()) {
+            giveExperience(killer, gameplaySettings.killXp(),
+                    "Combat logout kill");
+        }
+        TeamId killerTeam = game.teams().teamOf(kill.killerId())
+                .orElse(TeamId.RED);
+        TeamId victimTeam = game.teams().teamOf(kill.victimId())
+                .orElse(TeamId.RED);
+        Component message = Component.text(
+                        killer == null
+                                ? playerNames.getOrDefault(
+                                kill.killerId(), "Unknown")
+                                : killer.getName(),
+                        teamColor(killerTeam))
+                .append(Component.text(
+                        " killed " + kill.victimName()
+                                + "'s logout body",
+                        NamedTextColor.GRAY))
+                .append(Component.text(".", teamColor(victimTeam)));
+        if (game.category() == GameCategory.PUBLIC) {
+            sendPublicMessage(message);
+        } else {
+            forEachHostedPlayer(
+                    game, player -> player.sendMessage(message));
+        }
+        savePlayerData();
+    }
+
     @EventHandler
     public void onEntityDeath(EntityDeathEvent event) {
         if (!isNexusBoss(event.getEntity())) {
@@ -5045,7 +5250,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private boolean isCombatTagged(Player player) {
-        return combatTaggedUntil.getOrDefault(player.getUniqueId(), 0L) > System.currentTimeMillis();
+        return combatTags.isTagged(player.getUniqueId());
     }
 
     @EventHandler

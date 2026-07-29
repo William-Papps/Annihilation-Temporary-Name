@@ -96,9 +96,8 @@ commands:
     usage: /bossadmin <status|forcespawn|kill|cooldown|reset|reload>
     permission: annihilation.admin.boss
   anni:
-    description: Validate or atomically reload Annihilation configuration.
-    usage: /anni <reload|validate|status>
-    permission: annihilation.admin.reload
+    description: Validate configuration or inspect runtime diagnostics.
+    usage: /anni <reload|validate|status|debug>
   annimap:
     description: Configure map anchors and manage isolated map workshops.
     usage: /annimap <setspawn|setdefender|setrift|nexuswand|protect|status|workshop> [arguments]
@@ -170,6 +169,9 @@ permissions:
     default: op
   annihilation.admin.reload:
     description: Allows validating and reloading Annihilation configuration.
+    default: op
+  annihilation.admin.debug:
+    description: Allows read/write runtime diagnostics such as combat logout bodies.
     default: op
   annihilation.admin.mode:
     description: Allows toggling session-scoped admin tool access.

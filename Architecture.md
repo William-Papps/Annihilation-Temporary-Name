@@ -1051,6 +1051,49 @@ The framework is introduced as a strangler layer around the monolith:
 
 At no checkpoint should both the legacy handler and new listener activate the same ability.
 
+## Combat logout and rejoin resolution
+
+`CombatLogoutService` is the server-thread authority for logout bodies. It
+does not own another inventory snapshot: `GameRejoinSession` remains the one
+canonical, immutable player-state reservation and now carries a typed
+`RejoinOutcome`. The combat service stores only body identity, timestamps and
+its exact-once state machine (`ACTIVE`, `RECLAIMING`, `KILLED`,
+`EXPIRED_SAFE`, `RESOLVED`). `GameRejoinState.replace` is a compare-and-swap
+boundary, so an expiry or kill cannot replace a reservation already consumed
+by rejoin.
+
+Entity mechanics are delegated to `CombatLogoutBodyManager`, eligible
+snapshot drops to `CombatLogoutDropEmitter`, and clone-aware enemy-base
+classification to `EnemyNexusLogoutPolicy`. This keeps Paper entity/chunk
+bookkeeping and map-region policy out of the exact-once session coordinator.
+
+`CombatTagTracker` owns absolute combat-tag expiry. Accepted, attributed enemy
+damage in the same running `GameInstance` extends the tag; self, friendly,
+cross-instance, cancelled and environmental damage does not. The configured
+tag remains shared with existing combat handling.
+
+Only combat-tagged leaves create a Zombie body. The body is marked with
+instance/player/session/team/expiry PDC, retains one reference-counted plugin
+chunk ticket, has no AI or movement, and displays cloned equipment only.
+Equipment on the entity is never drop authority. Valid same-instance enemy
+damage resolves against the canonical snapshot; lethal resolution claims
+`KILLED` before clearing the entity and emitting filtered items once.
+Reconnect claims `RECLAIMING` before reading the body's final health/location.
+Safe expiry atomically changes the rejoin outcome and removes the body without
+drops.
+
+Enemy Nexus/base restriction is resolved from the current instance's cloned
+map and team protection regions, with the configured enemy-Nexus radius as the
+fallback when a base region is unavailable. Own-team regions are never
+restricted. Untagged restricted leaves save an equipment-empty
+`RESPAWN_WITH_KIT` outcome without spawning an entity. Tagged restricted
+bodies use the normal kill/drop path, but expiry also deletes the snapshot
+equipment and produces `RESPAWN_WITH_KIT`.
+
+The service removes bodies without loot on terminal games, world unload,
+plugin shutdown, confirmed administrator cleanup, and orphan recovery.
+Sessions are process-local; no restart persistence is inferred.
+
 ## Anticheat compatibility boundary
 
 `AnticheatCompatibilityBridge` is an optional Bukkit-services adapter, not a gameplay dependency. It observes accepted `PlayerTeleportEvent` and `PlayerVelocityEvent` mutations at MONITOR priority and publishes exact destinations/vectors with the active class and match ID. If the anticheat service is absent, it is a no-op.

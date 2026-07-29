@@ -74,10 +74,17 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   entry uses explicit team/class staging, phase-aware cutoffs, one-use loadout
   admission, Public rank entry, and five-second spawn protection. Players may
   choose either team; a choice that would put it more than two players ahead
-  waits in that team's FIFO queue. A running-match disconnect now reserves
-  that exact team and selected class with a one-use snapshot of inventory,
-  equipment, vitals, XP, potion effects and location. The Game Browser exposes
-  the reservation only to its owner; restoration never reapplies starter gear
+  waits in that team's FIFO queue. A running-match disconnect, kick, or
+  `/lobby` leave now reserves that exact team and selected class through one
+  authoritative snapshot of inventory, equipment, vitals, XP, potion effects
+  and location. Untagged normal leaves remain safe. A combat-tagged leave
+  creates one visible, immobile `[LOGGER]` body for the configurable 20-second
+  default. Only an active enemy in the same game can damage it; a kill drops
+  eligible snapshot items once and produces a kit respawn, while survival
+  restores the body's final location and health. Enemy Nexus/base leaves
+  always become kit respawns: untagged leaves lose gear without an entity and
+  tagged bodies lose gear on safe expiry. The Game Browser exposes the
+  reservation only to its owner; restoration never reapplies starter gear
   and falls back to team spawn if the saved stand is unsafe. One remaining
   player keeps the match alive. An empty match starts the configurable
   30-second abandonment grace, which a successful rejoin cancels. Players can

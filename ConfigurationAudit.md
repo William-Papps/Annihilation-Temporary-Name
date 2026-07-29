@@ -170,6 +170,7 @@ Phase ids, display names, duration, feature flags, Nexus multiplier, announcemen
 |---|---|---:|---|---|---|
 | Friendly fire disabled | damage handling/team service | No | `combat.yml friendly-fire: false` | Boolean | Live |
 | Combat tag 5 seconds | `AnnihilationPlugin:208` | No | `combat.yml tag.duration-seconds: 5` | Non-negative | Live |
+| Combat logout body/restricted rejoin policy | `CombatLogoutService`, `CombatLogoutSettings` | Yes | `combat.yml combat-logout.enabled`, `.lifetime-seconds`, `.restricted-rejoin.enabled`, `.enemy-nexus-radius` | Positive lifetime; finite non-negative radius | Live |
 | Effect/projectile attribution expires by embedded rules | damage attribution/death handling | No | `combat.yml attribution.*` | Positive duration/source policy | Live |
 | Kill feed, bow detection, void/environment wording and cosmetic variants embedded | death/cosmetic methods | No | `messages.yml death.*`, `menus/cosmetics.yml` | Placeholder schema | Live |
 | Plugin `/kill` works only during active game | `AnnihilationPlugin:547-555` | No | `gameplay.yml commands.kill.*` | Boolean/permission | Live |

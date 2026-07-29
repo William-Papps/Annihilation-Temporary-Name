@@ -36,6 +36,30 @@ public final class GameRejoinState {
                 Objects.requireNonNull(playerId, "playerId")));
     }
 
+    public synchronized boolean replace(
+            GameRejoinSession expected,
+            GameRejoinSession replacement
+    ) {
+        GameRejoinSession checkedExpected = Objects.requireNonNull(
+                expected, "expected");
+        GameRejoinSession checkedReplacement = Objects.requireNonNull(
+                replacement, "replacement");
+        if (!gameId.equals(checkedExpected.gameId())
+                || !gameId.equals(checkedReplacement.gameId())
+                || !checkedExpected.playerId().equals(
+                checkedReplacement.playerId())) {
+            throw new IllegalArgumentException(
+                    "Replacement must belong to the same game and player");
+        }
+        if (!Objects.equals(
+                sessions.get(checkedExpected.playerId()),
+                checkedExpected)) {
+            return false;
+        }
+        sessions.put(checkedExpected.playerId(), checkedReplacement);
+        return true;
+    }
+
     public synchronized boolean remove(UUID playerId) {
         return sessions.remove(Objects.requireNonNull(
                 playerId, "playerId")) != null;

@@ -23,11 +23,11 @@
 - Milestone 4 supports one concurrent next-game voting session, not a second
   active match. Ordinary late joining closes after Phase 2 and the permission
   adapter `annihilation.public.latejoin.phase3` closes after Phase 3.
-- Milestone 5 reconnect snapshots are process-local. They preserve exact state
-  across an ordinary disconnect/reconnect while the same server process and
-  game instance remain alive, but do not survive a plugin/server restart.
-  Combat-logout NPCs and the official unsafe-logout outcome remain separate
-  missing gameplay work. The local zero-player abandonment grace defaults to
+- Reconnect and combat-logout snapshots are process-local. They preserve exact
+  state across an ordinary disconnect/reconnect while the same server process
+  and game instance remain alive, but do not survive a plugin/server restart.
+  A restart or terminal cleanup removes tagged bodies without drops. The local
+  zero-player abandonment grace defaults to
   30 seconds per the milestone specification; this is not the historical
   official 90-second team-place reservation. Queue-size and historical
   premium/reconnect priority tiers remain unimplemented.
@@ -38,6 +38,12 @@
   two players; further choices for that team wait in FIFO order. This explicit
   owner rule supersedes the audited historical official maximum imbalance of
   four and its historical priority tiers.
+- Combat logout bodies default to 20 seconds, although the current official
+  Game Summary documents 15 seconds and an older official update documented
+  10. Enemy-Nexus behavior follows the later owner specification: untagged
+  leave means immediate gear loss with no body, while a tagged body's safe
+  expiry also loses gear. These restricted-area outcomes are not presented as
+  official Shotbow behavior.
 - Acrobat Double Jump is 8 seconds; Assassin Leap is 24 seconds; Bard song switching is 12 seconds; Transporter travel remains 0.4 seconds.
 - Robin Hood Steed movement speed is `0.20`; Shotbow does not publish the exact attribute value.
 - Ore enchanting XP is half the prior local progression table, rounded down.

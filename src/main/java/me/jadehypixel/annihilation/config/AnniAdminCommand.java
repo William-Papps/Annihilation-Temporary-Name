@@ -1,5 +1,6 @@
 package me.jadehypixel.annihilation.config;
 
+import me.jadehypixel.annihilation.combat.logout.CombatLogoutService;
 import me.jadehypixel.annihilation.presentation.MessageContext;
 import me.jadehypixel.annihilation.presentation.MessageService;
 import net.kyori.adventure.text.Component;
@@ -18,23 +19,34 @@ import java.util.function.Supplier;
 public final class AnniAdminCommand implements TabExecutor {
     public static final String PERMISSION = "annihilation.admin.reload";
     private static final int MAX_VISIBLE_PROBLEMS = 20;
-    private static final List<String> SUBCOMMANDS = List.of("reload", "validate", "status");
+    private static final List<String> SUBCOMMANDS =
+            List.of("reload", "validate", "status", "debug");
 
     private final ConfigurationManager manager;
     private final Supplier<MessageService> messages;
     private final Consumer<ConfigurationSnapshot> onActivated;
+    private final CombatLogoutService combatLogouts;
 
     public AnniAdminCommand(
             ConfigurationManager manager,
             Supplier<MessageService> messages,
-            Consumer<ConfigurationSnapshot> onActivated) {
+            Consumer<ConfigurationSnapshot> onActivated,
+            CombatLogoutService combatLogouts) {
         this.manager = Objects.requireNonNull(manager, "manager");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.onActivated = Objects.requireNonNull(onActivated, "onActivated");
+        this.combatLogouts = Objects.requireNonNull(
+                combatLogouts, "combatLogouts");
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length > 0
+                && "debug".equalsIgnoreCase(args[0])) {
+            if (combatLogouts.handleAdmin(sender, args)) {
+                return true;
+            }
+        }
         if (!sender.hasPermission(PERMISSION)) {
             messages.get().send(sender, "configuration.no-permission");
             return true;
@@ -137,6 +149,12 @@ public final class AnniAdminCommand implements TabExecutor {
     public List<String> onTabComplete(
             CommandSender sender, Command command, String alias, String[] args) {
         if (!sender.hasPermission(PERMISSION) || args.length != 1) {
+            if (args.length > 0
+                    && "debug".equalsIgnoreCase(args[0])
+                    && sender.hasPermission(
+                    CombatLogoutService.DEBUG_PERMISSION)) {
+                return combatLogouts.adminCompletions(args);
+            }
             return List.of();
         }
         String prefix = args[0].toLowerCase(Locale.ROOT);
