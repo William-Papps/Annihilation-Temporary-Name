@@ -813,10 +813,14 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 this::scheduleRepeatingGameAction,
                 playerId -> {
                     Player player = Bukkit.getPlayer(playerId);
-                    return player != null && player.isOnline()
-                            && gameInstances.findByPlayer(playerId)
+                    if (player == null || !player.isOnline()) {
+                        return false;
+                    }
+                    return gameInstances.findByPlayer(playerId)
                             .filter(game -> game.lifecycle()
                                     == GameLifecycleState.RUNNING)
+                            .filter(game -> isInActiveInstanceWorld(
+                                    player, game))
                             .isPresent();
                 },
                 hostedModifiers,
@@ -1612,17 +1616,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
         if (command.getName().equalsIgnoreCase("gamerules")) {
             return handleGameRules(player);
-        }
-
-        if (command.getName().equalsIgnoreCase("kit")) {
-            if (player.hasPermission(
-                    "annihilation.admin.kit-test")) {
-                return handleKit(player, args);
-            }
-            player.sendMessage(Component.text(
-                    "Kits are purchased through /shop. Change class using a class portal or during team selection.",
-                    NamedTextColor.YELLOW));
-            return true;
         }
 
         if (command.getName().equalsIgnoreCase("shop")) {
@@ -2812,25 +2805,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
     }
 
-    private boolean handleKit(Player player, String[] args) {
-        if (args.length == 0) {
-            openKitGui(player);
-            return true;
-        }
-
-        if (args.length == 1) {
-            ClassId classId = parseClassId(args[0]);
-            if (classId != null) {
-                selectClass(player, classId);
-                return true;
-            }
-        }
-
-        player.sendMessage(Component.text("Use /kit <class> or /kit to browse available classes.",
-                NamedTextColor.YELLOW));
-        return true;
-    }
-
     private boolean handleGameRules(Player player) {
         GameInstance game = gameInstances.findByPlayer(
                 player.getUniqueId()).orElse(null);
@@ -3737,6 +3711,14 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return;
         }
         Material placed = event.getItemInHand().getType();
+        if (isOreBlock(placed)
+                && isArenaWorld(event.getBlockPlaced().getLocation())) {
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(Component.text(
+                    "Ore blocks cannot be placed during a match.",
+                    NamedTextColor.RED));
+            return;
+        }
         if (Tag.LOGS.isTagged(placed)
                 && classFramework.itemTagger().identify(event.getItemInHand()).isEmpty()) {
             event.setCancelled(true);
@@ -3869,9 +3851,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                         event.getBlock().getWorld().getName())
                 .filter(game -> game.lifecycle()
                         == GameLifecycleState.RUNNING)
-                .isEmpty()
-                || ThreadLocalRandom.current().nextDouble()
-                >= cropGrowthSettings.extraGrowthChance()) {
+                .isEmpty()) {
             return;
         }
         int expectedAge = grown.getAge();
@@ -3886,9 +3866,18 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     >= current.getMaximumAge()) {
                 return;
             }
-            current.setAge(current.getAge() + 1);
+            current.setAge(Math.min(
+                    current.getMaximumAge(),
+                    current.getAge()
+                            + cropGrowthSettings.growthMultiplier() - 1));
             block.setBlockData(current, false);
         });
+    }
+
+    private static boolean isOreBlock(Material material) {
+        return material != null
+                && material.isBlock()
+                && material.name().endsWith("_ORE");
     }
 
     private boolean handleLogBreak(BlockBreakEvent event, Location blockLocation) {
@@ -4986,6 +4975,12 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     @EventHandler
     public void onItemSpawn(ItemSpawnEvent event) {
         if (isLobbyOrVotingWorld(event.getLocation().getWorld())) {
+            event.setCancelled(true);
+            return;
+        }
+        if (isArenaWorld(event.getLocation())
+                && isOreBlock(event.getEntity()
+                .getItemStack().getType())) {
             event.setCancelled(true);
         }
     }
@@ -7462,7 +7457,24 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 .map(Bukkit::getPlayer)
                 .filter(Objects::nonNull)
                 .filter(Player::isOnline)
+                .filter(player -> isInActiveInstanceWorld(
+                        player, publicGame))
                 .count();
+    }
+
+    private boolean isInActiveInstanceWorld(
+            Player player,
+            GameInstance game
+    ) {
+        String worldId = player.getWorld().getName();
+        return worldId.equals(game.worldId())
+                || game.bossWorldId()
+                .filter(worldId::equals)
+                .isPresent()
+                || (game.category() == GameCategory.PUBLIC
+                && bossSystemSettings != null
+                && worldId.equals(
+                bossSystemSettings.worldName()));
     }
 
     private void abandonPublicGame() {
@@ -8772,7 +8784,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     false);
         }
         if (isInLobbyWorld(player)) {
-            return mainLobbySidebarView();
+            return mainLobbySidebarView(player);
         }
         if (shouldShowVotingSidebar(player)) {
             return gameSidebarView(
@@ -8790,32 +8802,36 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                             : ScoreboardContext.ACTIVE_GAME,
                     false);
         }
-        return mainLobbySidebarView();
+        return mainLobbySidebarView(player);
     }
 
-    private SidebarView mainLobbySidebarView() {
-        List<SidebarView.GameSummary> games = new ArrayList<>();
-        if (publicGame != null
-                && (publicGame.lifecycle() == GameLifecycleState.RUNNING
-                || publicGame.lifecycle() == GameLifecycleState.ENDING)) {
-            String state = publicGame.phases().current()
-                    .map(phase -> "Phase " + phase.number())
-                    .orElse(publicGame.lifecycle()
-                            == GameLifecycleState.ENDING
-                            ? "Ending" : "Running");
-            games.add(new SidebarView.GameSummary(
-                    mapTemplates.require(
-                            publicGame.mapTemplateId()).displayName(),
-                    state,
-                    publicGame.id()));
-        }
+    private SidebarView mainLobbySidebarView(Player viewer) {
+        List<GameBrowserEntry> entries = gameBrowserDirectory == null
+                ? List.of()
+                : gameBrowserDirectory.entriesFor(
+                viewer.getUniqueId(),
+                viewer.hasPermission(
+                        "annihilation.hosted.whitelist.bypass"));
+        List<SidebarView.GameSummary> games = entries.stream()
+                .filter(entry -> entry.type()
+                        != GameBrowserEntry.Type.REJOIN)
+                .filter(entry -> entry.type()
+                        != GameBrowserEntry.Type.VOTING)
+                .map(entry -> new SidebarView.GameSummary(
+                        entry.mapDisplayName(),
+                        entry.status(),
+                        entry.gameId()))
+                .distinct()
+                .toList();
+        boolean voting = entries.stream().anyMatch(entry ->
+                entry.type() == GameBrowserEntry.Type.VOTING);
         return new SidebarView(
                 ScoreboardContext.MAIN_LOBBY,
                 null,
                 false,
                 "",
                 0,
-                publicVoting.current().isPresent(),
+                voting,
                 games,
                 gameBrowserDirectory == null
                         ? 0

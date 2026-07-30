@@ -38,10 +38,17 @@ owner, team, original-block-data, and real `GameInstance` identity, so another
 runtime clone cannot trigger, space, return, or clean them.
 
 `ClassEnvironment.gameInstanceId` supplies that same identity to class-owned
-entities and items such as Neptune's Tidebringer. `CropGrowthSettings` owns the
-arena crop allowlist and configurable extra-growth chance. Crop growth is
-advanced one age on the next server tick only after an accepted natural growth
-event, avoiding recursive event delivery.
+entities and items such as Neptune's Tidebringer and Bard's Buffbox.
+`CropGrowthSettings` owns the arena crop allowlist and an integer growth
+multiplier. After an accepted natural growth event, it advances the remaining
+configured age steps on the next server tick without recursively delivering
+growth events. Farmland trampling is cancelled for both player-interaction and
+entity block-change paths.
+
+Ore rewards are inventory resources rather than blocks. Infinite mines and
+Farmer's useful-drop table use Raw Iron/Raw Gold, while the arena placement and
+item-spawn boundaries reject ore-block items. Programmatic class structures
+remain free to render an ore material without making it obtainable.
 
 ## Game-instance boundary
 
@@ -323,7 +330,9 @@ starter gear, then replaces all saved player state and returns the player to
 the active route.
 
 `GameAbandonmentService` owns one instance-scoped deadline. It is idle while
-any active participant is online, including a one-player match. At zero it
+any active participant is online inside that instance's arena or associated
+boss world, including a one-player match. A stale assignment held by a player
+who has returned to the main lobby does not keep disposable worlds alive. At zero it
 starts `public-games.abandonment-grace-seconds`; successful restoration
 cancels the deadline. Expiry moves the game to `ABANDONED` and uses the normal
 world, task, boss, rank and next-vote cleanup path. Reconnecting to the main
@@ -488,12 +497,14 @@ commands plus common WorldEdit commands unless the player has explicitly run
 `/adminmode on`. While disabled, it applies negative permission attachments for
 the common WorldEdit selection, wand, clipboard, history, schematic, brush, and
 region permissions so ordinary wooden-axe gameplay does not become a WorldEdit
-selection click. The toggle resets on quit and plugin shutdown, and it never
-grants op or permissions that the player did not already have.
+selection click. Tracked WorldEdit configuration disables OP permission
+bypass. Enabling admin mode replaces the negative attachment with an explicit
+positive WorldEdit attachment; disabling, quit, and shutdown restore or remove
+it. This grants only the tracked WorldEdit permission set, not operator status.
 
 ## Discord development log
 
-Discord integration remains outside the Paper runtime under `discord-bot`. The local Node process owns `/stats`, the anticheat feed subscriber, and administrator-only `/devlog status`, `/devlog test`, and `/devlog announce` commands. Command registration limits `/devlog` to guild administrators and the runtime handler repeats that authorization check before accessing the configured channel.
+Discord integration remains outside the Paper runtime under `discord-bot`. The local Node process owns `/stats`, the anticheat feed subscriber, and administrator-only `/devlog status`, `/devlog test`, and `/devlog announce` commands. `/stats` expands the default `both` selection into two independently validated Public and Hosted API requests and renders one category-specific embed for each. Command registration limits `/devlog` to guild administrators and the runtime handler repeats that authorization check before accessing the configured channel.
 
 Repository push delivery is deliberately independent of the Minecraft server and local bot uptime. `.github/workflows/discord-devlog.yml` runs on every pushed branch, reads commit metadata with GitHub's short-lived workflow token, creates one plain-language embed per commit, and sends it through Discord's REST API using the same bot identity. The workflow uses repository secrets for the bot token and destination channel, suppresses Discord mentions, honors `[skip devlog]`, and checks recent channel history by commit URL to avoid duplicate posts on workflow reruns. Commit bodies are authoritative human-readable explanations; a pure, tested formatter falls back to changed-area descriptions when the body is absent.
 

@@ -22,8 +22,12 @@ class BardClassTest {
                 bard.loadout().require(BardClass.BUFFBOX).defaultPosition());
         assertTrue(bard.loadout().require(BardClass.BUFFBOX)
                 .item().policy().soulbound());
+        assertEquals("minecraft:ender_eye",
+                bard.loadout().require(BardClass.RECALL).item().materialKey());
+        assertEquals(new InventoryPosition(4),
+                bard.loadout().require(BardClass.RECALL).defaultPosition());
         assertTrue(bard.legacyItemIdAliases().isEmpty());
-        assertEquals(9, bard.loadout().entries().size());
+        assertEquals(10, bard.loadout().entries().size());
         assertTrue(bard.metadata().sources().stream()
                 .anyMatch(source -> source.uri().toString().contains("oldid=93949")));
     }

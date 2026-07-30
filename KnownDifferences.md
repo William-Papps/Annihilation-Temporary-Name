@@ -24,6 +24,17 @@
 - Thor selects one valid visible enemy using gear score, then distance and UUID
   for deterministic ties. The lightning is visual and the owned magic damage
   is applied once through the normal attribution path.
+- Scout's updated `0.32` vertical base pull, `0.18` positive-height scaling,
+  and `2.1` upward clamp are owner-calibrated values, not published Shotbow
+  constants. Enemy contact applies the five-second gate to the Scout victim;
+  the rod remains castable while gated but cannot boost.
+- Crop growth uses a local deterministic three-times multiplier. Farmer's
+  bonus ore rewards are Raw Gold/Raw Iron and active arenas reject obtainable
+  ore blocks.
+- Archer Poison is locally fixed to ten seconds, Neptune Dolphin's Grace is
+  removed, and Bard uses a separate Ender Eye recall controller by explicit
+  owner direction. These presentation/timing choices are not claimed as
+  current official values.
 
 ## Multi-game migration boundary
 

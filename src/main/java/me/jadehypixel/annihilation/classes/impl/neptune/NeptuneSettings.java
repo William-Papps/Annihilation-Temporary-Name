@@ -17,10 +17,7 @@ public record NeptuneSettings(
         Duration projectileTrackingLifetime,
         Duration curseDuration,
         int cursePulseCount,
-        double curseTotalDamage,
-        int swimRefreshPeriodTicks,
-        int swimEffectDurationTicks,
-        int dolphinsGraceLevel
+        double curseTotalDamage
 ) {
     public NeptuneSettings {
         requirePositive(frozenBlockLifetime, "Frozen-block lifetime");
@@ -37,10 +34,6 @@ public record NeptuneSettings(
         if (cursePulseCount <= 0 || curseTotalDamage <= 0.0D
                 || !Double.isFinite(curseTotalDamage)) {
             throw new IllegalArgumentException("Curse damage settings must be positive");
-        }
-        if (swimRefreshPeriodTicks <= 0 || swimEffectDurationTicks <= 0
-                || dolphinsGraceLevel <= 0) {
-            throw new IllegalArgumentException("Swimming-buff settings must be positive");
         }
     }
 
@@ -74,10 +67,7 @@ public record NeptuneSettings(
                         Duration.ofMillis(50),
                         Duration.ofMinutes(5)),
                 checked.integer("curse.pulse-count", 8, 1, 1_000),
-                checked.decimal("curse.total-damage", 6.0D, 0.01D, 2_048.0D),
-                checked.integer("swimming.refresh-period-ticks", 5, 1, 1_200),
-                checked.integer("swimming.effect-duration-ticks", 10, 1, 1_200),
-                checked.integer("swimming.dolphins-grace-level", 1, 1, 10));
+                checked.decimal("curse.total-damage", 6.0D, 0.01D, 2_048.0D));
     }
 
     double curseDamagePerPulse() {

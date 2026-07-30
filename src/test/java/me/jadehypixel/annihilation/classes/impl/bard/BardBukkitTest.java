@@ -101,6 +101,7 @@ class BardBukkitTest {
         assertEquals(BardClass.BUFFBOX,
                 framework.itemTagger().identify(buffbox).orElseThrow());
         assertEquals(1, taggedControllerCount());
+        assertEquals(1, recallItemCount());
     }
 
     @Test
@@ -180,9 +181,9 @@ class BardBukkitTest {
     }
 
     @Test
-    void recallRestoresBlockKeepsOneControllerAndStartsPlacementCooldown() {
+    void separateRecallItemRestoresBlockAndReturnsThePlaceableBox() {
         Block box = placeBuffbox();
-        ItemStack controller = taggedController();
+        ItemStack controller = taggedItem(BardClass.RECALL);
         PlayerInteractEvent recall = new PlayerInteractEvent(
                 owner,
                 Action.RIGHT_CLICK_AIR,
@@ -196,6 +197,7 @@ class BardBukkitTest {
         assertEquals(Material.AIR, box.getType());
         assertEquals(0, bard.boxCount());
         assertEquals(1, taggedControllerCount());
+        assertEquals(1, recallItemCount());
         attemptPlaceBuffbox(5);
         assertEquals(0, bard.boxCount());
     }
@@ -239,7 +241,8 @@ class BardBukkitTest {
     private Block placeBuffbox() {
         Block block = attemptPlaceBuffbox(0);
         assertEquals(1, bard.boxCount());
-        assertEquals(1, taggedControllerCount());
+        assertEquals(0, taggedControllerCount());
+        assertEquals(1, recallItemCount());
         return block;
     }
 
@@ -256,12 +259,19 @@ class BardBukkitTest {
                 true,
                 EquipmentSlot.HAND);
         server.getPluginManager().callEvent(event);
+        if (!event.isCancelled()) {
+            owner.getInventory().setItem(3, null);
+        }
         return block;
     }
 
     private ItemStack taggedController() {
+        return taggedItem(BardClass.BUFFBOX);
+    }
+
+    private ItemStack taggedItem(me.jadehypixel.annihilation.classes.item.ClassItemId itemId) {
         return java.util.Arrays.stream(owner.getInventory().getStorageContents())
-                .filter(item -> framework.itemTagger().is(item, BardClass.BUFFBOX))
+                .filter(item -> framework.itemTagger().is(item, itemId))
                 .findFirst()
                 .orElseThrow();
     }
@@ -269,6 +279,12 @@ class BardBukkitTest {
     private int taggedControllerCount() {
         return (int) java.util.Arrays.stream(owner.getInventory().getStorageContents())
                 .filter(item -> framework.itemTagger().is(item, BardClass.BUFFBOX))
+                .count();
+    }
+
+    private int recallItemCount() {
+        return (int) java.util.Arrays.stream(owner.getInventory().getStorageContents())
+                .filter(item -> framework.itemTagger().is(item, BardClass.RECALL))
                 .count();
     }
 }

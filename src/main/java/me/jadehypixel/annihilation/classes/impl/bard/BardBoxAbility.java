@@ -6,7 +6,6 @@ import me.jadehypixel.annihilation.classes.cooldown.CooldownKey;
 import me.jadehypixel.annihilation.classes.cooldown.CooldownScope;
 import me.jadehypixel.annihilation.classes.item.ClassItemDefinition;
 import me.jadehypixel.annihilation.classes.item.ClassItemId;
-import me.jadehypixel.annihilation.classes.item.ClassItemPolicy;
 import me.jadehypixel.annihilation.classes.object.BlockObjectIndex;
 import me.jadehypixel.annihilation.classes.object.BlockPosition;
 import me.jadehypixel.annihilation.team.TeamId;
@@ -40,13 +39,10 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffect;
 
@@ -68,7 +64,9 @@ final class BardBoxAbility implements Listener {
 
     private final ClassEnvironment environment;
     private final BardSettings settings;
+    private final ClassItemDefinition buffboxDefinition;
     private final ClassItemId buffboxItem;
+    private final ClassItemId recallItem;
     private final BardWeaknessCompensation weaknessCompensation;
     private final BlockObjectIndex<BardBox> boxes = new BlockObjectIndex<>();
     private final Map<UUID, BardBox> boxesByOwner = new java.util.HashMap<>();
@@ -76,12 +74,16 @@ final class BardBoxAbility implements Listener {
     BardBoxAbility(
             ClassEnvironment environment,
             BardSettings settings,
-            ClassItemId buffboxItem,
+            ClassItemDefinition buffboxDefinition,
+            ClassItemId recallItem,
             BardWeaknessCompensation weaknessCompensation
     ) {
         this.environment = Objects.requireNonNull(environment, "environment");
         this.settings = Objects.requireNonNull(settings, "settings");
-        this.buffboxItem = Objects.requireNonNull(buffboxItem, "buffboxItem");
+        this.buffboxDefinition = Objects.requireNonNull(
+                buffboxDefinition, "buffboxDefinition");
+        this.buffboxItem = buffboxDefinition.id();
+        this.recallItem = Objects.requireNonNull(recallItem, "recallItem");
         this.weaknessCompensation = Objects.requireNonNull(
                 weaknessCompensation, "weaknessCompensation");
         environment.scheduler().runRepeating(
@@ -151,20 +153,13 @@ final class BardBoxAbility implements Listener {
                 player.getUniqueId(),
                 ownerTeam,
                 position,
-                event.getBlockReplacedState().getBlockData());
+                event.getBlockReplacedState().getBlockData(),
+                environment.gameInstanceId(location));
         boxes.put(position, player.getUniqueId(), box);
         boxesByOwner.put(player.getUniqueId(), box);
         player.sendActionBar(Component.text(
                 "Buffbox placed. Right-click it to choose a song.", NamedTextColor.AQUA));
 
-        int heldSlot = player.getInventory().getHeldItemSlot();
-        normalizeController(player, true, heldSlot);
-        environment.scheduler().runLater(1L, () -> {
-            if (boxesByOwner.get(player.getUniqueId()) == box
-                    && environment.activeClassGuard().isActive(player, OfficialClassIds.BARD)) {
-                normalizeController(player, true, heldSlot);
-            }
-        });
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -175,7 +170,7 @@ final class BardBoxAbility implements Listener {
 
         Player player = event.getPlayer();
         if (event.getAction() == Action.RIGHT_CLICK_AIR
-                && environment.itemTagger().is(event.getItem(), buffboxItem)
+                && environment.itemTagger().is(event.getItem(), recallItem)
                 && environment.activeClassGuard().isActive(player, OfficialClassIds.BARD)) {
             BardBox owned = boxesByOwner.get(player.getUniqueId());
             if (owned != null) {
@@ -356,16 +351,6 @@ final class BardBoxAbility implements Listener {
                 || trackedJukebox(event.getDestination().getHolder())) {
             event.setCancelled(true);
         }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onPlayerJoin(PlayerJoinEvent event) {
-        refreshControllerAfterInventoryLoad(event.getPlayer());
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onPlayerRespawn(PlayerRespawnEvent event) {
-        refreshControllerAfterInventoryLoad(event.getPlayer());
     }
 
     boolean selectSong(Player player, BardSong song) {
@@ -635,63 +620,21 @@ final class BardBoxAbility implements Listener {
 
         Player owner = Bukkit.getPlayer(box.ownerId());
         if (owner != null && owner.isOnline()) {
-            if (environment.activeClassGuard().isActive(owner, OfficialClassIds.BARD)) {
-                normalizeController(owner, false, owner.getInventory().getHeldItemSlot());
+            if (cause != DestroyCause.CLASS_CHANGE
+                    && cause != DestroyCause.ROUND_END
+                    && environment.activeClassGuard().isActive(
+                    owner, OfficialClassIds.BARD)) {
+                environment.itemReturns().returnItem(
+                        box.ownerId(),
+                        environment.itemFactory().create(buffboxDefinition),
+                        "bard-buffbox:" + box.position(),
+                        box.gameInstanceId());
             }
             if (cause != DestroyCause.ROUND_END) {
                 owner.sendActionBar(Component.text(cause.ownerMessage, cause.messageColor));
                 owner.playSound(owner.getLocation(), Sound.BLOCK_GLASS_BREAK, 0.7F, 1.2F);
             }
         }
-    }
-
-    private void refreshControllerAfterInventoryLoad(Player player) {
-        environment.scheduler().runLater(2L, () -> {
-            BardBox box = boxesByOwner.get(player.getUniqueId());
-            if (box != null
-                    && environment.activeClassGuard().isActive(player, OfficialClassIds.BARD)) {
-                normalizeController(player, true, player.getInventory().getHeldItemSlot());
-            }
-        });
-    }
-
-    private void normalizeController(Player player, boolean recall, int preferredSlot) {
-        PlayerInventory inventory = player.getInventory();
-        int discoveredSlot = -1;
-        ItemStack[] storage = inventory.getStorageContents();
-        for (int slot = 0; slot < storage.length; slot++) {
-            if (environment.itemTagger().is(storage[slot], buffboxItem)) {
-                if (discoveredSlot < 0) {
-                    discoveredSlot = slot;
-                }
-                inventory.setItem(slot, null);
-            }
-        }
-
-        int destination = discoveredSlot >= 0 ? discoveredSlot : preferredSlot;
-        if (destination < 0 || destination >= storage.length
-                || inventory.getItem(destination) != null) {
-            destination = inventory.firstEmpty();
-        }
-        if (destination >= 0) {
-            inventory.setItem(destination, environment.itemFactory().create(
-                    controllerDefinition(recall)));
-        }
-    }
-
-    private ClassItemDefinition controllerDefinition(boolean recall) {
-        return new ClassItemDefinition(
-                buffboxItem,
-                "minecraft:jukebox",
-                1,
-                recall ? "Recall BuffBox" : "Buffbox",
-                List.of(recall
-                        ? "Right-click in air to recall your placed Buffbox."
-                        : "Place and right-click it to select a song."),
-                Map.of(),
-                false,
-                Optional.empty(),
-                ClassItemPolicy.standardSoulbound());
     }
 
     private Optional<BardBox> boxAt(Block block) {

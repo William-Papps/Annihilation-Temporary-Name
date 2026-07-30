@@ -332,15 +332,15 @@ class ConfigurationManagerTest {
                 "classes.scout.grapple.physics.horizontal-base-pull"));
         assertEquals(0.16D, root.decimal(
                 "classes.scout.grapple.physics.horizontal-distance-scaling"));
-        assertEquals(0.15D, root.decimal(
+        assertEquals(0.32D, root.decimal(
                 "classes.scout.grapple.physics.vertical-base-pull"));
-        assertEquals(0.12D, root.decimal(
+        assertEquals(0.18D, root.decimal(
                 "classes.scout.grapple.physics.positive-height-scaling"));
         assertEquals(0.05D, root.decimal(
                 "classes.scout.grapple.physics.negative-height-scaling"));
         assertEquals(2.0D, root.decimal(
                 "classes.scout.grapple.physics.maximum-horizontal-speed"));
-        assertEquals(1.5D, root.decimal(
+        assertEquals(2.1D, root.decimal(
                 "classes.scout.grapple.physics.maximum-upward-speed"));
         assertEquals(0.6D, root.decimal(
                 "classes.scout.grapple.physics.maximum-downward-speed"));

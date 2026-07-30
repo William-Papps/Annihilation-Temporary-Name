@@ -35,6 +35,7 @@ import org.mockbukkit.mockbukkit.plugin.PluginMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -141,6 +142,22 @@ class SpiderBukkitTest {
         assertEquals(0, spider.deployedWebBlockCount());
         assertEquals(Material.AIR, world.getBlockAt(0, 64, -2).getType());
         assertEquals(5, taggedWebCount());
+    }
+
+    @Test
+    void rejectedWebPlacementKeepsTheOriginalStackIntact() {
+        interact(Action.LEFT_CLICK_AIR, 5);
+
+        assertEquals(0, spider.activeWebCount(
+                player.getUniqueId()));
+        List<ItemStack> webStacks = Arrays.stream(
+                        player.getInventory().getContents())
+                .filter(Objects::nonNull)
+                .filter(item -> framework.itemTagger().is(
+                        item, SpiderClass.WEB))
+                .toList();
+        assertEquals(1, webStacks.size());
+        assertEquals(5, webStacks.getFirst().getAmount());
     }
 
     @Test

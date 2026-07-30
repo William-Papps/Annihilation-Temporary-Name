@@ -27,10 +27,6 @@ commands:
   nexusreset:
     description: Reset both Nexus blocks.
     usage: /nexusreset
-  kit:
-    description: Choose a kit.
-    usage: /kit [class]
-    aliases: [kits]
   shop:
     description: Open the kit shop.
     usage: /shop
@@ -137,9 +133,6 @@ permissions:
     default: op
   annihilation.hosted.admin.team:
     description: Allows assigning teams in the administrator's current Hosted lobby.
-    default: op
-  annihilation.admin.kit-test:
-    description: Allows the disabled player kit command for isolated administrator testing.
     default: op
   annihilation.admin.games:
     description: Allows inspecting and maintaining game instances.

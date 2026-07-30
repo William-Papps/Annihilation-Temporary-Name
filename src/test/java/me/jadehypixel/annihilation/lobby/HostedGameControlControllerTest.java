@@ -225,6 +225,54 @@ class HostedGameControlControllerTest {
         assertEquals("Start Game", name(controls, 15));
     }
 
+    @Test
+    void teamScreenAssignsPlayersAndCaptainsWithoutCommands() {
+        PlayerMock candidate = server.addPlayer();
+        games.assignStagingParticipant(
+                game.id(), candidate.getUniqueId());
+        controller.open(host, game);
+
+        click(13, ClickType.LEFT);
+        Inventory teams =
+                host.getOpenInventory().getTopInventory();
+        int redSlot = -1;
+        for (int slot = 0; slot < teams.getSize(); slot++) {
+            if (teams.getItem(slot) != null
+                    && teams.getItem(slot).getType()
+                    == Material.RED_WOOL) {
+                redSlot = slot;
+                break;
+            }
+        }
+        assertTrue(redSlot >= 0);
+        click(redSlot, ClickType.LEFT);
+        Inventory players =
+                host.getOpenInventory().getTopInventory();
+        int candidateSlot = -1;
+        for (int slot = 0; slot < players.getSize(); slot++) {
+            if (players.getItem(slot) != null
+                    && name(players, slot).equals(
+                    candidate.getUniqueId().toString())) {
+                candidateSlot = slot;
+                break;
+            }
+        }
+        assertTrue(candidateSlot >= 0);
+
+        click(candidateSlot, ClickType.RIGHT);
+
+        assertEquals(
+                TeamId.RED,
+                game.teams().teamOf(candidate.getUniqueId())
+                        .orElseThrow());
+        assertEquals(
+                candidate.getUniqueId(),
+                game.kitBans().captains().get(TeamId.RED));
+        assertSame(
+                players,
+                host.getOpenInventory().getTopInventory());
+    }
+
     private void click(int rawSlot, ClickType clickType) {
         InventoryClickEvent event = new InventoryClickEvent(
                 host.getOpenInventory(),

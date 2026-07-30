@@ -42,7 +42,7 @@ public final class NeptuneClass implements AnnihilationClass, ResourceRegenerati
             "minecraft:ice",
             "Rule the water with temporary ice paths and the Tidebringer trident.",
             List.of(
-                    "Never lose air underwater and swim with enhanced control.",
+                    "Never lose air underwater.",
                     "Toggle Ground Freeze to cross water and lava on temporary ice.",
                     "Use Tidebringer's Riptide or Curse of the Sea mode."),
             new XpPurchase(15_000),
@@ -169,7 +169,7 @@ public final class NeptuneClass implements AnnihilationClass, ResourceRegenerati
                 checked, settings, GROUND_FREEZE, probe);
         tidebringer = new NeptuneTidebringerAbility(
                 checked, settings, TIDEBRINGER, probe);
-        aquatic = new NeptuneAquaticAbility(checked, settings, probe);
+        aquatic = new NeptuneAquaticAbility(checked);
     }
 
     private static ClassLoadout createLoadout() {

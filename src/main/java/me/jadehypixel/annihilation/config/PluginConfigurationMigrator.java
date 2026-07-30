@@ -7,7 +7,7 @@ import java.util.Objects;
 
 /** Applies narrowly scoped migrations to configuration files created by older plugin builds. */
 public final class PluginConfigurationMigrator {
-    public static final int CURRENT_VERSION = 11;
+    public static final int CURRENT_VERSION = 12;
     private static final String VERSION_PATH = "config-version";
     private static final String TRANSPORTER_COOLDOWN_PATH =
             "classes.transporter.travel.cooldown-seconds";
@@ -225,8 +225,52 @@ public final class PluginConfigurationMigrator {
             }
             migrateScoutPhysicsModel(checked);
         }
+        if (version < 12) {
+            if (!checked.contains("farming.growth-multiplier", true)) {
+                checked.set("farming.growth-multiplier", 3);
+            }
+            checked.set("farming.extra-growth-chance", null);
+            migrateDefault(
+                    checked,
+                    "classes.scout.grapple.physics.vertical-base-pull",
+                    0.15D,
+                    0.32D);
+            migrateDefault(
+                    checked,
+                    "classes.scout.grapple.physics.positive-height-scaling",
+                    0.12D,
+                    0.18D);
+            migrateDefault(
+                    checked,
+                    "classes.scout.grapple.physics.maximum-upward-speed",
+                    1.5D,
+                    2.1D);
+            if (!checked.contains(
+                    "classes.archer.poison.effect-duration-seconds",
+                    true)) {
+                checked.set(
+                        "classes.archer.poison.effect-duration-seconds",
+                        10);
+            }
+            checked.set(
+                    "classes.neptune.swimming",
+                    null);
+        }
         checked.set(VERSION_PATH, CURRENT_VERSION);
         return true;
+    }
+
+    private static void migrateDefault(
+            FileConfiguration configuration,
+            String path,
+            double oldDefault,
+            double newDefault
+    ) {
+        Object value = configuration.get(path);
+        if (value instanceof Number number
+                && Double.compare(number.doubleValue(), oldDefault) == 0) {
+            configuration.set(path, newDefault);
+        }
     }
 
     private static void migrateScoutPhysicsModel(FileConfiguration configuration) {

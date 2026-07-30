@@ -1,7 +1,7 @@
 import { Client, GatewayIntentBits, EmbedBuilder, Colors } from 'discord.js';
 import config from './config.js';
 import { fetchStats } from './statsApi.js';
-import { categoryLabel } from './statsContract.js';
+import { categoryLabel, statsCategories } from './statsContract.js';
 import { startAnticheatSubscriber } from './anticheatFeed.js';
 import { handleDevlogCommand } from './devlog/devlogCommand.js';
 
@@ -16,12 +16,15 @@ client.once('ready', () => startAnticheatSubscriber(client));
 async function handleStatsCommand(interaction) {
   const player = interaction.options.getString('player', true);
   const category =
-    interaction.options.getString('category', false) ?? 'public';
+    interaction.options.getString('category', false) ?? 'both';
+  const categories = statsCategories(category);
   await interaction.deferReply();
 
-  let response;
+  let responses;
   try {
-    response = await fetchStats(player, category);
+    responses = await Promise.all(
+      categories.map(requested => fetchStats(player, requested)),
+    );
   } catch (error) {
     const message =
       error.code === 'UNAUTHORIZED'
@@ -37,6 +40,7 @@ async function handleStatsCommand(interaction) {
     return;
   }
 
+  const embeds = responses.map(response => {
   const stats = response.stats;
   const label = categoryLabel(response.requestedCategory);
   const latest = response.recentGames[0];
@@ -80,7 +84,10 @@ async function handleStatsCommand(interaction) {
     });
   }
 
-  await interaction.editReply({ embeds: [embed] });
+  return embed;
+  });
+
+  await interaction.editReply({ embeds });
 }
 
 client.on('interactionCreate', async interaction => {

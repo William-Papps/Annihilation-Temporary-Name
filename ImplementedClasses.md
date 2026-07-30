@@ -55,6 +55,27 @@ Runtime integration note (15 July 2026): every listed framework class is selecte
 | Warrior | Framework partial | Official 2,000-point metadata, Wooden Sword, Instant Health I, tagged Frenzy, flat armor-reduced +1 melee damage, the 12-second additional +1/Speed I state, healing 2 every 4 seconds for 6 total, configuration, lifecycle cleanup, and pure/Paper-facing tests are implemented; the current official cooldown is unpublished, so a secondary-source 60-second activation cooldown is provisional | Phase 3 verification and authoritative cooldown evidence |
 | Wizard | Framework partial | Official 15,000-XP metadata, Stick icon, enchanted Wand and Spellbook, five instant area spells, published radii/effects/durations, requested independent 45-second used-spell cooldown and 25-second kit cooldown before another spell, official 20-second same-target immunity for damaging spells, armor-reducible melee-credited Arcane Bolt, temporary owned Inferno fire, shared movement immunity, and five-second self-Whirlwind fall safety are implemented with configuration, lifecycle cleanup, and pure/Paper-facing tests; this local timing override plus cast range/impact collision, knockback, fire lifecycle, presentation, and live multiplayer behavior remain documented differences | Phase 4E verification |
 
+## 30 July 2026 follow-up verification
+
+- Scout now casts through players, checks the short cooldown and victim-side
+  five-second combat tag only when grappling, clears that tag on death, and
+  uses the raised configurable upward profile.
+- Archer restores its tagged infinity arrow after every Bow shot and applies
+  a ten-second custom Poison effect.
+- Bard owns separate placeable Buffbox and Recall items; the box leaves the
+  inventory while deployed and returns through inventory/stash delivery.
+- Spider rejected Web placement leaves the original five-item stack intact.
+- Spy Vanish hides the complete entity from enemies, preventing held-slot
+  equipment flashes without modifying the owner's inventory.
+- Neptune retains its underwater air protection but no longer applies
+  Dolphin's Grace.
+- Farmer's bonus table uses Raw Gold and Raw Iron rather than placeable ore
+  blocks.
+
+All entries above have focused automated coverage. Live multiplayer movement,
+packet ordering, full-inventory return, and protected-region placement remain
+manual verification.
+
 ## Legacy implementation warning
 
 All currently selectable class abilities are framework-owned. The nested `Kit` enum and old item keys remain only as compatibility/presentation fallbacks; they are not authoritative behavior. Future classes must continue to register one framework implementation and must not reintroduce class event state into the monolith.

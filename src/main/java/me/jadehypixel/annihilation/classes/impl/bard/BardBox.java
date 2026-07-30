@@ -13,6 +13,7 @@ final class BardBox {
     private final TeamId ownerTeam;
     private final BlockPosition position;
     private final BlockData originalBlockData;
+    private final String gameInstanceId;
     private BardSong activeSong;
     private double particleRadius = 1.0D;
 
@@ -20,13 +21,16 @@ final class BardBox {
             UUID ownerId,
             TeamId ownerTeam,
             BlockPosition position,
-            BlockData originalBlockData
+            BlockData originalBlockData,
+            String gameInstanceId
     ) {
         this.ownerId = Objects.requireNonNull(ownerId, "ownerId");
         this.ownerTeam = Objects.requireNonNull(ownerTeam, "ownerTeam");
         this.position = Objects.requireNonNull(position, "position");
         this.originalBlockData = Objects.requireNonNull(
                 originalBlockData, "originalBlockData").clone();
+        this.gameInstanceId = Objects.requireNonNull(
+                gameInstanceId, "gameInstanceId");
     }
 
     UUID ownerId() {
@@ -43,6 +47,10 @@ final class BardBox {
 
     BlockData originalBlockData() {
         return originalBlockData.clone();
+    }
+
+    String gameInstanceId() {
+        return gameInstanceId;
     }
 
     Optional<BardSong> activeSong() {

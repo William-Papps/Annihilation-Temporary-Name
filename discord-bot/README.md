@@ -85,10 +85,11 @@ npm start
 ### Player statistics
 
 ```text
-/stats player:<name-or-uuid> category:<public-or-hosted>
+/stats player:<name-or-uuid> category:<both-or-public-or-hosted>
 ```
 
-The category is optional and defaults to `Public`. Public and Hosted totals
+The category is optional and defaults to `Both`, producing separate Public and
+Hosted embeds. Either category can still be requested alone. Public and Hosted totals
 are stored and displayed independently. The plugin exposes stats API schema
 version 2; deploy the matching plugin and bot together when upgrading.
 

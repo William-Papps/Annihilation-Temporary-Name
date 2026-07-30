@@ -23,12 +23,12 @@ class ScoutSettingsTest {
         assertEquals(0.25D, settings.durabilityLossChance());
         assertEquals(0.25D, settings.physics().horizontalBasePull());
         assertEquals(0.16D, settings.physics().horizontalDistanceScaling());
-        assertEquals(0.15D, settings.physics().verticalBasePull());
-        assertEquals(0.12D, settings.physics().positiveHeightScaling());
+        assertEquals(0.32D, settings.physics().verticalBasePull());
+        assertEquals(0.18D, settings.physics().positiveHeightScaling());
         assertEquals(0.05D, settings.physics().negativeHeightScaling());
         assertEquals(0.5D, settings.physics().momentumMultiplier());
         assertEquals(2.0D, settings.physics().maximumHorizontalSpeed());
-        assertEquals(1.5D, settings.physics().maximumUpwardSpeed());
+        assertEquals(2.1D, settings.physics().maximumUpwardSpeed());
         assertEquals(0.6D, settings.physics().maximumDownwardSpeed());
     }
 

@@ -16,6 +16,8 @@ import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -36,6 +38,7 @@ import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -137,7 +140,7 @@ class ScoutBukkitTest {
     }
 
     @Test
-    void enemyHitTagsOnlyTheScoutVictimAndPreventsCasting() {
+    void enemyHitTagsOnlyTheScoutVictimAndPreventsGrappling() {
         equipGrapple();
         server.getPluginManager().callEvent(damage(scoutPlayer, enemy, 2.0D));
         PlayerFishEvent allowedAfterAttacking = cast(newHook(), PlayerFishEvent.State.FISHING);
@@ -150,8 +153,11 @@ class ScoutBukkitTest {
         cast((FishHookMock) allowedAfterAllyHit.getHook(), PlayerFishEvent.State.FAILED_ATTEMPT);
 
         server.getPluginManager().callEvent(damage(enemy, scoutPlayer, 2.0D));
-        PlayerFishEvent blocked = cast(newHook(), PlayerFishEvent.State.FISHING);
+        FishHookMock taggedHook = newHook();
+        PlayerFishEvent throwable = cast(taggedHook, PlayerFishEvent.State.FISHING);
+        PlayerFishEvent blocked = cast(taggedHook, PlayerFishEvent.State.REEL_IN);
 
+        assertFalse(throwable.isCancelled());
         assertTrue(blocked.isCancelled());
         assertEquals(1, framework.cooldowns().activeCount());
     }
@@ -193,14 +199,52 @@ class ScoutBukkitTest {
     }
 
     @Test
-    void allStatusRestrictionsAndOffhandRulePreventCasting() {
+    void activeGrapplePassesThroughPlayersInsteadOfHookingThem() {
+        equipGrapple();
+        FishHookMock hook = newHook();
+        cast(hook, PlayerFishEvent.State.FISHING);
+
+        ProjectileHitEvent hit =
+                new ProjectileHitEvent(
+                        hook, enemy, null, null);
+        server.getPluginManager().callEvent(hit);
+
+        assertTrue(hit.isCancelled());
+        assertEquals(null, hook.getHookedEntity());
+        assertTrue(hook.isValid());
+    }
+
+    @Test
+    void deathImmediatelyClearsTheScoutCombatTag() {
+        equipGrapple();
+        server.getPluginManager().callEvent(
+                damage(enemy, scoutPlayer, 2.0D));
+        assertEquals(1, framework.cooldowns().activeCount());
+
+        server.getPluginManager().callEvent(new PlayerDeathEvent(
+                scoutPlayer,
+                DamageSource.builder(DamageType.GENERIC).build(),
+                new ArrayList<>(),
+                0,
+                net.kyori.adventure.text.Component.empty(),
+                false));
+
+        assertEquals(0, framework.cooldowns().activeCount());
+    }
+
+    @Test
+    void statusRestrictionsPreventGrapplingButNotCastingAndOffhandRemainsBlocked() {
         equipGrapple();
         scoutPlayer.setFireTicks(20);
-        assertTrue(cast(newHook(), PlayerFishEvent.State.FISHING).isCancelled());
+        FishHookMock burningHook = newHook();
+        assertFalse(cast(burningHook, PlayerFishEvent.State.FISHING).isCancelled());
+        assertTrue(cast(burningHook, PlayerFishEvent.State.REEL_IN).isCancelled());
         scoutPlayer.setFireTicks(0);
 
         immobilized.set(true);
-        assertTrue(cast(newHook(), PlayerFishEvent.State.FISHING).isCancelled());
+        FishHookMock immobilizedHook = newHook();
+        assertFalse(cast(immobilizedHook, PlayerFishEvent.State.FISHING).isCancelled());
+        assertTrue(cast(immobilizedHook, PlayerFishEvent.State.REEL_IN).isCancelled());
         immobilized.set(false);
 
         ItemStack grapple = scoutPlayer.getInventory().getItemInMainHand();

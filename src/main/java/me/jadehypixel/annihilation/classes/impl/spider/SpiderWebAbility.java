@@ -234,15 +234,17 @@ final class SpiderWebAbility implements Listener {
 
     private void placeBehind(Player player) {
         WebSession session = beginSession(player.getUniqueId());
-        consumeOne(player);
         SpiderWebGeometry.Offset behind = SpiderWebGeometry.behind(
                 player.getYaw(), settings.behindDistance());
         Block origin = player.getLocation().getBlock().getRelative(
                 behind.x(), behind.y(), behind.z());
         if (placePyramid(session, origin, BlockFace.UP) == 0) {
-            finishSession(session, true);
+            // A rejected placement must leave the existing stack untouched. Returning a
+            // newly-created class item here split the tagged stack near protected Nexuses.
+            finishSession(session, false);
             return;
         }
+        consumeOne(player);
         startDeployedExpiry(session);
         player.playSound(player.getLocation(), Sound.BLOCK_COBWEB_PLACE, 0.8F, 1.0F);
     }

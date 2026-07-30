@@ -25,7 +25,7 @@ import java.util.Objects;
 
 /** Applies one-time, backed-up migrations to the extracted configuration bundle. */
 final class ConfigurationBundleMigrator {
-    static final int CURRENT_BUNDLE_VERSION = 8;
+    static final int CURRENT_BUNDLE_VERSION = 9;
     private static final String MARKER = ".configuration-bundle-version";
     private static final String SCOUT_CLASS_PHYSICS = "mechanics.grapple.physics";
     private static final String SCOUT_ROOT_PHYSICS = "classes.scout.grapple.physics";
@@ -82,6 +82,9 @@ final class ConfigurationBundleMigrator {
             }
             if (markedVersion < 8) {
                 migrateKitPolishClassDefaults();
+            }
+            if (markedVersion < 9) {
+                migrateFollowUpKitDefaults();
             }
             if (markedVersion < 8
                     && PluginConfigurationMigrator.migrate(legacy)) {
@@ -244,6 +247,21 @@ final class ConfigurationBundleMigrator {
                 new BundleDefaultChange(0.30D, 0.15D),
                 "mechanics.flee.clone-pulse-ticks",
                 new BundleDefaultChange(2, 20)), Map.of(), List.of());
+    }
+
+    private void migrateFollowUpKitDefaults()
+            throws IOException, InvalidConfigurationException {
+        migrateClassDefaults("archer", Map.of(), Map.of(
+                "mechanics.poison.effect-duration-seconds", 10), List.of());
+        migrateClassDefaults("neptune", Map.of(), Map.of(), List.of(
+                "mechanics.swimming"));
+        migrateClassDefaults("scout", Map.of(
+                "mechanics.grapple.physics.vertical-base-pull",
+                new BundleDefaultChange(0.15D, 0.32D),
+                "mechanics.grapple.physics.positive-height-scaling",
+                new BundleDefaultChange(0.12D, 0.18D),
+                "mechanics.grapple.physics.maximum-upward-speed",
+                new BundleDefaultChange(1.5D, 2.1D)), Map.of(), List.of());
     }
 
     private void migrateScoutClassPhysics()

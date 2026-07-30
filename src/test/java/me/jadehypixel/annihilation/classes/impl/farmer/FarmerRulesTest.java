@@ -8,8 +8,18 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FarmerRulesTest {
+    @Test
+    void usefulOreRewardsAreInventoryItemsRatherThanPlaceableBlocks() {
+        assertTrue(FarmerDropTable.usefulDrops().contains(Material.RAW_GOLD));
+        assertTrue(FarmerDropTable.usefulDrops().contains(Material.RAW_IRON));
+        assertFalse(FarmerDropTable.usefulDrops().contains(Material.GOLD_ORE));
+        assertFalse(FarmerDropTable.usefulDrops().contains(Material.IRON_ORE));
+    }
+
     @Test
     void harvestTableRollsEveryPublishedRewardIndependently() {
         List<Material> rewards = FarmerDropTable.rollHarvest(

@@ -14,6 +14,7 @@ public record ArcherSettings(
         Duration poisonCooldown,
         double poisonCloudRadius,
         Duration poisonCloudDuration,
+        Duration poisonEffectDuration,
         int poisonCloudWaitTicks
 ) {
     public static ArcherSettings from(ClassConfig config) {
@@ -37,6 +38,11 @@ public record ArcherSettings(
                 config.seconds(
                         "poison.cloud-duration-seconds",
                         Duration.ofSeconds(30),
+                        Duration.ofSeconds(1),
+                        Duration.ofMinutes(2)),
+                config.seconds(
+                        "poison.effect-duration-seconds",
+                        Duration.ofSeconds(10),
                         Duration.ofSeconds(1),
                         Duration.ofMinutes(2)),
                 config.integer("poison.cloud-wait-ticks", 10, 0, 40));

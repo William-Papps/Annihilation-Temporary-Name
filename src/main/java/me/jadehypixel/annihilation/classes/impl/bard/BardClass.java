@@ -31,6 +31,8 @@ import java.util.UUID;
 public final class BardClass implements AnnihilationClass, ResourceRegenerationAware {
     public static final ClassItemId BUFFBOX =
             ClassItemId.of(OfficialClassIds.BARD, "buffbox");
+    public static final ClassItemId RECALL =
+            ClassItemId.of(OfficialClassIds.BARD, "recall");
 
     private final ClassMetadata metadata = new ClassMetadata(
             OfficialClassIds.BARD,
@@ -145,24 +147,46 @@ public final class BardClass implements AnnihilationClass, ResourceRegenerationA
         BardSettings settings = BardSettings.from(
                 checked.configs().forClass(OfficialClassIds.BARD));
         weaknessCompensation = new BardWeaknessCompensation(checked, settings);
-        boxes = new BardBoxAbility(checked, settings, BUFFBOX, weaknessCompensation);
+        boxes = new BardBoxAbility(
+                checked,
+                settings,
+                buffboxDefinition(),
+                RECALL,
+                weaknessCompensation);
     }
 
     private static ClassLoadout createLoadout() {
         ClassLoadout common = CommonLoadoutFactory.create(OfficialClassIds.BARD);
         return ClassLoadout.overlay(common, new ClassLoadout(
                 OfficialClassIds.BARD,
-                List.of(new LoadoutEntry(
-                        new ClassItemDefinition(
-                                BUFFBOX,
-                                "minecraft:jukebox",
-                                1,
-                                "Buffbox",
-                                List.of("Place and right-click it to select a song."),
-                                Map.of(),
-                                true,
-                                Optional.empty(),
-                                ClassItemPolicy.standardSoulbound()),
-                        new InventoryPosition(3)))));
+                List.of(
+                        new LoadoutEntry(
+                                buffboxDefinition(),
+                                new InventoryPosition(3)),
+                        new LoadoutEntry(
+                                new ClassItemDefinition(
+                                        RECALL,
+                                        "minecraft:ender_eye",
+                                        1,
+                                        "Recall Buffbox",
+                                        List.of("Right-click to recall your placed Buffbox."),
+                                        Map.of(),
+                                        false,
+                                        Optional.empty(),
+                                        ClassItemPolicy.utilitySoulbound()),
+                                new InventoryPosition(4)))));
+    }
+
+    private static ClassItemDefinition buffboxDefinition() {
+        return new ClassItemDefinition(
+                BUFFBOX,
+                "minecraft:jukebox",
+                1,
+                "Buffbox",
+                List.of("Place and right-click it to select a song."),
+                Map.of(),
+                true,
+                Optional.empty(),
+                ClassItemPolicy.standardSoulbound());
     }
 }

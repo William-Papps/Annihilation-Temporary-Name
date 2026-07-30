@@ -129,7 +129,7 @@ public final class AdminModeService implements TabExecutor, Listener {
 
     private final Plugin plugin;
     private final Set<UUID> enabled = new HashSet<>();
-    private final Map<UUID, PermissionAttachment> worldEditBlocks = new HashMap<>();
+    private final Map<UUID, PermissionAttachment> worldEditPermissions = new HashMap<>();
 
     public AdminModeService(Plugin plugin) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
@@ -142,14 +142,14 @@ public final class AdminModeService implements TabExecutor, Listener {
 
     public void close() {
         enabled.clear();
-        worldEditBlocks.values().forEach(attachment -> {
+        worldEditPermissions.values().forEach(attachment -> {
             try {
                 attachment.remove();
             } catch (IllegalArgumentException ignored) {
                 // Attachment was already removed by Bukkit.
             }
         });
-        worldEditBlocks.clear();
+        worldEditPermissions.clear();
     }
 
     @Override
@@ -218,7 +218,7 @@ public final class AdminModeService implements TabExecutor, Listener {
     public void onQuit(PlayerQuitEvent event) {
         UUID playerId = event.getPlayer().getUniqueId();
         enabled.remove(playerId);
-        PermissionAttachment attachment = worldEditBlocks.remove(playerId);
+        PermissionAttachment attachment = worldEditPermissions.remove(playerId);
         if (attachment != null) {
             try {
                 attachment.remove();
@@ -257,27 +257,19 @@ public final class AdminModeService implements TabExecutor, Listener {
         if (enabled(player)) {
             return;
         }
-        PermissionAttachment existing = worldEditBlocks.get(player.getUniqueId());
-        if (existing != null) {
-            return;
-        }
-        PermissionAttachment attachment = player.addAttachment(plugin);
+        PermissionAttachment attachment = worldEditPermissions.computeIfAbsent(
+                player.getUniqueId(), ignored -> player.addAttachment(plugin));
         WORLDEDIT_PERMISSIONS.forEach(permission ->
                 attachment.setPermission(permission, false));
-        worldEditBlocks.put(player.getUniqueId(), attachment);
         player.recalculatePermissions();
     }
 
     private void allowWorldEdit(Player player) {
-        PermissionAttachment attachment = worldEditBlocks.remove(player.getUniqueId());
-        if (attachment != null) {
-            try {
-                attachment.remove();
-            } catch (IllegalArgumentException ignored) {
-                // Attachment was already removed by Bukkit.
-            }
-            player.recalculatePermissions();
-        }
+        PermissionAttachment attachment = worldEditPermissions.computeIfAbsent(
+                player.getUniqueId(), ignored -> player.addAttachment(plugin));
+        WORLDEDIT_PERMISSIONS.forEach(permission ->
+                attachment.setPermission(permission, true));
+        player.recalculatePermissions();
     }
 
     private static boolean isWorldEditCommand(String message, String command) {

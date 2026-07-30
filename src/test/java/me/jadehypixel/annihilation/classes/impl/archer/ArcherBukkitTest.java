@@ -131,16 +131,24 @@ class ArcherBukkitTest {
         PlayerLaunchProjectileEvent launch =
                 new PlayerLaunchProjectileEvent(archerPlayer, infinityArrow, projectile);
         server.getPluginManager().callEvent(launch);
-        server.getPluginManager().callEvent(new EntityShootBowEvent(
+        EntityShootBowEvent shoot = new EntityShootBowEvent(
                 archerPlayer,
                 bow,
                 infinityArrow,
                 projectile,
                 EquipmentSlot.HAND,
                 1.0F,
-                true));
+                true);
+        server.getPluginManager().callEvent(shoot);
 
         assertFalse(launch.shouldConsume());
+        archerPlayer.getInventory().setItem(5, null);
+        server.getScheduler().performTicks(1L);
+        assertEquals(
+                ArcherClass.INFINITY_ARROW,
+                framework.itemTagger().identify(
+                        archerPlayer.getInventory().getItem(5))
+                        .orElseThrow());
         EntityDamageByEntityEvent damage = new EntityDamageByEntityEvent(
                 projectile,
                 enemy,
@@ -199,6 +207,7 @@ class ArcherBukkitTest {
                 .findFirst()
                 .orElse(null);
         assertNotNull(cloud);
+        assertEquals(200, cloud.getCustomEffects().getFirst().getDuration());
         List<LivingEntity> affected = new ArrayList<>(List.of(enemy, ally));
         server.getPluginManager().callEvent(new AreaEffectCloudApplyEvent(cloud, affected));
 

@@ -10,15 +10,13 @@ import java.util.Set;
 
 /** Match-only crop acceleration without changing a world's random tick rate. */
 public record CropGrowthSettings(
-        double extraGrowthChance,
+        int growthMultiplier,
         Set<Material> crops
 ) {
     public CropGrowthSettings {
-        if (!Double.isFinite(extraGrowthChance)
-                || extraGrowthChance < 0.0D
-                || extraGrowthChance > 1.0D) {
+        if (growthMultiplier < 1 || growthMultiplier > 16) {
             throw new IllegalArgumentException(
-                    "extraGrowthChance must be between zero and one");
+                    "growthMultiplier must be between one and sixteen");
         }
         crops = Set.copyOf(Objects.requireNonNull(crops, "crops"));
     }
@@ -40,8 +38,8 @@ public record CropGrowthSettings(
             crops.add(material);
         }
         return new CropGrowthSettings(
-                config.decimal(
-                        "farming.extra-growth-chance"),
+                config.integer(
+                        "farming.growth-multiplier"),
                 crops);
     }
 

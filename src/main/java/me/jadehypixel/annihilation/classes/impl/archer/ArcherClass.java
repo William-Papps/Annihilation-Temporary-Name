@@ -51,6 +51,8 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.potion.PotionType;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
@@ -293,7 +295,14 @@ public final class ArcherClass implements AnnihilationClass {
             if (shooter != null) {
                 spawned.setSource(shooter);
             }
-            spawned.setBasePotionType(PotionType.POISON);
+            spawned.setBasePotionType(PotionType.WATER);
+            spawned.addCustomEffect(new PotionEffect(
+                    PotionEffectType.POISON,
+                    durationTicks(settings.poisonEffectDuration()),
+                    0,
+                    false,
+                    true,
+                    true), true);
             spawned.setRadius((float) settings.poisonCloudRadius());
             spawned.setWaitTime(settings.poisonCloudWaitTicks());
             spawned.setDuration(durationTicks(settings.poisonCloudDuration()));
@@ -406,6 +415,13 @@ public final class ArcherClass implements AnnihilationClass {
             if (event.getProjectile() instanceof AbstractArrow arrow) {
                 archerProjectiles.put(arrow.getUniqueId(), player.getUniqueId());
                 scheduleProjectileCleanup(arrow, 1_200L);
+            }
+            if (environment.itemTagger().is(
+                    event.getConsumable(), INFINITY_ARROW)) {
+                environment.scheduler().runLater(
+                        1L,
+                        () -> normalizeInfinityArrow(
+                                player.getUniqueId()));
             }
 
             ArcherShotMode mode = modes.getOrDefault(player.getUniqueId(), ArcherShotMode.NONE);

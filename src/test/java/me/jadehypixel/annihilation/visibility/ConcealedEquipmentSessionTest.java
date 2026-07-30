@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.plugin.PluginMock;
 
 import java.util.List;
 
@@ -16,10 +17,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConcealedEquipmentSessionTest {
     private PlayerMock player;
+    private ServerMock server;
 
     @BeforeEach
     void setUp() {
-        ServerMock server = MockBukkit.mock();
+        server = MockBukkit.mock();
         server.addSimpleWorld("world");
         player = server.addPlayer("ConcealmentTester");
         player.getInventory().setHelmet(new ItemStack(Material.LEATHER_HELMET));
@@ -74,5 +76,26 @@ class ConcealedEquipmentSessionTest {
 
         assertEquals(Material.DIAMOND_CHESTPLATE, player.getInventory().getChestplate().getType());
         assertTrue(released.isEmpty());
+    }
+
+    @Test
+    void fullVanishHidesAndRestoresTheEntityForMatchingViewers() {
+        PluginMock plugin = MockBukkit.createMockPlugin("AnnihilationPlugin");
+        PlayerMock enemy = server.addPlayer("EnemyViewer");
+        PlayerMock ally = server.addPlayer("AllyViewer");
+
+        ConcealedEquipmentSession session =
+                ConcealedEquipmentSession.beginHiddenIncludingMainHand(
+                        plugin,
+                        player,
+                        viewer -> viewer.equals(enemy));
+
+        assertTrue(!enemy.canSee(player));
+        assertTrue(ally.canSee(player));
+
+        session.restore();
+
+        assertTrue(enemy.canSee(player));
+        assertTrue(ally.canSee(player));
     }
 }

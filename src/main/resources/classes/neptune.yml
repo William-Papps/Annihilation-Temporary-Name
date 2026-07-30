@@ -16,7 +16,3 @@ mechanics:
     loyalty-level: 1
     projectile-tracking-seconds: 30
   curse: {duration-seconds: 8, total-damage: 6.0, pulse-count: 8}
-  swimming:
-    refresh-period-ticks: 5
-    effect-duration-ticks: 10
-    dolphins-grace-level: 1

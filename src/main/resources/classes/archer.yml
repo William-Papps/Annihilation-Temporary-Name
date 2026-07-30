@@ -15,4 +15,5 @@ mechanics:
     cooldown-seconds: 50
     cloud-radius: 3.0
     cloud-duration-seconds: 30
+    effect-duration-seconds: 10
     cloud-wait-ticks: 10

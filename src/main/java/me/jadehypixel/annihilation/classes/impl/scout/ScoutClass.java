@@ -35,6 +35,8 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -284,13 +286,8 @@ public final class ScoutClass implements AnnihilationClass {
         }
 
         if (event.getState() == PlayerFishEvent.State.FISHING) {
-            // Casting is always allowed outside the combat/status restrictions. The short
-            // grapple cooldown is checked only when the player reels for a boost.
-            if (showUseBlock(player)) {
-                event.setCancelled(true);
-                event.getHook().remove();
-                return;
-            }
+            // Casting is always allowed. Combat/status restrictions and the short
+            // cooldown are checked only when the player reels for a boost.
             clearGrapple(player.getUniqueId(), true);
             GrappleSession session = new GrappleSession(event.getHook());
             grapples.put(player.getUniqueId(), session);
@@ -607,9 +604,47 @@ public final class ScoutClass implements AnnihilationClass {
             }
         }
 
+        @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+        public void onFishHookHit(ProjectileHitEvent event) {
+            if (!(event.getEntity() instanceof FishHook hook)
+                    || event.getHitEntity() == null
+                    || !(hook.getShooter() instanceof Player player)) {
+                return;
+            }
+            GrappleSession session = grapples.get(player.getUniqueId());
+            if (session == null
+                    || !session.hook.getUniqueId().equals(hook.getUniqueId())) {
+                return;
+            }
+            Vector continuedVelocity = hook.getVelocity().clone();
+            event.setCancelled(true);
+            hook.setHookedEntity(null);
+            session.attachment = null;
+            keepHookMoving(player, hook);
+            environment.scheduler().runLater(1L, () -> {
+                if (!hook.isValid()
+                        || grapples.get(player.getUniqueId()) != session) {
+                    return;
+                }
+                hook.setHookedEntity(null);
+                if (continuedVelocity.lengthSquared() >= 0.04D) {
+                    hook.setVelocity(continuedVelocity);
+                } else {
+                    keepHookMoving(player, hook);
+                }
+            });
+        }
+
         @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
         public void onEnemyDamage(EntityDamageByEntityEvent event) {
             tagFromEnemyHit(event);
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onDeath(PlayerDeathEvent event) {
+            UUID playerId = event.getEntity().getUniqueId();
+            environment.cooldowns().reset(combatTagKey(playerId));
+            clearGrapple(playerId, true);
         }
 
         @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

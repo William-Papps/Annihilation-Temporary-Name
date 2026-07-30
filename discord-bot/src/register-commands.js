@@ -20,8 +20,9 @@ const commands = [
     .addStringOption(option =>
       option
         .setName('category')
-        .setDescription('Public or Hosted game statistics')
+        .setDescription('Public, Hosted, or both statistics')
         .addChoices(
+          { name: 'Both', value: 'both' },
           { name: 'Public', value: 'public' },
           { name: 'Hosted', value: 'hosted' },
         )

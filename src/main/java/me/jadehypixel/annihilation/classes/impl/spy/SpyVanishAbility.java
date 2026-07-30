@@ -140,7 +140,8 @@ final class SpyVanishAbility implements Listener {
                 false));
         ConcealSession created = new ConcealSession(
                 player,
-                ConcealedEquipmentSession.beginIncludingMainHand(
+                ConcealedEquipmentSession.beginHiddenIncludingMainHand(
+                        environment.plugin(),
                         player,
                         viewer -> environment.teams().areEnemies(
                                 player.getUniqueId(), viewer.getUniqueId())),

@@ -1,4 +1,4 @@
-config-version: 11
+config-version: 12
 
 # Public presentation only. This is never inferred from server.properties,
 # backend bind addresses, local IPs, tunnels, or proxy configuration.
@@ -33,7 +33,7 @@ public-games:
   abandonment-grace-seconds: 30
 
 farming:
-  extra-growth-chance: 0.50
+  growth-multiplier: 3
   accelerated-crops: [WHEAT, CARROTS, POTATOES, BEETROOTS]
 
 # Hosted-game creation, instance-owned pregame rules, and lifecycle limits.
@@ -379,12 +379,6 @@ classes:
       total-damage: 6.0
       # The official total and duration are known; the pulse cadence is not.
       pulse-count: 8
-    swimming:
-      # Dolphins Grace is a close vanilla representation of the published
-      # faster, more nimble swimming passive; exact Shotbow movement values are absent.
-      refresh-period-ticks: 5
-      effect-duration-ticks: 10
-      dolphins-grace-level: 1
   spider:
     wall-climb:
       # Shotbow publishes the ten-second trail lifetime, but not its exact scan volume.
@@ -673,6 +667,7 @@ classes:
       cooldown-seconds: 50
       cloud-radius: 3.0
       cloud-duration-seconds: 30
+      effect-duration-seconds: 10
       cloud-wait-ticks: 10
   miner:
     # https://wiki.shotbow.net/Miner
@@ -738,12 +733,12 @@ classes:
       physics:
         horizontal-base-pull: 0.25
         horizontal-distance-scaling: 0.16
-        vertical-base-pull: 0.15
-        positive-height-scaling: 0.12
+        vertical-base-pull: 0.32
+        positive-height-scaling: 0.18
         negative-height-scaling: 0.05
         momentum-multiplier: 0.5
         maximum-horizontal-speed: 2.0
-        maximum-upward-speed: 1.5
+        maximum-upward-speed: 2.1
         maximum-downward-speed: 0.6
   alchemist:
     # Current Wiki Tome table and official Nexus/2020 enhanced-potion balance values.

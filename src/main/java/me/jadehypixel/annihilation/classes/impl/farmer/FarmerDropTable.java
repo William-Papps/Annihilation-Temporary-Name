@@ -12,8 +12,8 @@ final class FarmerDropTable {
     private static final List<Material> USEFUL_DROPS = List.of(
             Material.GHAST_TEAR,
             Material.NETHER_WART,
-            Material.GOLD_ORE,
-            Material.IRON_ORE,
+            Material.RAW_GOLD,
+            Material.RAW_IRON,
             Material.COAL,
             Material.BOOK,
             Material.EXPERIENCE_BOTTLE,

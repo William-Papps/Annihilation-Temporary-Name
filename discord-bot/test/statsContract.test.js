@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   categoryLabel,
+  statsCategories,
   normalizeStatsCategory,
   normalizeStatsPayload,
   STATS_SCHEMA_VERSION,
@@ -24,6 +25,13 @@ test('normalizes public and hosted category names', () => {
   assert.equal(normalizeStatsCategory(' hosted '), 'hosted');
   assert.equal(categoryLabel('public'), 'Public');
   assert.equal(categoryLabel('hosted'), 'Hosted');
+});
+
+test('expands the combined stats selection into both categories', () => {
+  assert.deepEqual(statsCategories(), ['public', 'hosted']);
+  assert.deepEqual(statsCategories('both'), ['public', 'hosted']);
+  assert.deepEqual(statsCategories('public'), ['public']);
+  assert.deepEqual(statsCategories('hosted'), ['hosted']);
 });
 
 test('accepts a versioned response for the requested category', () => {

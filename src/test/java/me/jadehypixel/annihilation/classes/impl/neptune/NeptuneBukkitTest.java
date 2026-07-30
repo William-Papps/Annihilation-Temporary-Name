@@ -26,8 +26,6 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerRiptideEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.potion.PotionEffect;
-import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -193,19 +191,6 @@ class NeptuneBukkitTest {
         server.getPluginManager().callEvent(event);
 
         assertEquals(neptunePlayer.getMaximumAir(), event.getAmount());
-    }
-
-    @Test
-    void swimmingPassiveAppliesAnInvisibleMobilityBuffInWater() {
-        world.getBlockAt(neptunePlayer.getLocation()).setType(Material.WATER, false);
-
-        server.getScheduler().performTicks(5L);
-
-        PotionEffect effect = neptunePlayer.getPotionEffect(PotionEffectType.DOLPHINS_GRACE);
-        assertNotNull(effect);
-        assertEquals(0, effect.getAmplifier());
-        assertFalse(effect.hasParticles());
-        assertFalse(effect.hasIcon());
     }
 
     @Test

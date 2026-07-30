@@ -22,6 +22,7 @@ class ArcherSettingsTest {
 
         assertEquals(Duration.ofSeconds(30), defaults.rainCooldown());
         assertEquals(Duration.ofSeconds(50), defaults.poisonCooldown());
+        assertEquals(Duration.ofSeconds(10), defaults.poisonEffectDuration());
         assertEquals(6.0D, configured.rainRadius());
         assertEquals(24, configured.rainArrowCount());
     }

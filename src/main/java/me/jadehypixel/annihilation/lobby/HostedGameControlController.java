@@ -17,6 +17,7 @@ import me.jadehypixel.annihilation.lobby.hostedui.HostedGuiSession;
 import me.jadehypixel.annihilation.lobby.hostedui.HostedGuiType;
 import me.jadehypixel.annihilation.map.MapTemplateRegistry;
 import me.jadehypixel.annihilation.presentation.MenuDefinition;
+import me.jadehypixel.annihilation.team.TeamId;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -188,6 +189,26 @@ public final class HostedGameControlController implements Listener {
             String action,
             ClickType click
     ) {
+        if (action.startsWith("open-team:")) {
+            openTeamPlayers(
+                    host,
+                    game,
+                    TeamId.valueOf(action.substring(
+                            "open-team:".length())));
+            return;
+        }
+        if (action.startsWith("team-player:")) {
+            String[] parts = action.split(":", 3);
+            if (parts.length == 3) {
+                changeTeamPlayer(
+                        host,
+                        game,
+                        TeamId.valueOf(parts[1]),
+                        UUID.fromString(parts[2]),
+                        click.isRightClick());
+            }
+            return;
+        }
         switch (action) {
             case "toggle-visibility" -> {
                 GameVisibility next =
@@ -728,6 +749,14 @@ public final class HostedGameControlController implements Listener {
         openScreen(host, game, Screen.TEAMS);
     }
 
+    private void openTeamPlayers(
+            Player host,
+            GameInstance game,
+            TeamId team
+    ) {
+        openScreen(host, game, Screen.TEAM_PLAYERS, team);
+    }
+
     private void renderTeams(
             Inventory inventory,
             ControlHolder holder,
@@ -755,20 +784,28 @@ public final class HostedGameControlController implements Listener {
                     .sorted(String.CASE_INSENSITIVE_ORDER)
                     .limit(8)
                     .forEach(lore::add);
-            inventory.setItem(slots.get(index++), plainItem(
-                    Material.PLAYER_HEAD,
-                    team.name() + " Team",
-                    NamedTextColor.AQUA,
-                    lore));
+            lore.add("");
+            lore.add("Click to assign players or choose a captain.");
+            addAction(
+                    inventory,
+                    actions,
+                    slots.get(index++),
+                    teamMaterial(team),
+                    displayTeam(team) + " Team",
+                    teamColor(team),
+                    lore,
+                    "open-team:" + team.name(),
+                    game);
         }
         if (slots.size() > index) {
             inventory.setItem(slots.get(index), plainItem(
                     Material.PAPER,
-                    "Team Commands",
+                    "Team Management",
                     NamedTextColor.YELLOW,
                     List.of(
-                            "/hostgame team <player> <team>",
-                            "/hostgame captain <team> <player>")));
+                            "Choose a team, then click a player.",
+                            "Left-click: assign to that team",
+                            "Right-click: make team captain")));
         }
         addAction(
                 inventory,
@@ -784,16 +821,147 @@ public final class HostedGameControlController implements Listener {
         holder.revision(game.uiRevision());
     }
 
+    private void renderTeamPlayers(
+            Inventory inventory,
+            ControlHolder holder,
+            GameInstance game
+    ) {
+        TeamId team = Objects.requireNonNull(
+                holder.selectedTeam(),
+                "Team player screen is missing a team");
+        clear(inventory);
+        Map<Integer, String> actions = new LinkedHashMap<>();
+        List<UUID> participants = game.participants().stream()
+                .sorted(java.util.Comparator.comparing(
+                        playerName,
+                        String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        int backSlot = inventory.getSize() - 1;
+        int slot = 0;
+        UUID currentCaptain = game.kitBans().captains().get(team);
+        for (UUID playerId : participants) {
+            if (slot >= backSlot) {
+                break;
+            }
+            TeamId assigned = game.teams().teamOf(playerId)
+                    .orElse(null);
+            boolean captain = playerId.equals(currentCaptain);
+            List<String> lore = new ArrayList<>();
+            lore.add("Current team: "
+                    + (assigned == null
+                    ? "unassigned" : displayTeam(assigned)));
+            if (captain) {
+                lore.add("Current " + displayTeam(team)
+                        + " captain");
+            }
+            lore.add("");
+            lore.add("Left-click: assign to "
+                    + displayTeam(team));
+            lore.add("Right-click: make captain");
+            addAction(
+                    inventory,
+                    actions,
+                    slot++,
+                    captain ? Material.GOLDEN_HELMET
+                            : Material.PLAYER_HEAD,
+                    playerName.apply(playerId),
+                    captain ? NamedTextColor.GOLD
+                            : assigned == team
+                            ? teamColor(team)
+                            : NamedTextColor.WHITE,
+                    lore,
+                    "team-player:" + team.name()
+                            + ":" + playerId,
+                    game,
+                    captain);
+        }
+        addAction(
+                inventory,
+                actions,
+                backSlot,
+                Material.ARROW,
+                "Back to Teams",
+                NamedTextColor.YELLOW,
+                List.of(),
+                "teams",
+                game);
+        holder.replaceActions(actions);
+        holder.revision(game.uiRevision());
+    }
+
+    private void changeTeamPlayer(
+            Player host,
+            GameInstance game,
+            TeamId team,
+            UUID playerId,
+            boolean captain
+    ) {
+        HostedGameRuleService.ChangeResult assigned =
+                rules.assignTeam(
+                        host.getUniqueId(),
+                        game.id(),
+                        playerId,
+                        team);
+        if (!successful(assigned)) {
+            apply(host, game, assigned);
+            return;
+        }
+        if (captain) {
+            HostedGameRuleService.ChangeResult captainResult =
+                    rules.assignCaptain(
+                            host.getUniqueId(),
+                            game.id(),
+                            team,
+                            playerId);
+            if (!successful(captainResult)) {
+                apply(host, game, captainResult);
+                return;
+            }
+        }
+        publish(
+                game,
+                HostedGameStateChangeType.FULL_REFRESH,
+                host);
+        changed.run();
+        host.sendActionBar(Component.text(
+                playerName.apply(playerId)
+                        + (captain
+                        ? " is now " + displayTeam(team)
+                        + " captain."
+                        : " joined " + displayTeam(team) + "."),
+                NamedTextColor.GREEN));
+    }
+
+    private static boolean successful(
+            HostedGameRuleService.ChangeResult result
+    ) {
+        return result == HostedGameRuleService.ChangeResult.UPDATED
+                || result == HostedGameRuleService.ChangeResult.NO_CHANGE
+                || result == HostedGameRuleService.ChangeResult.ADDED
+                || result == HostedGameRuleService.ChangeResult.REMOVED
+                || result == HostedGameRuleService.ChangeResult.CONFIRMED;
+    }
+
     private void openScreen(
             Player host,
             GameInstance game,
             Screen screen
+    ) {
+        openScreen(host, game, screen, null);
+    }
+
+    private void openScreen(
+            Player host,
+            GameInstance game,
+            Screen screen,
+            TeamId selectedTeam
     ) {
         MenuDefinition menu = menuDefinition.get();
         ControlHolder holder = new ControlHolder(
                 host.getUniqueId(),
                 game.id(),
                 screen,
+                selectedTeam,
                 game.uiRevision(),
                 Map.of());
         Inventory inventory = Bukkit.createInventory(
@@ -839,6 +1007,8 @@ public final class HostedGameControlController implements Listener {
             case WHITELIST ->
                     renderWhitelist(inventory, holder, game);
             case TEAMS -> renderTeams(inventory, holder, game);
+            case TEAM_PLAYERS ->
+                    renderTeamPlayers(inventory, holder, game);
             case CANCEL_CONFIRMATION ->
                     renderCancelConfirmation(inventory, holder, game);
         }
@@ -1015,11 +1185,37 @@ public final class HostedGameControlController implements Listener {
         host.sendMessage(Component.text(message, NamedTextColor.RED));
     }
 
+    private static Material teamMaterial(TeamId team) {
+        return switch (team) {
+            case RED -> Material.RED_WOOL;
+            case BLUE -> Material.BLUE_WOOL;
+            case GREEN -> Material.GREEN_WOOL;
+            case YELLOW -> Material.YELLOW_WOOL;
+        };
+    }
+
+    private static NamedTextColor teamColor(TeamId team) {
+        return switch (team) {
+            case RED -> NamedTextColor.RED;
+            case BLUE -> NamedTextColor.BLUE;
+            case GREEN -> NamedTextColor.GREEN;
+            case YELLOW -> NamedTextColor.YELLOW;
+        };
+    }
+
+    private static String displayTeam(TeamId team) {
+        String value = team.name().toLowerCase(
+                java.util.Locale.ROOT);
+        return Character.toUpperCase(value.charAt(0))
+                + value.substring(1);
+    }
+
     private static final class ControlHolder
             implements InventoryHolder {
         private final UUID hostId;
         private final UUID gameId;
         private final Screen screen;
+        private final TeamId selectedTeam;
         private long revision;
         private Map<Integer, String> actions;
 
@@ -1027,12 +1223,14 @@ public final class HostedGameControlController implements Listener {
                 UUID hostId,
                 UUID gameId,
                 Screen screen,
+                TeamId selectedTeam,
                 long revision,
                 Map<Integer, String> actions
         ) {
             this.hostId = Objects.requireNonNull(hostId, "hostId");
             this.gameId = Objects.requireNonNull(gameId, "gameId");
             this.screen = Objects.requireNonNull(screen, "screen");
+            this.selectedTeam = selectedTeam;
             this.revision = revision;
             this.actions = Map.copyOf(Objects.requireNonNull(
                     actions, "actions"));
@@ -1048,6 +1246,10 @@ public final class HostedGameControlController implements Listener {
 
         private Screen screen() {
             return screen;
+        }
+
+        private TeamId selectedTeam() {
+            return selectedTeam;
         }
 
         private long revision() {
@@ -1078,6 +1280,7 @@ public final class HostedGameControlController implements Listener {
         RULES,
         WHITELIST,
         TEAMS,
+        TEAM_PLAYERS,
         CANCEL_CONFIRMATION;
 
         private HostedGuiType guiType() {
@@ -1085,7 +1288,8 @@ public final class HostedGameControlController implements Listener {
                 case CONTROLS -> HostedGuiType.HOST_CONTROLS;
                 case RULES -> HostedGuiType.HOST_RULES;
                 case WHITELIST -> HostedGuiType.HOST_WHITELIST;
-                case TEAMS -> HostedGuiType.HOST_TEAMS;
+                case TEAMS, TEAM_PLAYERS ->
+                        HostedGuiType.HOST_TEAMS;
                 case CANCEL_CONFIRMATION ->
                         HostedGuiType.HOST_CANCEL_CONFIRMATION;
             };
@@ -1098,6 +1302,8 @@ public final class HostedGameControlController implements Listener {
                 case WHITELIST ->
                         Component.text("Hosted Whitelist");
                 case TEAMS -> Component.text("Hosted Teams");
+                case TEAM_PLAYERS ->
+                        Component.text("Assign Team Players");
                 case CANCEL_CONFIRMATION ->
                         Component.text("Cancel Hosted Lobby?");
             };

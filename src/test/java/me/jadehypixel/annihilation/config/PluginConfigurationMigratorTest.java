@@ -85,9 +85,9 @@ class PluginConfigurationMigratorTest {
 
         assertTrue(PluginConfigurationMigrator.migrate(configuration));
 
-        assertEquals(0.15D, configuration.getDouble(
+        assertEquals(0.32D, configuration.getDouble(
                 "classes.scout.grapple.physics.vertical-base-pull"));
-        assertEquals(0.12D, configuration.getDouble(
+        assertEquals(0.18D, configuration.getDouble(
                 "classes.scout.grapple.physics.positive-height-scaling"));
         assertEquals(0.16D, configuration.getDouble(
                 "classes.scout.grapple.physics.horizontal-distance-scaling"));
@@ -105,9 +105,9 @@ class PluginConfigurationMigratorTest {
 
         assertTrue(PluginConfigurationMigrator.migrate(configuration));
 
-        assertEquals(0.15D, configuration.getDouble(
+        assertEquals(0.32D, configuration.getDouble(
                 "classes.scout.grapple.physics.vertical-base-pull"));
-        assertEquals(0.12D, configuration.getDouble(
+        assertEquals(0.18D, configuration.getDouble(
                 "classes.scout.grapple.physics.positive-height-scaling"));
         assertFalse(configuration.contains(
                 "classes.scout.grapple.physics.distance-vertical-multiplier",
@@ -125,7 +125,7 @@ class PluginConfigurationMigratorTest {
 
         assertEquals(0.25D, configuration.getDouble(
                 "classes.scout.grapple.physics.horizontal-base-pull"));
-        assertEquals(0.12D, configuration.getDouble(
+        assertEquals(0.18D, configuration.getDouble(
                 "classes.scout.grapple.physics.positive-height-scaling"));
     }
 
@@ -142,7 +142,7 @@ class PluginConfigurationMigratorTest {
 
         assertEquals(0.24D, configuration.getDouble(
                 "classes.scout.grapple.physics.horizontal-base-pull"));
-        assertEquals(0.12D, configuration.getDouble(
+        assertEquals(0.18D, configuration.getDouble(
                 "classes.scout.grapple.physics.positive-height-scaling"));
     }
 
@@ -314,18 +314,20 @@ class PluginConfigurationMigratorTest {
                 prefix + "horizontal-base-pull"));
         assertEquals(0.16D, configuration.getDouble(
                 prefix + "horizontal-distance-scaling"));
-        assertEquals(0.12D, configuration.getDouble(
+        assertEquals(0.18D, configuration.getDouble(
                 prefix + "positive-height-scaling"));
         assertEquals(2.0D, configuration.getDouble(
                 prefix + "maximum-horizontal-speed"));
-        assertEquals(1.5D, configuration.getDouble(
+        assertEquals(2.1D, configuration.getDouble(
                 prefix + "maximum-upward-speed"));
         assertEquals(0.6D, configuration.getDouble(
                 prefix + "maximum-downward-speed"));
         assertEquals(4, configuration.getInt(
                 "public-games.spawn-protection-seconds"));
-        assertEquals(0.50D, configuration.getDouble(
-                "farming.extra-growth-chance"));
+        assertEquals(3, configuration.getInt(
+                "farming.growth-multiplier"));
+        assertFalse(configuration.contains(
+                "farming.extra-growth-chance", true));
         assertEquals(
                 java.util.List.of(
                         "WHEAT",
@@ -336,5 +338,31 @@ class PluginConfigurationMigratorTest {
         assertFalse(configuration.contains(
                 prefix + "horizontal-multiplier", true));
         assertFalse(configuration.contains(prefix + "maximum-speed", true));
+    }
+
+    @Test
+    void versionTwelvePreservesExplicitScoutPhysics() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("config-version", 11);
+        configuration.set(
+                "classes.scout.grapple.physics.vertical-base-pull",
+                0.41D);
+        configuration.set(
+                "classes.scout.grapple.physics.positive-height-scaling",
+                0.23D);
+        configuration.set(
+                "classes.scout.grapple.physics.maximum-upward-speed",
+                2.7D);
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+
+        assertEquals(0.41D, configuration.getDouble(
+                "classes.scout.grapple.physics.vertical-base-pull"));
+        assertEquals(0.23D, configuration.getDouble(
+                "classes.scout.grapple.physics.positive-height-scaling"));
+        assertEquals(2.7D, configuration.getDouble(
+                "classes.scout.grapple.physics.maximum-upward-speed"));
+        assertEquals(3, configuration.getInt(
+                "farming.growth-multiplier"));
     }
 }

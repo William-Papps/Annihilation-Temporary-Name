@@ -13,7 +13,7 @@ class CropGrowthSettingsTest {
     @Test
     void acceleratesOnlyTheExplicitCropSet() {
         CropGrowthSettings settings = new CropGrowthSettings(
-                0.5D, Set.of(Material.WHEAT, Material.CARROTS));
+                3, Set.of(Material.WHEAT, Material.CARROTS));
 
         assertTrue(settings.accelerates(Material.WHEAT));
         assertTrue(settings.accelerates(Material.CARROTS));
@@ -22,8 +22,8 @@ class CropGrowthSettingsTest {
     }
 
     @Test
-    void rejectsInvalidProbability() {
+    void rejectsInvalidMultiplier() {
         assertThrows(IllegalArgumentException.class, () ->
-                new CropGrowthSettings(1.01D, Set.of(Material.WHEAT)));
+                new CropGrowthSettings(0, Set.of(Material.WHEAT)));
     }
 }

@@ -22,30 +22,34 @@ or after merging a milestone.
 ## Current ownership
 
 `codex/kit-polish-consistency` owns the focused kit, item-policy, map-region,
-crop-growth, and cooldown-HUD polish pass. It is based on shared baseline
-`2ae7122`. The branch deliberately removes the obsolete `/enchants` surface,
-bundled resource pack, and Ninja Ascension. Its high-conflict
-`AnnihilationPlugin.java` changes are limited to wiring the shared policies,
-per-instance class choices, water/farmland rules, debug command, and removed
-delivery surfaces. Review and merge this branch before another agent changes
-those same areas.
+crop-growth, cooldown-HUD, lobby listing, Hosted team UI, admin-mode, and
+Discord stats follow-up. It is based on shared baseline `2ae7122`. The branch
+removes `/kit`, `/kits`, `/enchants`, the bundled resource pack, and Ninja
+Ascension. Its high-conflict `AnnihilationPlugin.java` edits remain narrow:
+arena resource policy, crop multiplier, instance-world activity, and the
+authoritative main-lobby browser projection. Review and merge this branch
+before another agent changes those same areas.
 
 Validation on 30 July 2026:
 
-- `.\gradlew.bat clean build --console=plain --warning-mode=all` passes. The
-  plugin suite executes 1,002 tests with 11 existing intentional skips, and the
-  tracked anticheat composite modules also pass.
-- `discord-bot`: `npm ci` reports no vulnerabilities and `npm test` passes all
-  12 tests.
+- `.\gradlew.bat build --console=plain --warning-mode=all` passes. The
+  composite suite executes 1,070 tests with 11 intentional skips, and the
+  tracked anticheat modules pass. `clean` was attempted but Windows correctly
+  refused to delete the anticheat API JAR loaded by the owner's running Paper
+  process; the server process was not stopped.
+- `discord-bot`: `npm test` passes all 13 tests.
 - No live multiplayer server was started. Manual checks remain for authored
   protection boundaries, waterlogged/environmental water edges, full-inventory
   item returns, movement feel, viewer equipment latency, Horse attributes,
   trap/boss interactions, and concurrent Public/Hosted isolation.
-- Root `config.yml` advances from schema 10 to 11. The migration replaces
+- Root `config.yml` advances to schema 12 and configuration bundle schema 9.
+  The migration replaces
   Scout's obsolete combined curve keys with the separate pull and speed-clamp
   model. Default legacy values receive the new requested defaults; a custom
-  horizontal multiplier is preserved as horizontal base pull. Configuration
-  bundle schema 8 updates already-extracted class files only where they still
+  horizontal multiplier is preserved as horizontal base pull. It also
+  installs deterministic 3x crop growth, Archer's ten-second poison,
+  removes Neptune's swimming-effect keys, and updates extracted Scout defaults.
+  Already-extracted class files change only where they still
   contain the previous shipped default; explicit custom values are retained
   where the replacement mechanic has a direct equivalent.
 

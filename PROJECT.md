@@ -1,5 +1,40 @@
 # AnnihilationPlugin
 
+## July 2026 kit polish follow-up
+
+The follow-up playtest pass makes Scout hooks pass through players, raises the
+configurable upward grapple profile, permits casting while either the short
+cooldown or enemy-hit combat tag is active, blocks the boost until those gates
+expire, and clears the five-second victim-side combat tag on death.
+
+Arena crops cannot be trampled and now grow at a deterministic configurable
+three-times rate. Infinite mines and Farmer rewards deliver inventory resources
+such as Raw Gold rather than placeable ore blocks; ore-block placement and
+spawned ore-block items are rejected in active arenas.
+
+Bard now has separate Buffbox and Recall items: placement consumes the box,
+while recall or valid destruction returns it through the inventory/stash
+boundary. Spider rejected placements retain their original stack. Spy true
+vanish hides the entire entity from enemies so held-slot packets cannot flash.
+Archer Poison lasts ten seconds and its tagged arrow is reconciled after every
+shot. Neptune no longer grants Dolphin's Grace.
+
+`/kit` and `/enchants` are absent from the registered command surface.
+WorldEdit's OP bypass is disabled and `/adminmode` explicitly grants or denies
+its permissions for the session. Running instances count only online players
+inside that game's arena or boss world before abandonment. The main-lobby
+sidebar now reads Public, Hosted, and voting state from the same browser
+directory, and Hosted controls offer click-driven team and captain assignment.
+Discord `/stats` defaults to two category-specific embeds and retains explicit
+Public/Hosted choices.
+
+The warning-enabled composite build passes 1,070 tests with 11 intentional
+skips, and the Discord bot passes all 13 tests. A clean build could not delete
+the anticheat JAR while the owner's live Paper process had it loaded; the same
+complete build without cleaning passed. Live multiplayer physics, packet
+visibility, WorldEdit permission, crop timing, sidebar, and instance cleanup
+remain manual checks.
+
 ## July 2026 kit polish and consistency pass
 
 The kit-polish branch unifies arena block decisions behind the authored map
@@ -11,10 +46,8 @@ policy.
 
 Civilian is the per-game default class. Class selections are stored by
 `GameInstance`, survive re-entry into that same game, and never leak into
-another Public or Hosted game. `/kit` is an alias of `/kits`; ordinary players
-receive the supported-command response while explicit kit testing requires
-`annihilation.admin.kit-test`. The unused `/enchants` GUI and bundled resource
-pack have been removed.
+another Public or Hosted game. The player-facing `/kit`, `/kits`, and
+`/enchants` command surfaces and bundled resource pack have been removed.
 
 Held ability items now show one shared action-bar status owner: `Ready`, whole
 seconds above one second, and tenths below one second. Only the held tagged
@@ -25,7 +58,7 @@ The requested class corrections cover Acrobat, Archer, Bard, Bloodmage,
 Builder/Delaying Blocks, Defender, Farmer, Handyman, Hunter, Immobilizer,
 Lumberjack, Mercenary, Neptune, Ninja, Rift Walker, Robin Hood, Scorpio,
 Scout, Spider, Spy, and Thor. Shared changes include four-second fresh-spawn
-protection, protected farmland, a configurable 50% extra crop-growth step,
+protection, protected farmland, a configurable three-times crop-growth step,
 true per-instance placed-object identity and cleanup, and inventory-or-stash
 returns for owned class objects. Ninja Ascension has been removed and its
 Shuriken deals two true health points. Scout uses the new separately clamped
