@@ -304,6 +304,9 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   services consume those exact portal locations before ordinary dimension
   travel is rejected. Plugin/command/spawn-egg creature creation remains
   available for bosses, the future Witch feature, and administrator testing.
+  The deployed WorldEdit configuration also disables its default compass
+  navigation wand so administrators can use the class Nexus compass normally;
+  WorldEdit navigation remains available through commands or explicit tools.
   the coding installation workflow also writes the matching Paper, Bukkit, and
   Spigot settings with timestamped rollback backups; `start.bat` only validates
   them.

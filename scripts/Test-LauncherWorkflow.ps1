@@ -12,6 +12,8 @@ $VerifyBatch = Join-Path $ProjectRoot 'verify.bat'
 $VerifyScript = Join-Path $ProjectRoot 'Verify-Annihilation.ps1'
 $InstallBatch = Join-Path $ProjectRoot 'install-plugin.bat'
 $InstallScript = Join-Path $ProjectRoot 'Install-Annihilation.ps1'
+$WorldEditConfig = Join-Path $ProjectRoot `
+    'server-config\WorldEdit\config.yml'
 $PowerShellScripts = @(
     $StartScript,
     $VerifyScript,
@@ -36,7 +38,8 @@ foreach ($path in @(
         $VerifyBatch,
         $VerifyScript,
         $InstallBatch,
-        $InstallScript)) {
+        $InstallScript,
+        $WorldEditConfig)) {
     Assert-True -Condition (
         Test-Path -LiteralPath $path -PathType Leaf) `
         -Message "Required workflow file is missing: $path"
@@ -104,6 +107,16 @@ Assert-True -Condition (
 Assert-True -Condition (
     $installText -notmatch '(?i)gradlew|npm\s+(ci|test)') `
     -Message 'Installation must not secretly build or test.'
+Assert-True -Condition (
+    $installText -match [regex]::Escape(
+        'server-config\WorldEdit\config.yml')) `
+    -Message 'Installation must deploy the tracked WorldEdit configuration.'
+
+$worldEditText = Get-Content -LiteralPath $WorldEditConfig -Raw
+Assert-True -Condition (
+    $worldEditText -match
+    '(?ms)^navigation-wand:\s*\r?\n\s+item:\s+-1\s*$') `
+    -Message 'WorldEdit navigation compass must remain disabled for Nexus compass compatibility.'
 
 $temporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) (
     'annihilation-launcher-test-' + [guid]::NewGuid().ToString('N'))

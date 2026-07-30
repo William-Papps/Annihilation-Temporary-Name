@@ -44,6 +44,14 @@ standalone PacketEvents JAR is required. Its ground, air-combo, varied-ping, and
 class-velocity interactions still require a two-player live test before the
 combat profile is considered final.
 
+## WorldEdit
+
+`WorldEdit/config.yml` disables WorldEdit's global navigation compass by
+setting `navigation-wand.item` to `-1`. Every Annihilation class receives a
+Nexus compass, so leaving WorldEdit's default binding enabled would turn that
+gameplay item into `/jumpto` or `/thru` for administrators in `/adminmode`.
+WorldEdit navigation commands and explicitly bound tools remain available.
+
 ## Paper environment
 
 Installation also applies narrow environment settings directly to the server

@@ -335,6 +335,11 @@ try {
             'KnockbackSync\config.yml') `
         -Description 'KnockbackSync configuration'
     Install-TrackedConfiguration `
+        -RelativeSource 'server-config\WorldEdit\config.yml' `
+        -Destination (Join-Path $PluginsDirectory `
+            'WorldEdit\config.yml') `
+        -Description 'WorldEdit configuration'
+    Install-TrackedConfiguration `
         -RelativeSource 'server-config\server-icon.png' `
         -Destination (Join-Path $ServerRoot 'server-icon.png') `
         -Description '64x64 server icon'

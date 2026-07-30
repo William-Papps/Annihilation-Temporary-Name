@@ -22,13 +22,15 @@ or after merging a milestone.
 ## Current ownership
 
 `codex/class-portal-runtime-fix` owns the narrow live class-portal entry repair
-on top of the combat-logout branch. The established class package and boss
-portal flow are unchanged. Coordinate edits to `ClassPortalService` until this
-branch is merged.
+and WorldEdit/Nexus-compass deployment collision on top of the combat-logout
+branch. The established class package and boss portal flow are unchanged.
+Coordinate edits to `ClassPortalService` or tracked WorldEdit deployment until
+this branch is merged.
 
 | Subsystem | Owner/branch | State | Safe integration point |
 |---|---|---|---|
 | Live class-portal entry | `codex/class-portal-runtime-fix` | Configured cloned portals now react to entering their Nether Portal blocks even when ordinary Nether dimension travel is disabled; focused portal/environment tests pass | Extend `ClassPortalService`; do not mix in unfinished boss configuration |
+| Nexus compass/WorldEdit collision | `codex/class-portal-runtime-fix` | WorldEdit's default global compass navigation wand is disabled in tracked deployment configuration; commands and explicit tool bindings remain available | Keep gameplay item identity in the plugin and third-party defaults under `server-config/WorldEdit/` |
 | Combat logout NPC and restricted rejoin outcomes | `codex/combat-logout` | Implemented with one canonical rejoin snapshot, explicit exact-once body state, same-instance enemy damage, configurable expiry, enemy-Nexus gear-loss overrides, diagnostics and focused tests; live multiplayer rendering/chunk/race checks pending | Extend `combat/logout/`, `CombatTagTracker`, and `game/rejoin/`; coordinate changes to monolith leave/rejoin/death hooks |
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
@@ -61,7 +63,10 @@ branch is merged.
   existing Builder skips), every tracked anticheat test, all 12 Discord tests,
   and launcher checks. The 12,460,909-byte game JAR has SHA-256
   `C1481E39F7C99325E88A8ED87B3A3EFCD591008ABE1E834CBE94E876A26C27F2`.
-  A clean Paper restart and live Red/Blue portal entry remain required.
+  The same installation now deploys WorldEdit with its default compass
+  navigation wand disabled, preventing `/adminmode` from treating class Nexus
+  compasses as `/jumpto` or `/thru`. A clean Paper restart and live Red/Blue
+  portal/Nexus-compass entry remain required.
 
 - Added the combat-logout milestone without duplicating inventory authority.
   Combat-tagged running-match disconnect, kick and `/lobby` paths create one
