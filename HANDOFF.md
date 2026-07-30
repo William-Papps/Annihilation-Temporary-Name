@@ -21,13 +21,14 @@ or after merging a milestone.
 
 ## Current ownership
 
-`codex/combat-logout` owns the combat-logout/rejoin outcome integration on top
-of the Milestones 1 through 8 combined baseline. The established class package
-is unchanged. Coordinate edits to the high-conflict Paper adapter's leave,
-damage, death, join, or rejoin paths until this branch is merged.
+`codex/class-portal-runtime-fix` owns the narrow live class-portal entry repair
+on top of the combat-logout branch. The established class package and boss
+portal flow are unchanged. Coordinate edits to `ClassPortalService` until this
+branch is merged.
 
 | Subsystem | Owner/branch | State | Safe integration point |
 |---|---|---|---|
+| Live class-portal entry | `codex/class-portal-runtime-fix` | Configured cloned portals now react to entering their Nether Portal blocks even when ordinary Nether dimension travel is disabled; focused portal/environment tests pass | Extend `ClassPortalService`; do not mix in unfinished boss configuration |
 | Combat logout NPC and restricted rejoin outcomes | `codex/combat-logout` | Implemented with one canonical rejoin snapshot, explicit exact-once body state, same-instance enemy damage, configurable expiry, enemy-Nexus gear-loss overrides, diagnostics and focused tests; live multiplayer rendering/chunk/race checks pending | Extend `combat/logout/`, `CombatTagTracker`, and `game/rejoin/`; coordinate changes to monolith leave/rejoin/death hooks |
 | Repository cleanup and collaboration docs | Completed | Shared baseline | New work branches from updated `main` |
 | Lobby and match directory | Unassigned | Planned | Start from the cleaned `main` baseline |
@@ -51,6 +52,16 @@ damage, death, join, or rejoin paths until this branch is merged.
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
 ## Recently completed
+
+- Repaired live class-change portal activation without changing authored map
+  data or boss portals. Entering a configured team Nether Portal block now
+  opens the class selector through the instance/team authority directly, so
+  disabled vanilla Nether travel cannot suppress the interaction. The clean
+  53-task composite build passes 985 plugin tests (983 passing and the two
+  existing Builder skips), every tracked anticheat test, all 12 Discord tests,
+  and launcher checks. The 12,460,909-byte game JAR has SHA-256
+  `C1481E39F7C99325E88A8ED87B3A3EFCD591008ABE1E834CBE94E876A26C27F2`.
+  A clean Paper restart and live Red/Blue portal entry remain required.
 
 - Added the combat-logout milestone without duplicating inventory authority.
   Combat-tagged running-match disconnect, kick and `/lobby` paths create one

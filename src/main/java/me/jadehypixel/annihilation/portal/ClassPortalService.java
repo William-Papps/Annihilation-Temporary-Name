@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerPortalEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.plugin.Plugin;
@@ -128,7 +129,27 @@ public final class ClassPortalService implements Listener {
                 != PlayerTeleportEvent.TeleportCause.NETHER_PORTAL) {
             return;
         }
-        Player player = event.getPlayer();
+        if (enter(event.getPlayer(), event.getFrom())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * Paper may suppress vanilla Nether travel before emitting a portal
+     * event when that dimension is disabled. Class portals are authored
+     * interaction regions, so entering their portal blocks is authoritative.
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent event) {
+        if (!event.hasChangedBlock()
+                || event.getTo().getBlock().getType()
+                != Material.NETHER_PORTAL) {
+            return;
+        }
+        enter(event.getPlayer(), event.getTo());
+    }
+
+    private boolean enter(Player player, Location location) {
         UUID gameId = gameResolver.apply(player.getUniqueId())
                 .filter(gameActive)
                 .orElse(null);
@@ -136,19 +157,18 @@ public final class ClassPortalService implements Listener {
                 ? null : registrations.get(gameId);
         if (registration == null
                 || !registration.worldName().equals(
-                        event.getFrom().getWorld().getName())) {
-            return;
+                        location.getWorld().getName())) {
+            return false;
         }
         Optional<TeamId> configuredOwner =
                 registration.portals().entrySet().stream()
                         .filter(entry -> entry.getValue()
-                                .contains(event.getFrom()))
+                                .contains(location))
                         .map(Map.Entry::getKey)
                         .findFirst();
         if (configuredOwner.isEmpty()) {
-            return;
+            return false;
         }
-        event.setCancelled(true);
         Optional<TeamId> playerTeam = teamResolver.apply(
                 gameId, player.getUniqueId());
         if (playerTeam.isEmpty()
@@ -157,12 +177,12 @@ public final class ClassPortalService implements Listener {
             player.sendActionBar(Component.text(
                     "Only that team can use this class portal.",
                     NamedTextColor.RED));
-            return;
+            return true;
         }
         long now = System.currentTimeMillis();
         if (debounceUntil.getOrDefault(
                 player.getUniqueId(), 0L) > now) {
-            return;
+            return true;
         }
         debounceUntil.put(
                 player.getUniqueId(), now + DEBOUNCE_MILLIS);
@@ -178,6 +198,7 @@ public final class ClassPortalService implements Listener {
                 openSelector.accept(player);
             }
         });
+        return true;
     }
 
     public boolean awaitingSelection(UUID playerId) {

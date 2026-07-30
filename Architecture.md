@@ -303,10 +303,11 @@ phase, team, or class authority:
 - `ClassPortalService` keeps a registration per `GameInstance`. Map-authored
   block coordinates are retargeted to the disposable runtime world at
   provisioning, validated for live Nether Portal blocks and logged with the
-  game/team when invalid. `PlayerPortalEvent` preserves native warm-up, then
-  resolves the player's owning game and authoritative team before opening the
-  existing class GUI. Its short-lived selection context contains the game ID
-  and is consumed once.
+  game/team when invalid. Entering a configured Nether Portal block resolves
+  the player's owning game and authoritative team immediately before opening
+  the existing class GUI. `PlayerPortalEvent` remains a secondary route, but
+  class changing does not depend on vanilla dimension travel being enabled.
+  Its short-lived selection context contains the game ID and is consumed once.
 - `PortalClassLoadoutService` delegates lifecycle cleanup and activation to
   `PlayerClassService`. It removes only `ClassItemTagger`-identified items
   belonging to the previous class, fills empty equipment slots, and sends
@@ -380,7 +381,7 @@ Ordinary Nether/End portal events, direct teleports into disabled environments,
 and entity portal travel are rejected. Disabled dimension worlds are evacuated
 to the lobby and unloaded without deleting their folders. The policy accepts a
 narrow authored-portal predicate: `ClassPortalService.willHandlePortal`
-preserves the native warm-up event for configured team portals, and
+recognizes configured team portals, and
 `BossPortalService.containsActive` preserves an open 3-by-3 boss entrance.
 Both destination worlds are normal isolated worlds, not vanilla Nether/End
 dimensions.
