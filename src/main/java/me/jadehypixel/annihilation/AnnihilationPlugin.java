@@ -4419,6 +4419,15 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
     @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
+        if (event.getInventory().getHolder() instanceof KitGuiHolder
+                && event.getPlayer() instanceof Player player
+                && classPortals != null
+                && classPortals.awaitingSelection(
+                player.getUniqueId())) {
+            classPortals.cancelSelection(player.getUniqueId());
+            return;
+        }
+
         if (event.getInventory().getHolder() instanceof PreferencesLayoutHolder holder
                 && event.getPlayer() instanceof Player player) {
             saveKitLayout(player, holder.classId, event.getInventory());

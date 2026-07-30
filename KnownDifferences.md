@@ -609,6 +609,8 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
   only the world name because runtime maps are unshifted clones of immutable
   templates. Arbitrary geometric translation of a pasted template is not
   supported; workshop publication remains the supported coordinate workflow.
+  The uninterrupted 20-tick warm-up is owner-directed because the current
+  official sources audited here do not publish the exact modern duration.
 - Bukkit does not expose ownership for potion effects. Class-runtime cleanup
   removes effects it owns; defensive class-change cleanup therefore preserves
   ordinary brewed effects, while death/lobby/disconnect/rejoin hard boundaries

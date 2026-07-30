@@ -21,13 +21,15 @@ or after merging a milestone.
 
 ## Current ownership
 
-`codex/restart-team-cleanup` owns the narrow restart/join team-authority repair
-on top of `codex/class-portal-runtime-fix`. The established class package and
-boss portal flow are unchanged. Coordinate edits to the monolith's join/team
-cleanup or tracked WorldEdit deployment until this branch is merged.
+`codex/class-portal-dwell` owns the class-portal dwell and selector-lifecycle
+repair on top of `codex/restart-team-cleanup`. The established class package
+and boss portal flow are unchanged. Coordinate edits to `ClassPortalService`,
+the monolith's kit-GUI close boundary, or tracked WorldEdit deployment until
+this branch is merged.
 
 | Subsystem | Owner/branch | State | Safe integration point |
 |---|---|---|---|
+| Class-portal dwell and selector | `codex/class-portal-dwell` | Requires one uninterrupted second, exits before delayed GUI open, blocks retrigger while pending and permits retry after an unselected close | Extend `ClassPortalService`; preserve instance/team authority and one-use selection context |
 | Restart team cleanup | `codex/restart-team-cleanup` | Startup/shutdown purge persistent plugin scoreboard entries; join fallback trusts only instance/rejoin authority and returns unowned players to the main lobby | Keep `GameInstanceManager` authoritative; never reconstruct match membership from Bukkit scoreboard entries |
 | Live class-portal entry | `codex/class-portal-runtime-fix` | Configured cloned portals now react to entering their Nether Portal blocks even when ordinary Nether dimension travel is disabled; focused portal/environment tests pass | Extend `ClassPortalService`; do not mix in unfinished boss configuration |
 | Nexus compass/WorldEdit collision | `codex/class-portal-runtime-fix` | WorldEdit's default global compass navigation wand is disabled in tracked deployment configuration; commands and explicit tool bindings remain available | Keep gameplay item identity in the plugin and third-party defaults under `server-config/WorldEdit/` |
@@ -54,6 +56,19 @@ cleanup or tracked WorldEdit deployment until this branch is merged.
 | Legacy combat deployment | `codex/siege-combat` | Pinned OCM 2.5.1 plus Paper-1.21.11 KnockbackSync b141 implemented; isolated load and live PvP validation pending for the pair | Keep third-party JARs external and edit canonical configs under `server-config/` |
 
 ## Recently completed
+
+- Reworked live class portals into a stable one-second interaction. A player
+  must remain in the owned Nether Portal region for 20 uninterrupted ticks;
+  leaving, losing eligibility, unregistration, quit or shutdown cancels the
+  dwell. Completion exits the portal before opening the kit selector, pending
+  selection prevents a second teleport, and closing without choosing permits
+  a clean retry. Focused portal/loadout/environment tests and the clean 53-task
+  composite build pass 989 plugin tests (987 passing and the two existing
+  Builder skips), every tracked anticheat test, all 12 Discord tests, and
+  launcher checks. The verified game JAR SHA-256 is
+  `21ECC7A85A2F4ABC2E4B54525510B7C03C94E687DAFBDE603C66D5F9DE6A78A2`.
+  Live Red/Blue dwell, selector stability, selection, cancel and retry remain
+  required.
 
 - Removed restart-stale team membership from join authority. Paper's persisted
   Annihilation scoreboard entries are now cleared at startup and shutdown, and

@@ -311,10 +311,15 @@ phase, team, or class authority:
   block coordinates are retargeted to the disposable runtime world at
   provisioning, validated for live Nether Portal blocks and logged with the
   game/team when invalid. Entering a configured Nether Portal block resolves
-  the player's owning game and authoritative team immediately before opening
-  the existing class GUI. `PlayerPortalEvent` remains a secondary route, but
-  class changing does not depend on vanilla dimension travel being enabled.
-  Its short-lived selection context contains the game ID and is consumed once.
+  the player's owning game and authoritative team, then starts one 20-tick
+  uninterrupted dwell. Leaving the portal, changing team/game, logout,
+  unregistration or shutdown cancels it. Completion teleports the player out
+  before opening the existing class GUI two ticks later, so no subsequent
+  portal movement can close that inventory. `PlayerPortalEvent` remains a
+  secondary route, but class changing does not depend on vanilla dimension
+  travel being enabled. Its short-lived selection context contains the game ID
+  and is consumed once; closing the GUI without a valid choice cancels the
+  context so entering the portal again can retry immediately.
 - `PortalClassLoadoutService` delegates lifecycle cleanup and activation to
   `PlayerClassService`. It removes only `ClassItemTagger`-identified items
   belonging to the previous class, fills empty equipment slots, and sends

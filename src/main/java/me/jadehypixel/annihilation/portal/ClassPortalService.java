@@ -9,12 +9,14 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerPortalEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.time.Duration;
 import java.util.EnumMap;
@@ -37,6 +39,8 @@ import java.util.logging.Logger;
  * {@link Location} is retained.</p>
  */
 public final class ClassPortalService implements Listener {
+    static final long REQUIRED_DWELL_TICKS = 20L;
+    private static final long SELECTOR_OPEN_DELAY_TICKS = 2L;
     private static final long DEBOUNCE_MILLIS =
             Duration.ofSeconds(2).toMillis();
     private final Plugin plugin;
@@ -50,6 +54,7 @@ public final class ClassPortalService implements Listener {
     private final Map<UUID, Long> debounceUntil = new HashMap<>();
     private final Map<UUID, PendingSelection> pendingSelections =
             new HashMap<>();
+    private final Map<UUID, PortalDwell> portalDwells = new HashMap<>();
 
     public ClassPortalService(
             Plugin plugin,
@@ -92,6 +97,7 @@ public final class ClassPortalService implements Listener {
                                 portal.maximumZ())));
         Registration registration = new Registration(
                 checkedWorld, Map.copyOf(resolved));
+        cancelGameDwells(checkedGame);
         registrations.put(checkedGame, registration);
         Validation validation = validate(registration);
         if (!validation.worldLoaded()) {
@@ -111,6 +117,17 @@ public final class ClassPortalService implements Listener {
         registrations.remove(checked);
         pendingSelections.entrySet().removeIf(entry ->
                 entry.getValue().gameId().equals(checked));
+        cancelGameDwells(checked);
+    }
+
+    private void cancelGameDwells(UUID gameId) {
+        portalDwells.entrySet().removeIf(entry -> {
+            if (!entry.getValue().gameId().equals(gameId)) {
+                return false;
+            }
+            entry.getValue().cancel();
+            return true;
+        });
     }
 
     public boolean willHandlePortal(Location location) {
@@ -129,7 +146,7 @@ public final class ClassPortalService implements Listener {
                 != PlayerTeleportEvent.TeleportCause.NETHER_PORTAL) {
             return;
         }
-        if (enter(event.getPlayer(), event.getFrom())) {
+        if (observePortal(event.getPlayer(), event.getFrom())) {
             event.setCancelled(true);
         }
     }
@@ -139,17 +156,22 @@ public final class ClassPortalService implements Listener {
      * event when that dimension is disabled. Class portals are authored
      * interaction regions, so entering their portal blocks is authoritative.
      */
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(
+            priority = EventPriority.MONITOR,
+            ignoreCancelled = true)
     public void onMove(PlayerMoveEvent event) {
-        if (!event.hasChangedBlock()
-                || event.getTo().getBlock().getType()
-                != Material.NETHER_PORTAL) {
+        if (!event.hasChangedBlock()) {
             return;
         }
-        enter(event.getPlayer(), event.getTo());
+        if (event.getTo().getBlock().getType()
+                == Material.NETHER_PORTAL) {
+            observePortal(event.getPlayer(), event.getTo());
+            return;
+        }
+        cancelDwell(event.getPlayer().getUniqueId());
     }
 
-    private boolean enter(Player player, Location location) {
+    private boolean observePortal(Player player, Location location) {
         UUID gameId = gameResolver.apply(player.getUniqueId())
                 .filter(gameActive)
                 .orElse(null);
@@ -174,31 +196,90 @@ public final class ClassPortalService implements Listener {
         if (playerTeam.isEmpty()
                 || playerTeam.orElseThrow()
                 != configuredOwner.orElseThrow()) {
+            cancelDwell(player.getUniqueId());
             player.sendActionBar(Component.text(
                     "Only that team can use this class portal.",
                     NamedTextColor.RED));
             return true;
         }
+        if (awaitingSelection(player.getUniqueId())) {
+            cancelDwell(player.getUniqueId());
+            return true;
+        }
         long now = System.currentTimeMillis();
         if (debounceUntil.getOrDefault(
                 player.getUniqueId(), 0L) > now) {
+            cancelDwell(player.getUniqueId());
             return true;
         }
-        debounceUntil.put(
-                player.getUniqueId(), now + DEBOUNCE_MILLIS);
+        TeamId owner = configuredOwner.orElseThrow();
+        BlockBox portal = registration.portals().get(owner);
+        PortalDwell current = portalDwells.get(player.getUniqueId());
+        if (current == null
+                || !current.matches(gameId, owner, portal)) {
+            beginDwell(player.getUniqueId(), gameId, owner, portal);
+        }
+        return true;
+    }
+
+    private void beginDwell(
+            UUID playerId,
+            UUID gameId,
+            TeamId team,
+            BlockBox portal
+    ) {
+        cancelDwell(playerId);
+        PortalDwell dwell = new PortalDwell(gameId, team, portal);
+        portalDwells.put(playerId, dwell);
+        dwell.task(Bukkit.getScheduler().runTaskLater(
+                plugin,
+                () -> completeDwell(playerId, dwell),
+                REQUIRED_DWELL_TICKS));
+    }
+
+    private void completeDwell(UUID playerId, PortalDwell expected) {
+        if (portalDwells.get(playerId) != expected) {
+            return;
+        }
+        portalDwells.remove(playerId);
+        Player player = Bukkit.getPlayer(playerId);
+        if (player == null || !player.isOnline()) {
+            return;
+        }
+        Location current = player.getLocation();
+        if (!expected.portal().contains(current)
+                || current.getBlock().getType()
+                != Material.NETHER_PORTAL
+                || gameResolver.apply(playerId)
+                .filter(expected.gameId()::equals).isEmpty()
+                || !gameActive.test(expected.gameId())
+                || teamResolver.apply(expected.gameId(), playerId)
+                .filter(expected.team()::equals).isEmpty()) {
+            return;
+        }
+        Location exit = teamSpawn.apply(
+                expected.gameId(), expected.team());
+        if (!player.teleport(
+                exit, PlayerTeleportEvent.TeleportCause.PLUGIN)) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        debounceUntil.put(playerId, now + DEBOUNCE_MILLIS);
         pendingSelections.put(
-                player.getUniqueId(),
-                new PendingSelection(gameId, now + 30_000L));
-        player.teleport(
-                teamSpawn.apply(gameId, playerTeam.orElseThrow()),
-                PlayerTeleportEvent.TeleportCause.PLUGIN);
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            if (player.isOnline()
-                    && awaitingSelection(player.getUniqueId())) {
+                playerId,
+                new PendingSelection(expected.gameId(), now + 30_000L));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (player.isOnline() && awaitingSelection(playerId)) {
                 openSelector.accept(player);
             }
-        });
-        return true;
+        }, SELECTOR_OPEN_DELAY_TICKS);
+    }
+
+    private void cancelDwell(UUID playerId) {
+        PortalDwell removed = portalDwells.remove(playerId);
+        if (removed != null) {
+            removed.cancel();
+        }
     }
 
     public boolean awaitingSelection(UUID playerId) {
@@ -229,13 +310,25 @@ public final class ClassPortalService implements Listener {
                 && pendingSelections.remove(playerId) != null;
     }
 
+    public boolean cancelSelection(UUID playerId) {
+        UUID checked = Objects.requireNonNull(playerId, "playerId");
+        if (pendingSelections.remove(checked) == null) {
+            return false;
+        }
+        debounceUntil.remove(checked);
+        return true;
+    }
+
     public void clearPlayer(UUID playerId) {
         UUID checked = Objects.requireNonNull(playerId, "playerId");
+        cancelDwell(checked);
         debounceUntil.remove(checked);
         pendingSelections.remove(checked);
     }
 
     public void clear() {
+        portalDwells.values().forEach(PortalDwell::cancel);
+        portalDwells.clear();
         registrations.clear();
         debounceUntil.clear();
         pendingSelections.clear();
@@ -311,5 +404,54 @@ public final class ClassPortalService implements Listener {
             UUID gameId,
             long untilEpochMillis
     ) {
+    }
+
+    private static final class PortalDwell {
+        private final UUID gameId;
+        private final TeamId team;
+        private final BlockBox portal;
+        private BukkitTask task;
+
+        private PortalDwell(
+                UUID gameId,
+                TeamId team,
+                BlockBox portal
+        ) {
+            this.gameId = Objects.requireNonNull(gameId, "gameId");
+            this.team = Objects.requireNonNull(team, "team");
+            this.portal = Objects.requireNonNull(portal, "portal");
+        }
+
+        private boolean matches(
+                UUID expectedGame,
+                TeamId expectedTeam,
+                BlockBox expectedPortal
+        ) {
+            return gameId.equals(expectedGame)
+                    && team == expectedTeam
+                    && portal.equals(expectedPortal);
+        }
+
+        private UUID gameId() {
+            return gameId;
+        }
+
+        private TeamId team() {
+            return team;
+        }
+
+        private BlockBox portal() {
+            return portal;
+        }
+
+        private void task(BukkitTask task) {
+            this.task = Objects.requireNonNull(task, "task");
+        }
+
+        private void cancel() {
+            if (task != null) {
+                task.cancel();
+            }
+        }
     }
 }

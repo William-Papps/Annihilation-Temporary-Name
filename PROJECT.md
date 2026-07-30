@@ -205,8 +205,10 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   match-scoped boss director, boss-specific Legendary pools, team Boss Buff
   claims, and a generic temporary item stash now have separate production
   services. Team portals activate when a player enters their authored portal
-  blocks without depending on disabled vanilla Nether travel, and replace only
-  positively tagged starter items when a class is changed; earned gear,
+  blocks without depending on disabled vanilla Nether travel. They require a
+  continuous one-second dwell, exit the player before opening a stable class
+  selector, and allow a clean retry if the selector is closed without choosing.
+  Class changes replace only positively tagged starter items; earned gear,
   player state, and superior equipped armor remain untouched. Boss encounters
   support exactly The Wither, Celariel, and Firwen, one active encounter,
   Phase-4 activation, deterministic damage attribution, exact portal

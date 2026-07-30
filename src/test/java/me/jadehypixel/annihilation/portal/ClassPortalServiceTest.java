@@ -16,8 +16,10 @@ import org.mockbukkit.mockbukkit.world.WorldMock;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -25,7 +27,7 @@ class ClassPortalServiceTest {
     private ServerMock server;
     private WorldMock world;
     private AtomicBoolean matchActive;
-    private AtomicBoolean selectorOpened;
+    private AtomicInteger selectorOpenCount;
     private ClassPortalService service;
     private UUID gameId;
 
@@ -35,7 +37,7 @@ class ClassPortalServiceTest {
         PluginMock plugin = MockBukkit.createMockPlugin("AnnihilationPlugin");
         world = server.addSimpleWorld("arena");
         matchActive = new AtomicBoolean();
-        selectorOpened = new AtomicBoolean();
+        selectorOpenCount = new AtomicInteger();
         gameId = UUID.randomUUID();
         service = new ClassPortalService(
                 plugin,
@@ -45,7 +47,7 @@ class ClassPortalServiceTest {
                         Optional.of(TeamId.RED),
                 (ignoredGame, ignoredTeam) ->
                         world.getSpawnLocation(),
-                ignored -> selectorOpened.set(true));
+                ignored -> selectorOpenCount.incrementAndGet());
         world.getBlockAt(10, 65, 10)
                 .setType(Material.NETHER_PORTAL);
         service.register(
@@ -92,17 +94,88 @@ class ClassPortalServiceTest {
     }
 
     @Test
-    void enteringPortalBlockOpensSelectorWithoutVanillaTravel() {
+    void requiresOneSecondInPortalBeforeOpeningSelector() {
         Player player = server.addPlayer();
         Location from = new Location(world, 9.5D, 65.0D, 10.5D);
         Location to = new Location(world, 10.5D, 65.0D, 10.5D);
-        player.teleport(from);
+        player.teleport(to);
         matchActive.set(true);
 
         service.onMove(new PlayerMoveEvent(player, from, to));
-        server.getScheduler().performTicks(1L);
+        server.getScheduler().performTicks(
+                ClassPortalService.REQUIRED_DWELL_TICKS - 1L);
 
-        assertTrue(selectorOpened.get());
+        assertEquals(0, selectorOpenCount.get());
+        assertFalse(service.awaitingSelection(player.getUniqueId()));
+
+        server.getScheduler().performTicks(1L);
         assertTrue(service.awaitingSelection(player.getUniqueId()));
+        assertEquals(0, selectorOpenCount.get());
+
+        server.getScheduler().performTicks(2L);
+        assertEquals(1, selectorOpenCount.get());
+    }
+
+    @Test
+    void leavingPortalBeforeOneSecondCancelsActivation() {
+        Player player = server.addPlayer();
+        Location from = new Location(world, 9.5D, 65.0D, 10.5D);
+        Location portal = new Location(world, 10.5D, 65.0D, 10.5D);
+        Location outside = new Location(world, 9.5D, 65.0D, 10.5D);
+        player.teleport(portal);
+        matchActive.set(true);
+
+        service.onMove(new PlayerMoveEvent(player, from, portal));
+        server.getScheduler().performTicks(10L);
+        player.teleport(outside);
+        service.onMove(new PlayerMoveEvent(player, portal, outside));
+        server.getScheduler().performTicks(20L);
+
+        assertEquals(0, selectorOpenCount.get());
+        assertFalse(service.awaitingSelection(player.getUniqueId()));
+    }
+
+    @Test
+    void pendingSelectorCannotRetriggerPortalTeleport() {
+        Player player = server.addPlayer();
+        Location from = new Location(world, 9.5D, 65.0D, 10.5D);
+        Location portal = new Location(world, 10.5D, 65.0D, 10.5D);
+        player.teleport(portal);
+        matchActive.set(true);
+
+        service.onMove(new PlayerMoveEvent(player, from, portal));
+        server.getScheduler().performTicks(
+                ClassPortalService.REQUIRED_DWELL_TICKS + 2L);
+        assertEquals(1, selectorOpenCount.get());
+        assertTrue(service.awaitingSelection(player.getUniqueId()));
+
+        player.teleport(portal);
+        service.onMove(new PlayerMoveEvent(player, from, portal));
+        server.getScheduler().performTicks(
+                ClassPortalService.REQUIRED_DWELL_TICKS + 2L);
+
+        assertEquals(1, selectorOpenCount.get());
+    }
+
+    @Test
+    void closingSelectorCancelsPendingSelectionForRetry() {
+        Player player = server.addPlayer();
+        Location from = new Location(world, 9.5D, 65.0D, 10.5D);
+        Location portal = new Location(world, 10.5D, 65.0D, 10.5D);
+        player.teleport(portal);
+        matchActive.set(true);
+        service.onMove(new PlayerMoveEvent(player, from, portal));
+        server.getScheduler().performTicks(
+                ClassPortalService.REQUIRED_DWELL_TICKS + 2L);
+
+        assertTrue(service.cancelSelection(player.getUniqueId()));
+        assertFalse(service.awaitingSelection(player.getUniqueId()));
+
+        player.teleport(portal);
+        service.onMove(new PlayerMoveEvent(player, from, portal));
+        server.getScheduler().performTicks(
+                ClassPortalService.REQUIRED_DWELL_TICKS + 2L);
+
+        assertEquals(2, selectorOpenCount.get());
     }
 }
