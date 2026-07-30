@@ -682,6 +682,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                         .or(() -> classFramework.phases().current()));
         getLogger().info("Class framework initialized with "
                 + classFramework.registry().size() + " class entries.");
+        clearPluginScoreboardTeamEntries(
+                Bukkit.getScoreboardManager().getMainScoreboard());
         createPublicGameInstance();
         publicJoins = new PublicGameJoinService(
                 gameInstances, publicRoutingSettings);
@@ -1395,6 +1397,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         if (stashGui != null) {
             stashGui.close();
         }
+        clearPluginScoreboardTeamEntries(
+                Bukkit.getScoreboardManager().getMainScoreboard());
         endRoundToLobby(false);
         if (playerListVisibility != null) {
             playerListVisibility.close();
@@ -4914,18 +4918,15 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                                 + "Use /games and select Rejoin Game.",
                         NamedTextColor.GOLD));
             }
-        } else if (!isOnTeam(player, RED_TEAM)
-                && !isOnTeam(player, BLUE_TEAM)) {
+        } else {
+            // GameInstance ownership is authoritative. Bukkit's main
+            // scoreboard is persisted by the world and may still contain a
+            // team entry from a previous server process.
+            removeFromTeams(player);
             playerRoutes.transition(
                     playerId, PlayerRoute.mainLobby());
             teleport(player, lobbySpawn());
             giveLobbyItems(player);
-        } else if (publicGame != null) {
-            playerRoutes.transition(
-                    player.getUniqueId(),
-                    PlayerRoute.targeted(
-                            PlayerContext.ACTIVE_GAME,
-                            publicGame.id()));
         }
         gameInstances.findByPlayer(playerId)
                 .ifPresent(this::reconcileGameBars);
@@ -5335,6 +5336,22 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 team.removeEntry(player.getName());
             }
         }
+    }
+
+    static void clearPluginScoreboardTeamEntries(Scoreboard scoreboard) {
+        Objects.requireNonNull(scoreboard, "scoreboard");
+        scoreboard.getTeams().stream()
+                .filter(team -> isPluginScoreboardTeam(team.getName()))
+                .forEach(team -> List.copyOf(team.getEntries())
+                        .forEach(team::removeEntry));
+    }
+
+    private static boolean isPluginScoreboardTeam(String teamName) {
+        return teamName.equals(RED_TEAM)
+                || teamName.equals(BLUE_TEAM)
+                || teamName.equals(scoreboardTeamName(TeamId.YELLOW))
+                || teamName.equals(scoreboardTeamName(TeamId.GREEN))
+                || teamName.startsWith("anni_t_");
     }
 
     private boolean isOnTeam(Player player, String teamName) {

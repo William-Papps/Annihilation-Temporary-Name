@@ -68,8 +68,10 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   and one shared one-second task updates visible authoritative boss
   cooldowns. Viewer-specific TAB lists isolate the main lobby and every Hosted
   game while treating Public voting and the active Public arena as one player
-  group. The permanent configured public address is
-  `play.anniheaven.net` and no networking value is inferred. Phase 3 now opens
+  group. Restart cleanup removes persisted plugin scoreboard memberships, and
+  join routing no longer mistakes a stale Red/Blue presentation entry for
+  membership in the newly created Public game. The permanent configured public
+  address is `play.anniheaven.net` and no networking value is inferred. Phase 3 now opens
   exactly one next-game ballot while the active match continues. Ongoing-game
   entry uses explicit team/class staging, phase-aware cutoffs, one-use loadout
   admission, Public rank entry, and five-second spawn protection. Players may

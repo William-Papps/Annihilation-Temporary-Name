@@ -115,6 +115,13 @@ the same scope. Main lobby is isolated; Public voting and its active arena
 share one Public scope; every Hosted game has its own UUID scope. The service
 uses `listPlayer`/`unlistPlayer`, so it does not hide same-world entities.
 
+Paper persists the main scoreboard independently of process-local match state.
+Plugin-owned legacy and instance-projection team entries are therefore cleared
+at startup and shutdown. Join routing never treats a surviving Bukkit team
+entry as match membership: only a live `GameInstance` Hosted-lobby assignment
+or rejoin reservation can bypass the main-lobby transition. This preserves the
+instance registry as team authority after both clean and interrupted restarts.
+
 ## Hosted creation and staging boundary
 
 `HostedGameDraftService` owns one short-lived draft per host. Map and

@@ -601,8 +601,10 @@ These gaps may permit partial implementation, but prevent the affected mechanic 
   must consume this relation boundary rather than global scoreboard teams.
 - `/lobby` during a running game is intentionally rejoinable and retains
   instance membership plus one process-local, single-use snapshot. A server
-  restart still loses that reservation, and the official combat-log NPC
-  survival/death flow remains unimplemented.
+  restart still loses that reservation. Because no matching match authority
+  survives, restart also clears Bukkit's persisted plugin-team projections
+  instead of treating them as a valid team assignment. Any active combat-
+  logout NPC session is likewise process-local and is not recovered.
 - Class portals use the map definition's block-coordinate frame and retarget
   only the world name because runtime maps are unshifted clones of immutable
   templates. Arbitrary geometric translation of a pasted template is not
