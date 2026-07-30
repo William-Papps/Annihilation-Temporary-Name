@@ -15,7 +15,6 @@ import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.Ageable;
 import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -126,23 +125,20 @@ class FarmerBukkitTest {
     }
 
     @Test
-    void famineAppliesHungerTwentyThenStopsAtFiveFoodPoints() {
+    void famineRemovesNineFoodPointsEvenlyOverNineSeconds() {
         enemy.setFoodLevel(20);
 
         assertTrue(farmer.activateFamine(owner));
 
-        PotionEffect effect = enemy.getPotionEffect(PotionEffectType.HUNGER);
-        assertNotNull(effect);
-        assertEquals(19, effect.getAmplifier());
-        assertEquals(600, effect.getDuration());
         assertFalse(ally.hasPotionEffect(PotionEffectType.HUNGER));
         assertEquals(1, farmer.famineVictimCount());
 
-        FoodLevelChangeEvent drain = new FoodLevelChangeEvent(enemy, 3, null);
-        server.getPluginManager().callEvent(drain);
-        assertEquals(5, drain.getFoodLevel());
+        server.getScheduler().performTicks(20L);
+        assertEquals(19, enemy.getFoodLevel());
+        server.getScheduler().performTicks(159L);
+        assertEquals(12, enemy.getFoodLevel());
         server.getScheduler().performTicks(1L);
-        assertFalse(enemy.hasPotionEffect(PotionEffectType.HUNGER));
+        assertEquals(11, enemy.getFoodLevel());
         assertEquals(0, farmer.famineVictimCount());
         assertFalse(farmer.activateFamine(owner));
     }

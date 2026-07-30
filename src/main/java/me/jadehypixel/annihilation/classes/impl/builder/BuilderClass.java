@@ -11,7 +11,6 @@ import me.jadehypixel.annihilation.classes.item.ClassItemPolicy;
 import me.jadehypixel.annihilation.classes.item.ClassLoadout;
 import me.jadehypixel.annihilation.classes.item.CommonLoadoutFactory;
 import me.jadehypixel.annihilation.classes.item.InventoryPosition;
-import me.jadehypixel.annihilation.classes.item.ItemHand;
 import me.jadehypixel.annihilation.classes.item.LoadoutEntry;
 import me.jadehypixel.annihilation.classes.lifecycle.ClassPlayerContext;
 import me.jadehypixel.annihilation.classes.lifecycle.UnequipReason;
@@ -29,7 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 /** Builder resource packages, placement experience, and delaying fields. */
@@ -73,7 +71,8 @@ public final class BuilderClass implements
                             "Official Rising Radium 4.2.0 update",
                             "https://shotbow.net/forum/threads/annihilation-update-rising-radium-4-2-0.431767/")));
     private final ClassItemDefinition resourceDropDefinition = resourceDropDefinition();
-    private final ClassItemDefinition delayingBlockDefinition = delayingBlockDefinition();
+    private final ClassItemDefinition delayingBlockDefinition =
+            DelayingBlockFactory.definition();
     private final ClassLoadout loadout = createLoadout(resourceDropDefinition);
     private ClassEnvironment environment;
     private BuilderResourceDropAbility resourceDrop;
@@ -204,20 +203,4 @@ public final class BuilderClass implements
                 ClassItemPolicy.standardSoulbound());
     }
 
-    private static ClassItemDefinition delayingBlockDefinition() {
-        return new ClassItemDefinition(
-                DELAYING_BLOCK,
-                "minecraft:sea_lantern",
-                1,
-                "Delaying Block",
-                List.of("Enemies breaking blocks within 5 blocks receive Mining Fatigue II."),
-                Map.of(),
-                false,
-                Optional.empty(),
-                new ClassItemPolicy(
-                        false,
-                        true,
-                        false,
-                        Set.of(ItemHand.MAIN_HAND)));
-    }
 }

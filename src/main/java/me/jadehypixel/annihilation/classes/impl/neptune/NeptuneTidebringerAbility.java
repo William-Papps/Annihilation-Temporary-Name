@@ -35,6 +35,7 @@ import org.bukkit.event.player.PlayerRiptideEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -178,11 +179,31 @@ final class NeptuneTidebringerAbility implements Listener {
         trident.setPickupStatus(org.bukkit.entity.AbstractArrow.PickupStatus.DISALLOWED);
         trident.setLoyaltyLevel(settings.loyaltyLevel());
         CurseProjectile projectile = new CurseProjectile(
-                trident.getUniqueId(), player.getUniqueId());
+                trident.getUniqueId(),
+                player.getUniqueId(),
+                event.getItemStack().clone(),
+                environment.gameInstanceId(player.getLocation()));
+        event.setShouldConsume(true);
         projectiles.put(projectile.projectileId, projectile);
+        trident.setLoyaltyLevel(0);
+        trident.getPersistentDataContainer().set(
+                new NamespacedKey(environment.plugin(),
+                        "neptune_throw_owner"),
+                PersistentDataType.STRING,
+                player.getUniqueId().toString());
+        trident.getPersistentDataContainer().set(
+                new NamespacedKey(environment.plugin(),
+                        "neptune_throw_world"),
+                PersistentDataType.STRING,
+                player.getWorld().getName());
+        trident.getPersistentDataContainer().set(
+                new NamespacedKey(environment.plugin(),
+                        "neptune_throw_id"),
+                PersistentDataType.STRING,
+                projectile.throwId.toString());
         projectile.cleanup = environment.scheduler().runLater(
                 durationTicks(settings.projectileTrackingLifetime()),
-                () -> finishTracking(projectile));
+                () -> finishTracking(projectile, true));
         environment.cooldowns().start(cooldown, settings.tidebringerCooldown());
     }
 
@@ -212,7 +233,8 @@ final class NeptuneTidebringerAbility implements Listener {
                 applyCurse(owner, target);
             }
         }
-        environment.scheduler().runLater(1L, () -> finishTracking(projectile));
+        environment.scheduler().runLater(
+                1L, () -> finishTracking(projectile, true));
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -334,12 +356,22 @@ final class NeptuneTidebringerAbility implements Listener {
                 .forEach(this::clearCurse);
     }
 
-    private void finishTracking(CurseProjectile expected) {
+    private void finishTracking(
+            CurseProjectile expected,
+            boolean returnItem
+    ) {
         if (!projectiles.remove(expected.projectileId, expected)) {
             return;
         }
         if (expected.cleanup != null && !expected.cleanup.isCancelled()) {
             expected.cleanup.cancel();
+        }
+        Entity entity = Bukkit.getEntity(expected.projectileId);
+        if (entity != null && entity.isValid()) {
+            entity.remove();
+        }
+        if (returnItem) {
+            returnTidebringer(expected);
         }
     }
 
@@ -351,11 +383,32 @@ final class NeptuneTidebringerAbility implements Listener {
     }
 
     private void removeProjectile(CurseProjectile projectile) {
-        finishTracking(projectile);
-        Entity entity = Bukkit.getEntity(projectile.projectileId);
-        if (entity != null && entity.isValid()) {
-            entity.remove();
+        finishTracking(projectile, false);
+    }
+
+    private void returnTidebringer(CurseProjectile projectile) {
+        Player owner = Bukkit.getPlayer(projectile.ownerId);
+        if (owner == null || !owner.isOnline()
+                || !isNeptune(owner)) {
+            return;
         }
+        for (ItemStack item :
+                owner.getInventory().getStorageContents()) {
+            if (environment.itemTagger().is(
+                    item, tidebringerId)) {
+                return;
+            }
+        }
+        environment.itemReturns().returnItem(
+                owner.getUniqueId(),
+                projectile.item.clone(),
+                "neptune-trident:" + projectile.throwId,
+                projectile.gameInstanceId);
+        owner.playSound(
+                owner.getLocation(),
+                Sound.ITEM_TRIDENT_RETURN,
+                0.8F,
+                1.0F);
     }
 
     private boolean isNeptune(Player player) {
@@ -401,12 +454,25 @@ final class NeptuneTidebringerAbility implements Listener {
     private static final class CurseProjectile {
         private final UUID projectileId;
         private final UUID ownerId;
+        private final UUID throwId;
+        private final ItemStack item;
+        private final String gameInstanceId;
         private ScheduledTask cleanup;
         private boolean settled;
 
-        private CurseProjectile(UUID projectileId, UUID ownerId) {
+        private CurseProjectile(
+                UUID projectileId,
+                UUID ownerId,
+                ItemStack item,
+                String gameInstanceId
+        ) {
             this.projectileId = Objects.requireNonNull(projectileId, "projectileId");
             this.ownerId = Objects.requireNonNull(ownerId, "ownerId");
+            this.throwId = UUID.randomUUID();
+            this.item = Objects.requireNonNull(item, "item").clone();
+            this.gameInstanceId = Objects.requireNonNull(
+                    gameInstanceId,
+                    "gameInstanceId");
         }
     }
 

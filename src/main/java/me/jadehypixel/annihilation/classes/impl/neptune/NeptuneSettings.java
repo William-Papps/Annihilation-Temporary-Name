@@ -55,7 +55,7 @@ public record NeptuneSettings(
                 checked.integer("ground-freeze.cardinal-forward-blocks", 8, 1, 32),
                 checked.integer("ground-freeze.diagonal-forward-blocks", 6, 1, 32),
                 checked.integer("ground-freeze.backward-blocks", 2, 0, 32),
-                checked.integer("ground-freeze.half-width-blocks", 3, 0, 32),
+                checked.integer("ground-freeze.half-width-blocks", 2, 0, 32),
                 checked.seconds(
                         "tidebringer.cooldown-seconds",
                         Duration.ofSeconds(20),

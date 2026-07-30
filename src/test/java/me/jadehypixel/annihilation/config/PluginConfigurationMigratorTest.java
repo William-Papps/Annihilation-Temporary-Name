@@ -85,12 +85,12 @@ class PluginConfigurationMigratorTest {
 
         assertTrue(PluginConfigurationMigrator.migrate(configuration));
 
-        assertEquals(0.04D, configuration.getDouble(
-                "classes.scout.grapple.physics.vertical-difference-multiplier"));
-        assertEquals(0.0167D, configuration.getDouble(
-                "classes.scout.grapple.physics.distance-vertical-multiplier"));
         assertEquals(0.15D, configuration.getDouble(
-                "classes.scout.grapple.physics.vertical-boost"));
+                "classes.scout.grapple.physics.vertical-base-pull"));
+        assertEquals(0.12D, configuration.getDouble(
+                "classes.scout.grapple.physics.positive-height-scaling"));
+        assertEquals(0.16D, configuration.getDouble(
+                "classes.scout.grapple.physics.horizontal-distance-scaling"));
     }
 
     @Test
@@ -105,12 +105,13 @@ class PluginConfigurationMigratorTest {
 
         assertTrue(PluginConfigurationMigrator.migrate(configuration));
 
-        assertEquals(0.04D, configuration.getDouble(
-                "classes.scout.grapple.physics.vertical-difference-multiplier"));
-        assertEquals(0.025D, configuration.getDouble(
-                "classes.scout.grapple.physics.distance-vertical-multiplier"));
         assertEquals(0.15D, configuration.getDouble(
-                "classes.scout.grapple.physics.vertical-boost"));
+                "classes.scout.grapple.physics.vertical-base-pull"));
+        assertEquals(0.12D, configuration.getDouble(
+                "classes.scout.grapple.physics.positive-height-scaling"));
+        assertFalse(configuration.contains(
+                "classes.scout.grapple.physics.distance-vertical-multiplier",
+                true));
     }
 
     @Test
@@ -122,10 +123,10 @@ class PluginConfigurationMigratorTest {
 
         assertTrue(PluginConfigurationMigrator.migrate(configuration));
 
-        assertEquals(0.26D, configuration.getDouble(
-                "classes.scout.grapple.physics.horizontal-multiplier"));
-        assertEquals(0.06D, configuration.getDouble(
-                "classes.scout.grapple.physics.upward-difference-bonus-multiplier"));
+        assertEquals(0.25D, configuration.getDouble(
+                "classes.scout.grapple.physics.horizontal-base-pull"));
+        assertEquals(0.12D, configuration.getDouble(
+                "classes.scout.grapple.physics.positive-height-scaling"));
     }
 
     @Test
@@ -140,9 +141,9 @@ class PluginConfigurationMigratorTest {
         assertTrue(PluginConfigurationMigrator.migrate(configuration));
 
         assertEquals(0.24D, configuration.getDouble(
-                "classes.scout.grapple.physics.horizontal-multiplier"));
-        assertEquals(0.08D, configuration.getDouble(
-                "classes.scout.grapple.physics.upward-difference-bonus-multiplier"));
+                "classes.scout.grapple.physics.horizontal-base-pull"));
+        assertEquals(0.12D, configuration.getDouble(
+                "classes.scout.grapple.physics.positive-height-scaling"));
     }
 
     @Test
@@ -291,5 +292,49 @@ class PluginConfigurationMigratorTest {
         assertFalse(configuration.getBoolean("scoreboard.enabled"));
         assertEquals("play.custom.example", configuration.getString(
                 "server.display-address"));
+    }
+
+    @Test
+    void versionElevenMigratesLegacyScoutPhysicsToSeparateClamps() {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.set("config-version", 10);
+        configuration.set("public-games.spawn-protection-seconds", 5);
+        String prefix = "classes.scout.grapple.physics.";
+        configuration.set(prefix + "horizontal-multiplier", 0.26D);
+        configuration.set(prefix + "vertical-difference-multiplier", 0.04D);
+        configuration.set(prefix + "distance-vertical-multiplier", 0.0167D);
+        configuration.set(prefix + "vertical-boost", 0.15D);
+        configuration.set(prefix + "upward-difference-bonus-multiplier", 0.06D);
+        configuration.set(prefix + "momentum-multiplier", 0.5D);
+        configuration.set(prefix + "maximum-speed", 2.5D);
+
+        assertTrue(PluginConfigurationMigrator.migrate(configuration));
+
+        assertEquals(0.25D, configuration.getDouble(
+                prefix + "horizontal-base-pull"));
+        assertEquals(0.16D, configuration.getDouble(
+                prefix + "horizontal-distance-scaling"));
+        assertEquals(0.12D, configuration.getDouble(
+                prefix + "positive-height-scaling"));
+        assertEquals(2.0D, configuration.getDouble(
+                prefix + "maximum-horizontal-speed"));
+        assertEquals(1.5D, configuration.getDouble(
+                prefix + "maximum-upward-speed"));
+        assertEquals(0.6D, configuration.getDouble(
+                prefix + "maximum-downward-speed"));
+        assertEquals(4, configuration.getInt(
+                "public-games.spawn-protection-seconds"));
+        assertEquals(0.50D, configuration.getDouble(
+                "farming.extra-growth-chance"));
+        assertEquals(
+                java.util.List.of(
+                        "WHEAT",
+                        "CARROTS",
+                        "POTATOES",
+                        "BEETROOTS"),
+                configuration.getStringList("farming.accelerated-crops"));
+        assertFalse(configuration.contains(
+                prefix + "horizontal-multiplier", true));
+        assertFalse(configuration.contains(prefix + "maximum-speed", true));
     }
 }

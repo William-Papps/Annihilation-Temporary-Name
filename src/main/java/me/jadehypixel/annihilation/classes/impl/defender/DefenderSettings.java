@@ -12,7 +12,8 @@ public record DefenderSettings(
         int passivePeriodTicks,
         int regenerationDurationTicks,
         double alertSoundRadius,
-        int alertParticleCount
+        int alertParticleCount,
+        Duration alertPlacementCooldown
 ) {
     public DefenderSettings {
         if (!Double.isFinite(nexusRadius) || nexusRadius <= 0.0D) {
@@ -39,6 +40,11 @@ public record DefenderSettings(
         if (alertParticleCount <= 0) {
             throw new IllegalArgumentException("Alert particle count must be positive");
         }
+        if (alertPlacementCooldown.isNegative()
+                || alertPlacementCooldown.isZero()) {
+            throw new IllegalArgumentException(
+                    "Alert placement cooldown must be positive");
+        }
     }
 
     public static DefenderSettings from(ClassConfig config) {
@@ -54,6 +60,11 @@ public record DefenderSettings(
                 checked.integer("passive.period-ticks", 10, 1, 200),
                 checked.integer("passive.regeneration-duration-ticks", 30, 2, 400),
                 checked.decimal("alert.sound-radius", 16.0D, 1.0D, 128.0D),
-                checked.integer("alert.particle-count", 16, 1, 256));
+                checked.integer("alert.particle-count", 16, 1, 256),
+                checked.seconds(
+                        "alert.placement-cooldown-seconds",
+                        Duration.ofSeconds(3),
+                        Duration.ofMillis(50),
+                        Duration.ofMinutes(1)));
     }
 }

@@ -77,6 +77,19 @@ public final class RobinHoodClass implements AnnihilationClass {
     }
 
     @Override
+    public boolean ownsCooldown(
+            ClassItemId itemId,
+            String cooldownId,
+            java.util.UUID playerId
+    ) {
+        return AnnihilationClass.super.ownsCooldown(
+                itemId, cooldownId, playerId)
+                || itemId.equals(STEED)
+                && (cooldownId.equals("steed_death")
+                || cooldownId.equals("steed_remount"));
+    }
+
+    @Override
     public Collection<? extends Listener> listeners(ClassEnvironment supplied) {
         initialize(supplied);
         return List.of(steed, aerialAgility);

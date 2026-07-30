@@ -22,6 +22,8 @@ class DefenderSettingsTest {
         assertEquals(30, settings.regenerationDurationTicks());
         assertEquals(16.0D, settings.alertSoundRadius());
         assertEquals(16, settings.alertParticleCount());
+        assertEquals(Duration.ofSeconds(3),
+                settings.alertPlacementCooldown());
     }
 
     @Test

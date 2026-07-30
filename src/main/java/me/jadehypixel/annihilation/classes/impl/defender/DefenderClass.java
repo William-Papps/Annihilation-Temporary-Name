@@ -92,6 +92,18 @@ public final class DefenderClass implements AnnihilationClass {
     }
 
     @Override
+    public boolean ownsCooldown(
+            ClassItemId itemId,
+            String cooldownId,
+            UUID playerId
+    ) {
+        return AnnihilationClass.super.ownsCooldown(
+                itemId, cooldownId, playerId)
+                || itemId.equals(ALERT_ITEM)
+                && cooldownId.equals("alert_placement");
+    }
+
+    @Override
     public Map<String, String> legacyItemIdAliases() {
         return Map.of();
     }
@@ -115,6 +127,9 @@ public final class DefenderClass implements AnnihilationClass {
         Player player = Bukkit.getPlayer(context.playerId());
         if (player != null && passive != null) {
             passive.clear(player);
+        }
+        if (alerts != null) {
+            alerts.removeOwnedBy(context.playerId());
         }
     }
 

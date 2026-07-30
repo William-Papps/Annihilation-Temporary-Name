@@ -30,6 +30,7 @@ commands:
   kit:
     description: Choose a kit.
     usage: /kit [class]
+    aliases: [kits]
   shop:
     description: Open the kit shop.
     usage: /shop
@@ -58,9 +59,6 @@ commands:
   stats:
     description: Show category-separated player stats.
     usage: /stats [player] [public|hosted]
-  enchants:
-    description: View custom enchantments.
-    usage: /enchants
   prefs:
     description: Edit kit inventory preferences.
     usage: /prefs

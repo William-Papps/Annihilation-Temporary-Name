@@ -23,12 +23,12 @@ class LumberjackAxeRulesTest {
 
     @Test
     void mapsPublishedAxeTiersToArmorDamage() {
-        assertEquals(3, LumberjackAxeRules.armorDamage(Material.WOODEN_AXE, settings));
-        assertEquals(3, LumberjackAxeRules.armorDamage(Material.GOLDEN_AXE, settings));
-        assertEquals(6, LumberjackAxeRules.armorDamage(Material.STONE_AXE, settings));
-        assertEquals(9, LumberjackAxeRules.armorDamage(Material.IRON_AXE, settings));
-        assertEquals(12, LumberjackAxeRules.armorDamage(Material.DIAMOND_AXE, settings));
-        assertEquals(12, LumberjackAxeRules.armorDamage(Material.NETHERITE_AXE, settings));
+        assertEquals(2, LumberjackAxeRules.armorDamage(Material.WOODEN_AXE, settings));
+        assertEquals(2, LumberjackAxeRules.armorDamage(Material.GOLDEN_AXE, settings));
+        assertEquals(3, LumberjackAxeRules.armorDamage(Material.STONE_AXE, settings));
+        assertEquals(5, LumberjackAxeRules.armorDamage(Material.IRON_AXE, settings));
+        assertEquals(6, LumberjackAxeRules.armorDamage(Material.DIAMOND_AXE, settings));
+        assertEquals(6, LumberjackAxeRules.armorDamage(Material.NETHERITE_AXE, settings));
     }
 
     @Test

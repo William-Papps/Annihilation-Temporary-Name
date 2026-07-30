@@ -159,7 +159,7 @@ class LumberjackBukkitTest {
 
         server.getPluginManager().callEvent(damage(lumberjackPlayer, enemy, 5.0D));
         for (ItemStack piece : enemy.getInventory().getArmorContents()) {
-            assertEquals(6, ((Damageable) piece.getItemMeta()).getDamage());
+            assertEquals(3, ((Damageable) piece.getItemMeta()).getDamage());
         }
 
         server.getPluginManager().callEvent(damage(lumberjackPlayer, ally, 5.0D));

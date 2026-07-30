@@ -71,6 +71,24 @@ class HeldClassItemDisplayTest {
         assertEquals("19s", plain(status));
     }
 
+    @Test
+    void displaysTenthsBelowOneSecond() {
+        Optional<Component> status = HeldClassItemDisplay.status(
+                GRAPPLE,
+                Map.of("grapple", Duration.ofMillis(420)));
+
+        assertEquals("0.5s", plain(status));
+    }
+
+    @Test
+    void doesNotBorrowAnotherAbilityItemsCooldown() {
+        Optional<Component> status = HeldClassItemDisplay.status(
+                GRAPPLE,
+                Map.of("dash", Duration.ofSeconds(8)));
+
+        assertEquals("Ready", plain(status));
+    }
+
     private static String plain(Optional<Component> component) {
         return PlainTextComponentSerializer.plainText().serialize(component.orElseThrow());
     }

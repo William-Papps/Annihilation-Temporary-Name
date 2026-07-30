@@ -3,6 +3,8 @@ package me.jadehypixel.annihilation.classes.impl.defender;
 import me.jadehypixel.annihilation.classes.ClassEnvironment;
 import me.jadehypixel.annihilation.classes.OfficialClassIds;
 import me.jadehypixel.annihilation.classes.item.ClassItemId;
+import me.jadehypixel.annihilation.classes.cooldown.CooldownKey;
+import me.jadehypixel.annihilation.classes.cooldown.CooldownScope;
 import me.jadehypixel.annihilation.team.TeamId;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -41,6 +43,7 @@ final class DefenderAlertAbility implements Listener {
     private final DefenderSettings settings;
     private final ClassItemId alertController;
     private final Map<UUID, AlertTrap> alerts = new HashMap<>();
+    private final Map<UUID, UUID> alertByOwner = new HashMap<>();
 
     DefenderAlertAbility(
             ClassEnvironment environment,
@@ -71,7 +74,19 @@ final class DefenderAlertAbility implements Listener {
                     "Join a team before placing an Alert Item.", NamedTextColor.RED));
             return;
         }
+        CooldownKey cooldown = placementCooldown(
+                player.getUniqueId());
+        if (!environment.cooldowns().isReady(cooldown)) {
+            environment.cooldownDisplay().show(
+                    player,
+                    "Alert",
+                    environment.cooldowns().remaining(cooldown));
+            return;
+        }
+        removeOwnedBy(player.getUniqueId());
         place(player, team);
+        environment.cooldowns().start(
+                cooldown, settings.alertPlacementCooldown());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -84,14 +99,21 @@ final class DefenderAlertAbility implements Listener {
         if (!(event.getEntity() instanceof Player player)) {
             return;
         }
-        TeamId playerTeam = environment.teams().teamOf(player.getUniqueId()).orElse(null);
-        if (playerTeam == null || playerTeam == trap.ownerTeam()) {
+        if (!environment.teams().areEnemies(
+                trap.ownerId(), player.getUniqueId())) {
             return;
         }
         Location alertLocation = event.getItem().getLocation().clone();
-        // Alert prismarine is a world trap, never a collectible item.
+        removeTrap(trap);
         soundAllies(trap, alertLocation);
         showAlarmParticles(alertLocation);
+        Player owner = environment.plugin().getServer()
+                .getPlayer(trap.ownerId());
+        if (owner != null && owner.isOnline()) {
+            owner.sendActionBar(Component.text(
+                    "Your Alert was triggered!",
+                    NamedTextColor.RED));
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -130,6 +152,7 @@ final class DefenderAlertAbility implements Listener {
             }
         }
         alerts.clear();
+        alertByOwner.clear();
     }
 
     int alertCount() {
@@ -153,14 +176,37 @@ final class DefenderAlertAbility implements Listener {
         }
         alerts.put(dropped.getUniqueId(), new AlertTrap(
                 player.getUniqueId(), team, dropped.getUniqueId()));
-
-        ItemStack controller = player.getInventory().getItemInMainHand();
-        if (controller.getAmount() <= 1) {
-            player.getInventory().setItemInMainHand(null);
-        } else {
-            controller.setAmount(controller.getAmount() - 1);
-        }
+        alertByOwner.put(
+                player.getUniqueId(), dropped.getUniqueId());
         player.sendActionBar(Component.text("Alert Item placed.", NamedTextColor.AQUA));
+    }
+
+    void removeOwnedBy(UUID ownerId) {
+        UUID entityId = alertByOwner.get(ownerId);
+        AlertTrap trap = entityId == null
+                ? null : alerts.get(entityId);
+        if (trap != null) {
+            removeTrap(trap);
+        }
+    }
+
+    private void removeTrap(AlertTrap trap) {
+        if (!alerts.remove(trap.entityId(), trap)) {
+            return;
+        }
+        alertByOwner.remove(trap.ownerId(), trap.entityId());
+        Item item = findItem(trap.entityId());
+        if (item != null) {
+            item.remove();
+        }
+    }
+
+    private static CooldownKey placementCooldown(UUID ownerId) {
+        return new CooldownKey(
+                OfficialClassIds.DEFENDER,
+                "alert_placement",
+                CooldownScope.PLAYER,
+                ownerId.toString());
     }
 
     private void soundAllies(AlertTrap trap, Location alertLocation) {

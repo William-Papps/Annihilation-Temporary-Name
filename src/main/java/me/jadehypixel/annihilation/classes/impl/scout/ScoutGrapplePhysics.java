@@ -19,24 +19,42 @@ final class ScoutGrapplePhysics {
     ) {
         Vector pull = Objects.requireNonNull(hookPosition, "hookPosition").clone()
                 .subtract(Objects.requireNonNull(playerPosition, "playerPosition"));
-        double distance = pull.length();
         ScoutPhysicsSettings checked = Objects.requireNonNull(settings, "settings");
-        double upwardDifference = Math.max(0.0D, pull.getY());
+        double horizontalDistance = Math.hypot(pull.getX(), pull.getZ());
+        double horizontalStrength = horizontalDistance <= 1.0E-12D
+                ? 0.0D
+                : checked.horizontalBasePull()
+                + horizontalDistance * checked.horizontalDistanceScaling();
+        double horizontalScale = horizontalDistance <= 1.0E-12D
+                ? 0.0D : horizontalStrength / horizontalDistance;
+        double vertical = checked.verticalBasePull()
+                + (pull.getY() >= 0.0D
+                ? pull.getY() * checked.positiveHeightScaling()
+                : pull.getY() * checked.negativeHeightScaling());
         Vector launch = new Vector(
-                pull.getX() * checked.horizontalMultiplier(),
-                pull.getY() * checked.verticalDifferenceMultiplier()
-                        + upwardDifference * checked.upwardDifferenceBonusMultiplier()
-                        + distance * checked.distanceVerticalMultiplier()
-                        + checked.verticalBoost(),
-                pull.getZ() * checked.horizontalMultiplier());
+                pull.getX() * horizontalScale,
+                vertical,
+                pull.getZ() * horizontalScale);
         Vector momentum = Objects.requireNonNull(currentVelocity, "currentVelocity").clone()
                 .multiply(checked.momentumMultiplier());
         preventOpposingHorizontalMomentum(pull, momentum);
         launch.add(momentum);
-        if (launch.lengthSquared() > checked.maximumSpeed() * checked.maximumSpeed()) {
-            launch.normalize().multiply(checked.maximumSpeed());
-        }
+        clampHorizontal(launch, checked.maximumHorizontalSpeed());
+        launch.setY(Math.max(
+                -checked.maximumDownwardSpeed(),
+                Math.min(checked.maximumUpwardSpeed(), launch.getY())));
         return launch;
+    }
+
+    private static void clampHorizontal(Vector launch, double maximum) {
+        double horizontalSquared = launch.getX() * launch.getX()
+                + launch.getZ() * launch.getZ();
+        if (horizontalSquared <= maximum * maximum) {
+            return;
+        }
+        double scale = maximum / Math.sqrt(horizontalSquared);
+        launch.setX(launch.getX() * scale);
+        launch.setZ(launch.getZ() * scale);
     }
 
     private static void preventOpposingHorizontalMomentum(Vector pull, Vector momentum) {

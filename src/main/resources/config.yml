@@ -1,4 +1,4 @@
-config-version: 10
+config-version: 11
 
 # Public presentation only. This is never inferred from server.properties,
 # backend bind addresses, local IPs, tunnels, or proxy configuration.
@@ -29,8 +29,12 @@ public-games:
   allow-late-joining: true
   ordinary-latest-join-phase: 2
   privileged-latest-join-phase: 3
-  spawn-protection-seconds: 5
+  spawn-protection-seconds: 4
   abandonment-grace-seconds: 30
+
+farming:
+  extra-growth-chance: 0.50
+  accelerated-crops: [WHEAT, CARROTS, POTATOES, BEETROOTS]
 
 # Hosted-game creation, instance-owned pregame rules, and lifecycle limits.
 hosted-games:
@@ -79,10 +83,10 @@ classes:
       duration-seconds: 15
       cooldown-seconds: 45
       armor-damage:
-        wood-gold: 3
-        stone: 6
-        iron: 9
-        diamond-netherite: 12
+        wood-gold: 2
+        stone: 3
+        iron: 5
+        diamond-netherite: 6
   pyro:
     # Current Wiki revision oldid=100993. See ClassResearch.md for the older localized conflict.
     melee:
@@ -140,13 +144,13 @@ classes:
       cone-degrees: 120.0
     hold:
       maximum-armor-points: 20.0
-      minimum-seconds: 2
-      maximum-seconds: 5
+      minimum-seconds: 3
+      maximum-seconds: 6
       victim-immunity-seconds: 15
       immunity-particle-period-ticks: 10
     area:
       radius: 5.0
-      slowness-seconds: 5
+      slowness-seconds: 6
     cooldown-seconds: 30
   swapper:
     # Current Wiki revision oldid=101020 and official 5.0.0 safety rules.
@@ -168,6 +172,7 @@ classes:
   scorpio:
     # Current Wiki revision oldid=76867 plus official 1.6.3, Nexus Update,
     # consolidated update changelog, and Obvious Osmium 2.16.0 notes.
+    projectile-speed-multiplier: 0.5
     hook:
       lifetime-seconds: 3
       cooldown-seconds: 3
@@ -273,6 +278,7 @@ classes:
       # One-block Note Block volume naturally reaches roughly 16 blocks.
       sound-radius: 16.0
       particle-count: 16
+      placement-cooldown-seconds: 3
   enchanter:
     # Current Wiki revision oldid=100960. The resource multipliers, radius,
     # timings, enchant chance, and 7-HP threshold are official.
@@ -305,8 +311,8 @@ classes:
       saturation: 4.0
     famine:
       cooldown-seconds: 90
-      duration-seconds: 30
-      minimum-food-points: 5
+      duration-seconds: 9
+      food-points: 9
     food:
       bonus-chance: 0.30
       healing: 2.0
@@ -352,14 +358,13 @@ classes:
       duration-seconds: 8
       mining-fatigue-amplifier: 1
       engineer-mining-fatigue-amplifier: 0
-      friendly-spacing-blocks: 8.0
-      enemy-spacing-blocks: 3.0
+      minimum-spacing-blocks: 7.0
   neptune:
     ground-freeze:
       cardinal-forward-blocks: 8
       diagonal-forward-blocks: 6
       backward-blocks: 2
-      half-width-blocks: 3
+      half-width-blocks: 2
       # Current official sources do not publish the ice lifetime. Three seconds
       # is the last recorded live behavior and remains configurable.
       block-lifetime-seconds: 3
@@ -507,7 +512,7 @@ classes:
       # Safety cleanup for missed projectiles; official sources do not publish a value.
       projectile-lifetime-seconds: 10
       projectiles-per-volley: 3
-      damage: 1.0
+      damage: 2.0
       # Projectile presentation and knockback magnitudes are not officially published.
       velocity: 1.6
       spread-degrees: 5.0
@@ -516,9 +521,6 @@ classes:
       vertical-knockback: 0.18
       magic-slowness-seconds: 3
       magic-poison-seconds: 2
-    ascension:
-      toggle-lock-seconds: 5
-      jump-boost-level: 2
   hunter:
     # Current Wiki revision oldid=79696, the Nexus/1.12 updates, and the official
     # Tender Titanium 2.13.0 Flurry introduction.
@@ -619,9 +621,9 @@ classes:
       # Official sources specify an animated, pursuing clone but omit its search
       # radius and movement rate. These presentation values are configurable.
       clone-target-range-blocks: 16.0
-      clone-movement-per-tick: 0.30
+      clone-movement-per-tick: 0.15
       clone-punch-range-blocks: 2.5
-      clone-pulse-ticks: 2
+      clone-pulse-ticks: 20
   wizard:
     # Spell mechanics use the current official Wiki plus the official 3.1.0 and 3.2.0 updates.
     # Cooldowns below are the requested local 45-second spell / 25-second kit override.
@@ -734,13 +736,15 @@ classes:
       durability-loss-chance: 0.25
       # Owner-calibrated profile. Shotbow publishes stronger high/distant pulls, not constants.
       physics:
-        horizontal-multiplier: 0.26
-        vertical-difference-multiplier: 0.04
-        upward-difference-bonus-multiplier: 0.06
-        distance-vertical-multiplier: 0.0167
-        vertical-boost: 0.15
+        horizontal-base-pull: 0.25
+        horizontal-distance-scaling: 0.16
+        vertical-base-pull: 0.15
+        positive-height-scaling: 0.12
+        negative-height-scaling: 0.05
         momentum-multiplier: 0.5
-        maximum-speed: 2.5
+        maximum-horizontal-speed: 2.0
+        maximum-upward-speed: 1.5
+        maximum-downward-speed: 0.6
   alchemist:
     # Current Wiki Tome table and official Nexus/2020 enhanced-potion balance values.
     tome:

@@ -11,7 +11,7 @@ public record FarmerSettings(
         float feastSaturation,
         Duration famineCooldown,
         Duration famineDuration,
-        int famineMinimumFood,
+        int famineFoodPoints,
         double foodBonusChance,
         double foodHealing,
         float foodSaturation,
@@ -32,8 +32,8 @@ public record FarmerSettings(
                 || !Float.isFinite(foodSaturation) || foodSaturation < 0.0F) {
             throw new IllegalArgumentException("Saturation values must be finite and non-negative");
         }
-        if (famineMinimumFood < 0 || famineMinimumFood > 20) {
-            throw new IllegalArgumentException("Famine minimum food must be between 0 and 20");
+        if (famineFoodPoints <= 0 || famineFoodPoints > 20) {
+            throw new IllegalArgumentException("Famine food points must be between 1 and 20");
         }
         if (!Double.isFinite(foodHealing) || foodHealing < 0.0D) {
             throw new IllegalArgumentException("Food healing must be finite and non-negative");
@@ -61,10 +61,10 @@ public record FarmerSettings(
                         Duration.ofMinutes(30)),
                 checked.seconds(
                         "famine.duration-seconds",
-                        Duration.ofSeconds(30),
+                        Duration.ofSeconds(9),
                         Duration.ofMillis(50),
                         Duration.ofMinutes(10)),
-                checked.integer("famine.minimum-food-points", 5, 0, 20),
+                checked.integer("famine.food-points", 9, 1, 20),
                 checked.probability("food.bonus-chance", 0.30D),
                 checked.decimal("food.healing", 2.0D, 0.0D, 2048.0D),
                 (float) checked.decimal("food.saturation", 2.0D, 0.0D, 20.0D),

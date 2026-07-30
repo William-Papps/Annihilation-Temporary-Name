@@ -231,10 +231,17 @@ final class RobinHoodSteedAbility implements Listener {
         Horse horse = owner.getWorld().spawn(owner.getLocation(), Horse.class, spawned -> {
             setAttribute(spawned, Attribute.MAX_HEALTH, settings.steedMaximumHealth());
             setAttribute(spawned, Attribute.MOVEMENT_SPEED, settings.steedMovementSpeed());
+            setAttributeIfPresent(spawned, Attribute.ARMOR, 0.0D);
             spawned.setJumpStrength(settings.steedJumpStrength());
+            spawned.setAdult();
+            spawned.setAgeLock(true);
+            spawned.setAI(true);
+            spawned.setAware(true);
+            spawned.setDomestication(spawned.getMaxDomestication());
             spawned.setTamed(true);
             spawned.setOwner(owner);
             spawned.setPersistent(true);
+            spawned.getInventory().setArmor(null);
             spawned.getInventory().setSaddle(new ItemStack(Material.SADDLE));
         });
         horse.setHealth(RobinHoodRules.retainedHealth(
@@ -321,6 +328,17 @@ final class RobinHoodSteedAbility implements Listener {
             throw new IllegalStateException("Horse is missing attribute " + attribute);
         }
         instance.setBaseValue(value);
+    }
+
+    private static void setAttributeIfPresent(
+            Horse horse,
+            Attribute attribute,
+            double value
+    ) {
+        AttributeInstance instance = horse.getAttribute(attribute);
+        if (instance != null) {
+            instance.setBaseValue(value);
+        }
     }
 
     private static CooldownKey deathCooldown(UUID ownerId) {

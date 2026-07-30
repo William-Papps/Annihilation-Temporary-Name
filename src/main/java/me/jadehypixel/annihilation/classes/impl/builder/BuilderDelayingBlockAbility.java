@@ -97,19 +97,27 @@ final class BuilderDelayingBlockAbility implements Listener {
             return;
         }
         Location location = event.getBlockPlaced().getLocation();
-        Optional<DelayingBlock> conflict = nearestPlacementConflict(location, team);
+        Optional<DelayingBlock> conflict =
+                nearestPlacementConflict(location);
         if (conflict.isPresent()) {
             event.setCancelled(true);
             player.sendActionBar(Component.text(
                     "Too close to another Delaying Block.", NamedTextColor.RED));
             showRadius(player, conflict.orElseThrow().location(), 1.0D);
+            player.playSound(
+                    player.getLocation(),
+                    Sound.BLOCK_NOTE_BLOCK_BASS,
+                    0.8F,
+                    0.7F);
             return;
         }
         DelayingBlock block = new DelayingBlock(
+                UUID.randomUUID(),
                 BlockPosition.from(location),
                 location.clone(),
                 player.getUniqueId(),
                 team,
+                environment.gameInstanceId(location),
                 event.getBlockReplacedState().getBlockData().clone());
         blocks.put(block.position(), block);
     }
@@ -155,7 +163,6 @@ final class BuilderDelayingBlockAbility implements Listener {
         }
         event.setCancelled(true);
         if (enemy) {
-            applyDelay(breaker, block.location());
             remove(block, ReturnMode.DROP);
         } else {
             remove(block, ReturnMode.OWNER);
@@ -174,7 +181,9 @@ final class BuilderDelayingBlockAbility implements Listener {
         field.ifPresent(block -> applyDelay(breaker, block.location()));
     }
 
-    private Optional<DelayingBlock> nearestPlacementConflict(Location location, TeamId team) {
+    private Optional<DelayingBlock> nearestPlacementConflict(
+            Location location
+    ) {
         DelayingBlock closest = null;
         double closestDistance = Double.POSITIVE_INFINITY;
         for (DelayingBlock block : blocks.values()) {
@@ -182,9 +191,7 @@ final class BuilderDelayingBlockAbility implements Listener {
                 continue;
             }
             double distance = location.distanceSquared(block.location());
-            double spacing = block.team() == team
-                    ? settings.friendlyPlacementDistance()
-                    : settings.enemyPlacementDistance();
+            double spacing = settings.placementDistance();
             if (distance <= spacing * spacing && distance < closestDistance) {
                 closest = block;
                 closestDistance = distance;
@@ -271,13 +278,11 @@ final class BuilderDelayingBlockAbility implements Listener {
             worldBlock.getWorld().dropItemNaturally(block.location().add(0.5D, 0.5D, 0.5D), item);
             return;
         }
-        Player owner = environment.plugin().getServer().getPlayer(block.ownerId());
-        if (owner == null) {
-            worldBlock.getWorld().dropItemNaturally(block.location().add(0.5D, 0.5D, 0.5D), item);
-            return;
-        }
-        owner.getInventory().addItem(item).values().forEach(leftover ->
-                owner.getWorld().dropItemNaturally(owner.getLocation(), leftover));
+        environment.itemReturns().returnItem(
+                block.ownerId(),
+                item,
+                "delaying-block:" + block.placedBlockId(),
+                block.gameInstanceId());
     }
 
     private static boolean sameWorld(Location first, Location second) {
@@ -295,17 +300,22 @@ final class BuilderDelayingBlockAbility implements Listener {
     }
 
     private record DelayingBlock(
+            UUID placedBlockId,
             BlockPosition position,
             Location location,
             UUID ownerId,
             TeamId team,
+            String gameInstanceId,
             BlockData originalData
     ) {
         private DelayingBlock {
+            Objects.requireNonNull(placedBlockId, "placedBlockId");
             Objects.requireNonNull(position, "position");
             location = Objects.requireNonNull(location, "location").clone();
             Objects.requireNonNull(ownerId, "ownerId");
             Objects.requireNonNull(team, "team");
+            gameInstanceId = Objects.requireNonNull(
+                    gameInstanceId, "gameInstanceId");
             originalData = Objects.requireNonNull(originalData, "originalData").clone();
         }
     }

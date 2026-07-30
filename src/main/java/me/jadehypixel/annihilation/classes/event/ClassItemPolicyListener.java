@@ -7,6 +7,10 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.inventory.ItemStack;
 
@@ -27,13 +31,56 @@ public final class ClassItemPolicyListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerDropItem(PlayerDropItemEvent event) {
         if (isSoulbound(event.getItemDrop().getItemStack())) {
-            event.getItemDrop().remove();
+            event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlayerDeath(PlayerDeathEvent event) {
         event.getDrops().removeIf(this::isSoulbound);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent event) {
+        int topSize = event.getView().getTopInventory().getSize();
+        boolean container = event.getView().getTopInventory().getType()
+                != InventoryType.CRAFTING
+                && event.getView().getTopInventory().getType()
+                != InventoryType.PLAYER;
+        if (!container) {
+            return;
+        }
+        if (event.getRawSlot() < topSize
+                && (isSoulbound(event.getCursor())
+                || event.getHotbarButton() >= 0
+                && isSoulbound(event.getWhoClicked().getInventory()
+                .getItem(event.getHotbarButton())))) {
+            event.setCancelled(true);
+            return;
+        }
+        if (event.isShiftClick()
+                && event.getRawSlot() >= topSize
+                && isSoulbound(event.getCurrentItem())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInventoryDrag(InventoryDragEvent event) {
+        int topSize = event.getView().getTopInventory().getSize();
+        boolean intoTop = event.getRawSlots().stream()
+                .anyMatch(slot -> slot < topSize);
+        if (intoTop && isSoulbound(event.getOldCursor())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPrepareCraft(PrepareItemCraftEvent event) {
+        if (java.util.Arrays.stream(event.getInventory().getMatrix())
+                .anyMatch(this::isSoulbound)) {
+            event.getInventory().setResult(null);
+        }
     }
 
     private boolean isSoulbound(ItemStack item) {

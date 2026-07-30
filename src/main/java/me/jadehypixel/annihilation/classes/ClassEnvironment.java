@@ -6,6 +6,7 @@ import me.jadehypixel.annihilation.classes.cooldown.CooldownService;
 import me.jadehypixel.annihilation.classes.event.ActiveClassGuard;
 import me.jadehypixel.annihilation.classes.item.ClassItemFactory;
 import me.jadehypixel.annihilation.classes.item.ClassItemTagger;
+import me.jadehypixel.annihilation.classes.item.ClassItemReturnService;
 import me.jadehypixel.annihilation.classes.menu.ClassMenuService;
 import me.jadehypixel.annihilation.classes.random.ChanceRoller;
 import me.jadehypixel.annihilation.classes.scheduler.ClassScheduler;
@@ -28,6 +29,7 @@ import me.jadehypixel.annihilation.progression.AnnihilationXpService;
 import me.jadehypixel.annihilation.region.RegionService;
 import me.jadehypixel.annihilation.team.TeamService;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.Location;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -53,6 +55,10 @@ public interface ClassEnvironment {
     ClassItemTagger itemTagger();
 
     ClassItemFactory itemFactory();
+
+    ClassItemReturnService itemReturns();
+
+    String gameInstanceId(Location location);
 
     ClassMenuService menus();
 

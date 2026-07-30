@@ -1,5 +1,48 @@
 # Architecture
 
+## Unified map-action policy
+
+`MapActionRegionPolicy` is the authoritative decision layer for placement,
+breaking, class abilities, and water flow. It evaluates the active
+`GameMapDefinition` rather than a world-origin radius and returns a typed
+decision with the denial reason. The definition exposes global protection,
+team protection, Nexus ownership, playable bounds, and intentional voids.
+Runtime clone coordinates remain relative to their own map definition.
+
+`/anni debug region here` consumes the same policy and prints instance/world,
+map/team, absolute and relative block coordinates, region membership, and the
+place/break/ability decisions. Debug output therefore explains the production
+decision instead of reproducing it with separate geometry.
+
+## Per-instance class state and held-item presentation
+
+Class choice is keyed by `GameInstance` and player UUID. Civilian is assigned
+when a player first enters a game; a voting choice is promoted into the
+resulting match, same-game re-entry restores that choice, and leaving for a
+different instance cannot carry it across. Class portals write through this
+boundary.
+
+`HeldClassItemDisplay` is a single one-tick action-bar presenter. It requires a
+running game, active participant, team, arena world, current class, and a
+tagged ability item whose policy enables status. `AnnihilationClass`
+`ownsCooldown` maps non-identical item/cooldown identifiers without a central
+class switch. The presenter clears stale output on lifecycle and world
+transitions.
+
+## Placed objects, item returns, and crop growth
+
+`DelayingBlockFactory` is the canonical Builder/shop item definition.
+`ClassItemReturnService` returns friendly recalled objects to inventory or the
+existing per-player stash. Placed Delaying Blocks carry stable placement,
+owner, team, original-block-data, and real `GameInstance` identity, so another
+runtime clone cannot trigger, space, return, or clean them.
+
+`ClassEnvironment.gameInstanceId` supplies that same identity to class-owned
+entities and items such as Neptune's Tidebringer. `CropGrowthSettings` owns the
+arena crop allowlist and configurable extra-growth chance. Crop growth is
+advanced one age on the next server tick only after an accepted natural growth
+event, avoiding recursive event delivery.
+
 ## Game-instance boundary
 
 `game.instance` is the match-domain foundation for the multi-game migration.
@@ -960,7 +1003,7 @@ Tank separates held defense from active movement. `TankDefensiveStanceAbility` o
 
 Sniper keeps conversion state on the Bow rather than in a player-mode map. `SniperBowAbility` marks ordinary non-boss Bows as Compound Bows with namespaced mode data, so enchanting, inventory movement, dropping, and handoff retain the selected Normal/Sniper state without a central item switch. Full-draw Sniper shots preserve native arrow consumption, deterministically apply the published durability table, suppress the later one-point vanilla wear, remove gravity, and compensate Paper's velocity-based arrow damage while multiplying speed. One shared monitor owns the published 113-block projectile limit instead of scheduling a task per Arrow. `SniperRules` contains full-draw, durability, damage, and recoil calculations; official values and the provisional recoil angle are isolated in `SniperSettings`.
 
-Ninja separates its four mechanics by lifetime and platform boundary. `NinjaShurikenAbility` owns three-projectile physical/magic volleys, per-consumed-item return tasks, fixed attributed true damage, magic-effect duration stacking, and projectile cleanup; its launcher is injectable because the Paper and test environments represent spawned Snowballs differently. `NinjaSmokeBombAbility` keeps already-thrown fuse state and active smoke fields independent of the caster's later selected class, repeatedly derives ally/enemy recipients from `TeamService`, and never shortens a longer Speed II effect. `NinjaAscensionAbility` owns a refreshable infinite Jump Boost II effect and strips only its best-effort matching potion chain on exit. `NinjaSilentStepsAbility` records and restores the native silent flag; Paper exposes no footstep-sound packet filter, so that adapter and its broader effect are isolated for later replacement. Published and provisional constants remain distinguishable in `NinjaSettings`, while reserve-item, spread, knockback, and stacking calculations are pure `NinjaRules` functions.
+Ninja separates its three retained mechanics by lifetime and platform boundary. `NinjaShurikenAbility` owns three-projectile physical/magic volleys, per-consumed-item return tasks, requested two-point attributed true damage, magic-effect duration stacking, and projectile cleanup; its launcher is injectable because the Paper and test environments represent spawned Snowballs differently. `NinjaSmokeBombAbility` keeps already-thrown fuse state and active smoke fields independent of the caster's later selected class, repeatedly derives ally/enemy recipients from `TeamService`, and never shortens a longer Speed II effect. `NinjaSilentStepsAbility` records and restores the native silent flag; Paper exposes no footstep-sound packet filter, so that adapter and its broader effect are isolated for later replacement. Owner direction removed Ascension completely. Published and provisional constants remain distinguishable in `NinjaSettings`, while reserve-item, spread, knockback, and stacking calculations are pure `NinjaRules` functions.
 
 Hunter separates persistent trap ownership from transient missile ownership. `HunterTrapAbility` indexes unchanged terrain locations rather than replacing blocks, owns one trap per player/type, derives the automatic surface footprint, and sends recurring marker particles only to current teammates; activation removes the trap before applying its sourced effect. `HunterFlurryAbility` tracks native Shulker Bullets by projectile UUID, supplies their assigned enemy targets and 20-second lifetime, handles punch/projectile-hit ordering idempotently, originates attributed projectile damage with the bullet as direct source, and opens a bounded viewer-only glow session on impact. `HunterMissileLauncher`, `HunterTeamDoorBreaker`, and the private-glow presenter keep Paper spawning, absent map Team Doors, and packet presentation behind replaceable seams. Published and provisional numbers remain distinguishable in `HunterSettings`, while footprint, range, and knockback calculations live in `HunterRules`.
 

@@ -89,6 +89,19 @@ public final class HunterClass implements AnnihilationClass {
     }
 
     @Override
+    public boolean ownsCooldown(
+            ClassItemId itemId,
+            String cooldownId,
+            java.util.UUID playerId
+    ) {
+        return AnnihilationClass.super.ownsCooldown(
+                itemId, cooldownId, playerId)
+                || itemId.equals(TRAP_SNARE)
+                && cooldownId.equals(
+                "trap_" + selectedTrap(playerId).id());
+    }
+
+    @Override
     public Collection<? extends Listener> listeners(ClassEnvironment supplied) {
         initialize(supplied);
         return List.of(traps, flurry);

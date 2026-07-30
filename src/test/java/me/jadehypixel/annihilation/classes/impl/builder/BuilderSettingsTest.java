@@ -31,8 +31,7 @@ class BuilderSettingsTest {
         assertEquals(Duration.ofSeconds(8), settings.delayingDuration());
         assertEquals(1, settings.delayingAmplifier());
         assertEquals(0, settings.engineerDelayingAmplifier());
-        assertEquals(8.0D, settings.friendlyPlacementDistance());
-        assertEquals(3.0D, settings.enemyPlacementDistance());
+        assertEquals(7.0D, settings.placementDistance());
     }
 
     @Test

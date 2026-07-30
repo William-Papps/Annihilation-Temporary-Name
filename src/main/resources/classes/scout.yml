@@ -10,3 +10,13 @@ mechanics:
     combat-tag-seconds: 5
     fall-damage-multiplier: 0.5
     durability-loss-chance: 0.25
+    physics:
+      horizontal-base-pull: 0.25
+      horizontal-distance-scaling: 0.16
+      vertical-base-pull: 0.15
+      positive-height-scaling: 0.12
+      negative-height-scaling: 0.05
+      momentum-multiplier: 0.5
+      maximum-horizontal-speed: 2.0
+      maximum-upward-speed: 1.5
+      maximum-downward-speed: 0.6

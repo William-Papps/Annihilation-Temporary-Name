@@ -24,6 +24,7 @@ import me.jadehypixel.annihilation.targeting.PlayerTargetResolver;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
@@ -40,6 +41,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.RayTraceResult;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -154,6 +156,11 @@ public final class MercenaryClass implements AnnihilationClass, VanishProtection
         }
 
         Player target = found.get();
+        if (!hasClearCollisionPath(mercenary, target)) {
+            mercenary.sendActionBar(Component.text(
+                    "A solid block is obstructing your Mark.", NamedTextColor.YELLOW));
+            return;
+        }
         if (marks.containsKey(target.getUniqueId())) {
             mercenary.sendActionBar(Component.text("That enemy is already marked.", NamedTextColor.YELLOW));
             return;
@@ -201,6 +208,23 @@ public final class MercenaryClass implements AnnihilationClass, VanishProtection
                 target.isInvisible(),
                 target.hasPotionEffect(PotionEffectType.INVISIBILITY),
                 target.getInventory().getArmorContents());
+    }
+
+    private static boolean hasClearCollisionPath(Player caster, Player target) {
+        org.bukkit.Location eye = caster.getEyeLocation();
+        org.bukkit.util.Vector towardTarget = target.getEyeLocation().toVector()
+                .subtract(eye.toVector());
+        double targetDistance = towardTarget.length();
+        if (targetDistance <= 1.0E-6D) {
+            return true;
+        }
+        RayTraceResult collision = caster.getWorld().rayTraceBlocks(
+                eye,
+                towardTarget.normalize(),
+                targetDistance,
+                FluidCollisionMode.NEVER,
+                false);
+        return collision == null;
     }
 
     private void finishMark(UUID targetId, MarkSession session, boolean naturalEnd) {

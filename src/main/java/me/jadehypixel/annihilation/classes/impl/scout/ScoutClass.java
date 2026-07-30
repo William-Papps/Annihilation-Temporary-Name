@@ -442,7 +442,11 @@ public final class ScoutClass implements AnnihilationClass {
         }
         if (hookLocation == null
                 || hookLocation.getWorld() == null
-                || hookLocation.getWorld() != player.getWorld()) {
+                || hookLocation.getWorld() != player.getWorld()
+                || !environment.regions().isInsidePlayableMap(
+                player.getLocation())
+                || !environment.regions().isInsidePlayableMap(
+                hookLocation)) {
             player.sendActionBar(Component.text("Grapple must hook a block.", NamedTextColor.RED));
             return;
         }

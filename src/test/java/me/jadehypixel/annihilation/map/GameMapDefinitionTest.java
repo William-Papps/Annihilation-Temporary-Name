@@ -41,6 +41,10 @@ class GameMapDefinitionTest {
         assertFalse(siege.containsPlayable(2815, 185, 3840));
         assertTrue(siege.isProtected(2871, 158, 3897));
         assertTrue(siege.isProtected(3033, 158, 4251));
+        assertEquals(Optional.of(TeamId.RED),
+                siege.protectedTeamAt(2871, 158, 3897));
+        assertEquals(Optional.of(TeamId.BLUE),
+                siege.protectedTeamAt(3033, 158, 4251));
         assertFalse(siege.isProtected(2952, 146, 4074));
     }
 

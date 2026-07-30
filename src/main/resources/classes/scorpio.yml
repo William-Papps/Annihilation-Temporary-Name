@@ -4,6 +4,7 @@ enabled: true
 metadata: {display-name: Scorpio, icon: minecraft:nether_star, description: Hook allies or pull enemies to you.}
 unlock: {type: xp, xp: 15000}
 mechanics:
+  projectile-speed-multiplier: 0.5
   hook: {lifetime-seconds: 3, cooldown-seconds: 3}
   enemy:
     teleport-delay-seconds: 0.3

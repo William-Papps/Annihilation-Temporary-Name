@@ -142,8 +142,33 @@ public final class GameMapDefinition {
     }
 
     public boolean isProtected(int x, int y, int z) {
-        return protectedRegions.stream().anyMatch(region -> region.contains(x, y, z))
-                || teams.values().stream().anyMatch(team -> team.isProtected(x, y, z));
+        return isGloballyProtected(x, y, z)
+                || protectedTeamAt(x, y, z).isPresent();
+    }
+
+    public boolean isGloballyProtected(int x, int y, int z) {
+        return protectedRegions.stream().anyMatch(region -> region.contains(x, y, z));
+    }
+
+    public Optional<TeamId> protectedTeamAt(int x, int y, int z) {
+        for (TeamId teamId : TeamId.values()) {
+            TeamMapDefinition team = teams.get(teamId);
+            if (team != null && team.isProtected(x, y, z)) {
+                return Optional.of(teamId);
+            }
+        }
+        return Optional.empty();
+    }
+
+    public Optional<TeamId> nexusAt(int x, int y, int z) {
+        for (TeamId teamId : TeamId.values()) {
+            TeamMapDefinition team = teams.get(teamId);
+            if (team != null
+                    && team.nexus().equals(new MapBlockPosition(x, y, z))) {
+                return Optional.of(teamId);
+            }
+        }
+        return Optional.empty();
     }
 
     public List<MapRegion> protectedRegions() {

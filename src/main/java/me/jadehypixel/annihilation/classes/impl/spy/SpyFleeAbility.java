@@ -11,7 +11,9 @@ import me.jadehypixel.annihilation.team.TeamId;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
@@ -135,9 +137,27 @@ final class SpyFleeAbility implements Listener {
                         && target.getGameMode() != GameMode.SPECTATOR
                         && environment.teams().areEnemies(session.ownerId, target.getUniqueId())
                         && SpyRules.withinRadius(
-                        session.clone.location(), target.getLocation(), settings.cloneTargetRange()))
+                        session.clone.location(), target.getLocation(), settings.cloneTargetRange())
+                        && hasClearPath(session.clone.location(), target))
                 .min(Comparator.comparingDouble(target ->
                         session.clone.location().distanceSquared(target.getLocation())));
+    }
+
+    private static boolean hasClearPath(Location origin, Player target) {
+        if (origin.getWorld() == null
+                || !origin.getWorld().equals(target.getWorld())) {
+            return false;
+        }
+        org.bukkit.util.Vector direction = target.getEyeLocation().toVector()
+                .subtract(origin.toVector());
+        double distance = direction.length();
+        return distance <= 1.0E-6D
+                || origin.getWorld().rayTraceBlocks(
+                origin,
+                direction.normalize(),
+                distance,
+                FluidCollisionMode.NEVER,
+                false) == null;
     }
 
     private static void close(CloneSession session) {

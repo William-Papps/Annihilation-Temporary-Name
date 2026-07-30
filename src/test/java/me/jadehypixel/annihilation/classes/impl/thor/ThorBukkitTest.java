@@ -121,20 +121,21 @@ class ThorBukkitTest {
     }
 
     @Test
-    void strikesAllNearbyEnemiesIncludingInvisibleOnesWithMagicDamage() {
+    void strikesOnlyTheStrongestGearedNearbyEnemyWithMagicDamage() {
+        invisibleEnemy.getInventory().setChestplate(
+                new ItemStack(Material.DIAMOND_CHESTPLATE));
         PlayerInteractEvent interaction = activateHammer();
 
         assertEquals(Event.Result.DENY, interaction.useItemInHand());
         assertEquals(Event.Result.DENY, interaction.useInteractedBlock());
-        assertEquals(Set.of(enemy.getUniqueId(), invisibleEnemy.getUniqueId()),
-                combat.hits().stream()
-                        .map(RecordingCombatService.Hit::targetId)
-                        .collect(Collectors.toSet()));
+        assertEquals(1, combat.hits().size());
+        assertEquals(invisibleEnemy.getUniqueId(),
+                combat.hits().getFirst().targetId());
         assertTrue(combat.hits().stream().allMatch(hit -> hit.attackerId().equals(
                 thorPlayer.getUniqueId())));
         assertTrue(combat.hits().stream().allMatch(hit -> hit.damage().equals(
                 new ClassDamage(5.0D, DamageKind.MAGIC, false, false, true))));
-        assertEquals(2, lightningLocations.size());
+        assertEquals(1, lightningLocations.size());
         assertEquals(1, framework.cooldowns().activeCount());
         var resistance = thorPlayer.getPotionEffect(PotionEffectType.RESISTANCE);
         assertNotNull(resistance);

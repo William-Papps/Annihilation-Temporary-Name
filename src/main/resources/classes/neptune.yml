@@ -8,7 +8,7 @@ mechanics:
     cardinal-forward-blocks: 8
     diagonal-forward-blocks: 6
     backward-blocks: 2
-    half-width-blocks: 3
+    half-width-blocks: 2
     block-lifetime-seconds: 3
   tidebringer:
     cooldown-seconds: 20

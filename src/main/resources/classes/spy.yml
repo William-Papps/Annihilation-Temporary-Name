@@ -11,6 +11,6 @@ mechanics:
     cooldown-seconds: 40
     enemy-nexus-radius-blocks: 20.0
     clone-target-range-blocks: 16.0
-    clone-movement-per-tick: 0.30
+    clone-movement-per-tick: 0.15
     clone-punch-range-blocks: 2.5
-    clone-pulse-ticks: 2
+    clone-pulse-ticks: 20

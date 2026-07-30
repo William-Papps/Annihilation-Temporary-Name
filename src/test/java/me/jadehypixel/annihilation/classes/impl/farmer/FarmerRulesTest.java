@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class FarmerRulesTest {
     @Test
@@ -30,13 +29,9 @@ class FarmerRulesTest {
     }
 
     @Test
-    void famineFloorAndSaturationBonusRespectVanillaBounds() {
-        assertEquals(5, FarmerRules.famineFoodLevel(3, 5));
-        assertEquals(8, FarmerRules.famineFoodLevel(8, 5));
+    void saturationBonusRespectsVanillaBounds() {
         assertEquals(12.0F, FarmerRules.saturationAfterBonus(10.0F, 20, 2.0F));
         assertEquals(11.0F, FarmerRules.saturationAfterBonus(10.0F, 11, 2.0F));
-        assertThrows(IllegalArgumentException.class,
-                () -> FarmerRules.famineFoodLevel(-1, 5));
     }
 
     private record FixedRandom(int value) implements ClassRandom {

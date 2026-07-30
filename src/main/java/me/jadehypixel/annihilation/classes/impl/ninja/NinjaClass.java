@@ -24,14 +24,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Current Shotbow Ninja: silent movement, smoke control, shurikens, and Ascension. */
+/** Current Ninja: silent movement, smoke control, and shurikens. */
 public final class NinjaClass implements AnnihilationClass {
     public static final ClassItemId SMOKE_BOMB =
             ClassItemId.of(OfficialClassIds.NINJA, "smoke_bomb");
     public static final ClassItemId SHURIKEN =
             ClassItemId.of(OfficialClassIds.NINJA, "shuriken");
-    public static final ClassItemId MASTERFUL_ASCENSION =
-            ClassItemId.of(OfficialClassIds.NINJA, "masterful_ascension");
 
     private static final ClassItemDefinition RETURNED_SHURIKEN = shurikenDefinition(1);
 
@@ -43,7 +41,7 @@ public final class NinjaClass implements AnnihilationClass {
             List.of(
                     "Your footsteps cannot be heard by nearby players.",
                     "Smoke blinds and slows enemies while granting teammates Speed II.",
-                    "Throw physical or magic Shuriken volleys and toggle Jump Boost II."),
+                    "Throw physical or magic Shuriken volleys."),
             new XpPurchase(15_000),
             List.of(
                     ClassSource.of("Official Shotbow Wiki", "https://wiki.shotbow.net/Ninja"),
@@ -65,7 +63,6 @@ public final class NinjaClass implements AnnihilationClass {
     private ClassEnvironment environment;
     private NinjaShurikenAbility shurikens;
     private NinjaSmokeBombAbility smokeBomb;
-    private NinjaAscensionAbility ascension;
 
     public NinjaClass() {
         this(NinjaProjectileLauncher.paper());
@@ -87,9 +84,21 @@ public final class NinjaClass implements AnnihilationClass {
     }
 
     @Override
+    public boolean ownsCooldown(
+            ClassItemId itemId,
+            String cooldownId,
+            UUID playerId
+    ) {
+        return AnnihilationClass.super.ownsCooldown(
+                itemId, cooldownId, playerId)
+                || itemId.equals(SHURIKEN)
+                && cooldownId.equals("shuriken_volley");
+    }
+
+    @Override
     public Collection<? extends Listener> listeners(ClassEnvironment supplied) {
         initialize(supplied);
-        return List.of(shurikens, smokeBomb, ascension);
+        return List.of(shurikens, smokeBomb);
     }
 
     @Override
@@ -107,9 +116,6 @@ public final class NinjaClass implements AnnihilationClass {
         if (shurikens != null) {
             shurikens.onUnequip(playerId);
         }
-        if (ascension != null) {
-            ascension.onUnequip(playerId);
-        }
     }
 
     @Override
@@ -121,16 +127,9 @@ public final class NinjaClass implements AnnihilationClass {
         if (smokeBomb != null) {
             smokeBomb.onRoundEnd();
         }
-        if (ascension != null) {
-            ascension.onRoundEnd();
-        }
         if (environment != null) {
             environment.cooldowns().clear(OfficialClassIds.NINJA);
         }
-    }
-
-    boolean isAscensionEnabled(UUID playerId) {
-        return ascension != null && ascension.isEnabled(playerId);
     }
 
     int trackedShurikenCount() {
@@ -164,8 +163,6 @@ public final class NinjaClass implements AnnihilationClass {
                 checked, settings, SHURIKEN, RETURNED_SHURIKEN, projectileLauncher);
         smokeBomb = new NinjaSmokeBombAbility(
                 checked, settings, SMOKE_BOMB, projectileLauncher);
-        ascension = new NinjaAscensionAbility(
-                checked, settings, MASTERFUL_ASCENSION);
     }
 
     private static ClassLoadout createLoadout() {
@@ -192,23 +189,12 @@ public final class NinjaClass implements AnnihilationClass {
                 java.util.Optional.empty(),
                 ClassItemPolicy.standardSoulbound());
         ClassItemDefinition shuriken = shurikenDefinition(4);
-        ClassItemDefinition ascension = new ClassItemDefinition(
-                MASTERFUL_ASCENSION,
-                "minecraft:rabbit_foot",
-                1,
-                "Masterful Ascension",
-                List.of("Right-click to toggle permanent Jump Boost II."),
-                java.util.Map.of(),
-                false,
-                java.util.Optional.empty(),
-                ClassItemPolicy.standardSoulbound());
         return ClassLoadout.overlay(withoutShovel, new ClassLoadout(
                 OfficialClassIds.NINJA,
                 List.of(
                         new LoadoutEntry(sword, new InventoryPosition(0)),
                         new LoadoutEntry(smoke, new InventoryPosition(3)),
-                        new LoadoutEntry(shuriken, new InventoryPosition(4)),
-                        new LoadoutEntry(ascension, new InventoryPosition(5)))));
+                        new LoadoutEntry(shuriken, new InventoryPosition(4)))));
     }
 
     private static ClassItemDefinition shurikenDefinition(int amount) {

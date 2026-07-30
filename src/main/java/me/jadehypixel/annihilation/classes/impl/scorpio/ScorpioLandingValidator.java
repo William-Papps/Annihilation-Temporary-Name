@@ -1,7 +1,6 @@
 package me.jadehypixel.annihilation.classes.impl.scorpio;
 
 import org.bukkit.Location;
-import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 
 import java.util.List;
@@ -9,14 +8,17 @@ import java.util.Optional;
 
 @FunctionalInterface
 interface ScorpioLandingValidator {
-    Optional<Location> destination(Player caster, double distanceBlocks);
+    Optional<Location> destination(Location launchLocation, double distanceBlocks);
 
     static ScorpioLandingValidator paper() {
         return ScorpioLandingValidator::findDestination;
     }
 
-    private static Optional<Location> findDestination(Player caster, double distanceBlocks) {
-        Location origin = caster.getLocation();
+    private static Optional<Location> findDestination(
+            Location launchLocation,
+            double distanceBlocks
+    ) {
+        Location origin = launchLocation.clone();
         double yawRadians = Math.toRadians(origin.getYaw());
         Vector forward = new Vector(
                 -Math.sin(yawRadians),

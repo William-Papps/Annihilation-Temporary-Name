@@ -247,6 +247,7 @@ final class BloodmageTerraformAbility implements Listener {
 
         captureInitialImmunity(zone, caster.getWorld());
         zones.put(zoneId, zone);
+        pulseZone(zone);
         zone.immunityExpiry = environment.scheduler().runLater(
                 durationTicks(settings.terraformInitialImmunity()),
                 zone.initiallyImmune::clear);
@@ -353,9 +354,14 @@ final class BloodmageTerraformAbility implements Listener {
 
     private void pulseZones() {
         for (TerraformZone zone : zones.values()) {
+            pulseZone(zone);
+        }
+    }
+
+    private void pulseZone(TerraformZone zone) {
             World world = zone.origin.getWorld();
             if (world == null) {
-                continue;
+                return;
             }
             Set<UUID> currentlyInside = new HashSet<>();
             for (Player target : world.getNearbyPlayers(
@@ -375,7 +381,6 @@ final class BloodmageTerraformAbility implements Listener {
                 }
             }
             zone.effectAppliedInside.retainAll(currentlyInside);
-        }
     }
 
     private boolean inside(TerraformZone zone, Player target) {

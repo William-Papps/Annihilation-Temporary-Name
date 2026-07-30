@@ -135,15 +135,21 @@ class CivilianBukkitTest {
     }
 
     @Test
-    void soulboundStarterItemsAreRemovedWhenDroppedButOrdinaryItemsRemain() {
+    void soulboundStarterItemsCannotBeDroppedButOrdinaryItemsRemain() {
         Item soulboundDrop = world.dropItem(
                 player.getLocation(), player.getInventory().getItem(4).clone());
-        server.getPluginManager().callEvent(new PlayerDropItemEvent(player, soulboundDrop));
-        assertTrue(soulboundDrop.isDead());
+        PlayerDropItemEvent soulbound =
+                new PlayerDropItemEvent(player, soulboundDrop);
+        server.getPluginManager().callEvent(soulbound);
+        assertTrue(soulbound.isCancelled());
+        assertFalse(soulboundDrop.isDead());
 
         Item ordinaryDrop = world.dropItem(
                 player.getLocation(), new ItemStack(Material.COBBLESTONE));
-        server.getPluginManager().callEvent(new PlayerDropItemEvent(player, ordinaryDrop));
+        PlayerDropItemEvent ordinary =
+                new PlayerDropItemEvent(player, ordinaryDrop);
+        server.getPluginManager().callEvent(ordinary);
+        assertFalse(ordinary.isCancelled());
         assertFalse(ordinaryDrop.isDead());
     }
 

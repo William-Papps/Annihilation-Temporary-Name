@@ -148,7 +148,7 @@ class NeptuneBukkitTest {
         neptunePlayer.teleport(to);
         server.getPluginManager().callEvent(new PlayerMoveEvent(neptunePlayer, from, to));
 
-        assertEquals(77, neptune.frozenBlockCount());
+        assertEquals(55, neptune.frozenBlockCount());
         assertEquals(Material.ICE, world.getBlockAt(0, 63, 9).getType());
         BlockState replaced = world.getBlockAt(1, 63, 9).getState();
         world.getBlockAt(1, 63, 9).setType(Material.STONE, false);
@@ -160,7 +160,7 @@ class NeptuneBukkitTest {
                 neptunePlayer,
                 true,
                 EquipmentSlot.HAND));
-        assertEquals(76, neptune.frozenBlockCount());
+        assertEquals(54, neptune.frozenBlockCount());
         server.getScheduler().performTicks(59L);
         assertEquals(Material.ICE, world.getBlockAt(0, 63, 9).getType());
         server.getScheduler().performTicks(1L);
@@ -238,7 +238,7 @@ class NeptuneBukkitTest {
     void curseDealsExactlyThreeHeartsAcrossEightSeconds() {
         TridentMock projectile = launchCurse();
         assertEquals(1, neptune.trackedProjectileCount());
-        assertEquals(1, projectile.getLoyaltyLevel());
+        assertEquals(0, projectile.getLoyaltyLevel());
 
         server.getPluginManager().callEvent(
                 new ProjectileHitEvent(projectile, enemy, null, null));

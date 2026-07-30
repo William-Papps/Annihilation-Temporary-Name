@@ -7,9 +7,9 @@ mechanics:
   target: {range: 5.0, cone-degrees: 120.0}
   hold:
     maximum-armor-points: 20.0
-    minimum-seconds: 2
-    maximum-seconds: 5
+    minimum-seconds: 3
+    maximum-seconds: 6
     victim-immunity-seconds: 15
     immunity-particle-period-ticks: 10
-  area: {radius: 5.0, slowness-seconds: 5}
+  area: {radius: 5.0, slowness-seconds: 6}
   cooldown-seconds: 30

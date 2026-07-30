@@ -24,14 +24,12 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
 import java.time.Duration;
@@ -46,7 +44,6 @@ import java.util.UUID;
 final class FarmerAbility implements Listener {
     private static final String FEAST_COOLDOWN_ID = "feast";
     private static final String FAMINE_COOLDOWN_ID = "famine";
-    private static final int HUNGER_TWENTY_AMPLIFIER = 19;
     private static final Set<Material> CROPS = Set.of(
             Material.WHEAT,
             Material.CARROTS,
@@ -271,20 +268,6 @@ final class FarmerAbility implements Listener {
         scheduleReplant(block, material, player);
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onFamineFoodChange(FoodLevelChangeEvent event) {
-        if (!(event.getEntity() instanceof Player player)
-                || !famineVictims.containsKey(player.getUniqueId())
-                || event.getFoodLevel() >= player.getFoodLevel()
-                || event.getFoodLevel() > settings.famineMinimumFood()) {
-            return;
-        }
-        event.setFoodLevel(FarmerRules.famineFoodLevel(
-                event.getFoodLevel(), settings.famineMinimumFood()));
-        UUID playerId = player.getUniqueId();
-        environment.scheduler().runLater(0L, () -> clearFamine(playerId, true));
-    }
-
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onFoodConsumed(PlayerItemConsumeEvent event) {
         Player player = event.getPlayer();
@@ -310,37 +293,51 @@ final class FarmerAbility implements Listener {
     private void applyFamine(Player victim) {
         UUID victimId = victim.getUniqueId();
         clearFamine(victimId, false);
-        if (victim.getFoodLevel() <= settings.famineMinimumFood()) {
-            victim.removePotionEffect(PotionEffectType.HUNGER);
+        List<ScheduledTask> pulses = new java.util.ArrayList<>();
+        FamineSession session = new FamineSession(pulses);
+        famineVictims.put(victimId, session);
+        int pulseCount = settings.famineFoodPoints();
+        long durationTicks = durationTicks(
+                settings.famineDuration());
+        for (int pulse = 1; pulse <= pulseCount; pulse++) {
+            long delay = Math.max(
+                    1L,
+                    Math.round(durationTicks
+                            * (pulse / (double) pulseCount)));
+            boolean finalPulse = pulse == pulseCount;
+            pulses.add(environment.scheduler().runLater(
+                    delay,
+                    () -> pulseFamine(
+                            victimId, session, finalPulse)));
+        }
+    }
+
+    private void pulseFamine(
+            UUID victimId,
+            FamineSession expected,
+            boolean finalPulse
+    ) {
+        if (famineVictims.get(victimId) != expected) {
             return;
         }
-        victim.addPotionEffect(new PotionEffect(
-                PotionEffectType.HUNGER,
-                durationTicks(settings.famineDuration()),
-                HUNGER_TWENTY_AMPLIFIER,
-                true,
-                true,
-                true));
-        ScheduledTask expiry = environment.scheduler().runLater(
-                durationTicks(settings.famineDuration()),
-                () -> clearFamine(victimId, true));
-        famineVictims.put(victimId, new FamineSession(expiry));
+        Player victim = environment.plugin().getServer()
+                .getPlayer(victimId);
+        if (victim == null || !victim.isOnline()
+                || victim.isDead()) {
+            clearFamine(victimId, false);
+            return;
+        }
+        victim.setFoodLevel(Math.max(
+                0, victim.getFoodLevel() - 1));
+        if (finalPulse) {
+            famineVictims.remove(victimId, expected);
+        }
     }
 
     private void clearFamine(UUID victimId, boolean removeEffect) {
         FamineSession removed = famineVictims.remove(victimId);
         if (removed != null) {
-            removed.expiry().cancel();
-        }
-        if (!removeEffect) {
-            return;
-        }
-        Player victim = environment.plugin().getServer().getPlayer(victimId);
-        PotionEffect effect = victim == null
-                ? null
-                : victim.getPotionEffect(PotionEffectType.HUNGER);
-        if (effect != null && effect.getAmplifier() == HUNGER_TWENTY_AMPLIFIER) {
-            victim.removePotionEffect(PotionEffectType.HUNGER);
+            removed.pulses().forEach(ScheduledTask::cancel);
         }
     }
 
@@ -453,9 +450,9 @@ final class FarmerAbility implements Listener {
         }
     }
 
-    private record FamineSession(ScheduledTask expiry) {
+    private record FamineSession(List<ScheduledTask> pulses) {
         private FamineSession {
-            Objects.requireNonNull(expiry, "expiry");
+            Objects.requireNonNull(pulses, "pulses");
         }
     }
 }

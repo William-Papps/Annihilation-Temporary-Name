@@ -1,5 +1,20 @@
 # Gameplay Systems Audit
 
+## 30 July 2026 implementation reconciliation
+
+| System | Current implementation | Remaining verification | Priority |
+|---|---|---|---|
+| Map protection | `MapActionRegionPolicy` now drives place, break, ability, and water-flow decisions from each runtime instance's authored `GameMapDefinition`; the old origin-radius fallback is removed. `/anni debug region here` exposes the exact decision. | Live-check every authored protected region after publishing a workshop map. | P0 implemented |
+| Water and farmland | Player/dispenser water placement and water-bottle filling are blocked in arenas. Existing water flows only through ordinary playable, unprotected blocks. Farmland trampling is cancelled for players and entities. | Verify unusual waterlogged blocks and piston/environment interactions on Paper. | P1 partial |
+| Spawn protection | Four seconds by default; a valid same-game enemy melee/projectile attack revokes the attacker's protection. | Live-check attributed class-damage entry points that deliberately use the common combat pipeline. | P1 implemented |
+| Crop growth | Wheat, carrots, potatoes, and beetroot receive one configurable 50% extra age step after natural growth. Nether Wart is excluded and maximum age is respected. | Confirm the owner-selected crop set and rate under a live farm load. | P2 implemented |
+| Class item ownership | Ability items cannot be dropped, merged, container-moved, or emitted as death drops. Owned recall items use inventory then the existing stash. | Live-check full inventories and unusual container plugins. | P1 implemented |
+| Modern locator bar | Match worlds disable the vanilla locator bar, preventing enemy and cross-instance player dots. | Paper 1.21.11 exposes a world gamerule but no supported per-viewer teammate-only dot filter; teammate-only dots remain unimplemented. | P3 platform-limited |
+
+This reconciliation implements the owner-specified polish prompt and does not
+claim that its unpublished numerical kit tuning is current official Shotbow
+behavior. Existing official-source findings below remain the research ledger.
+
 ## July 2026 correction update
 
 The plugin now replaces loaded arena Diamond Ore with Cobblestone until Phase 3, enforces matching pickaxe/shovel/axe/hoe and cobweb tools while exempting logs/planks/Nexuses, locks 64 Blaze Powder into brewing fuel slots, displays phase/time in a boss bar, permits timed concurrent adult boss spawns, uses a 15-second recent-hostile-damage fallback for potion/effect deaths, and provides persistent physical-currency Weapon/Brewing sign shops with the Phase-4 and Phase-5 stock gates. Diamond nodes are still discovered by loaded-chunk scanning until the map definition contains authored middle-mine locations; shop signs persist in block entities but are not yet typed map-package anchors.

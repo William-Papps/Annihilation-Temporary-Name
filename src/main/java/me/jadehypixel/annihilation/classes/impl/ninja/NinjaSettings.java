@@ -25,9 +25,7 @@ public record NinjaSettings(
         double magicKnockback,
         double shurikenVerticalKnockback,
         Duration magicSlownessDuration,
-        Duration magicPoisonDuration,
-        Duration ascensionToggleLock,
-        int ascensionJumpLevel
+        Duration magicPoisonDuration
 ) {
     public NinjaSettings {
         requireNonNegative(smokeCooldown, "Smoke cooldown");
@@ -50,8 +48,6 @@ public record NinjaSettings(
         requireRange(shurikenVerticalKnockback, 0.0D, 10.0D, "Vertical knockback");
         requirePositive(magicSlownessDuration, "Magic Slowness duration");
         requirePositive(magicPoisonDuration, "Magic Poison duration");
-        requireNonNegative(ascensionToggleLock, "Ascension toggle lock");
-        requirePositive(ascensionJumpLevel, "Ascension Jump Boost level");
     }
 
     public static NinjaSettings from(ClassConfig config) {
@@ -69,16 +65,14 @@ public record NinjaSettings(
                 seconds(checked, "shuriken.return-delay-seconds", 15, 0, 300),
                 seconds(checked, "shuriken.projectile-lifetime-seconds", 10, 1, 300),
                 checked.integer("shuriken.projectiles-per-volley", 3, 1, 32),
-                checked.decimal("shuriken.damage", 1.0D, 0.01D, 1_000.0D),
+                checked.decimal("shuriken.damage", 2.0D, 0.01D, 1_000.0D),
                 checked.decimal("shuriken.velocity", 1.6D, 0.01D, 10.0D),
                 checked.decimal("shuriken.spread-degrees", 5.0D, 0.0D, 90.0D),
                 checked.decimal("shuriken.physical-knockback", 0.65D, 0.0D, 10.0D),
                 checked.decimal("shuriken.magic-knockback", 0.15D, 0.0D, 10.0D),
                 checked.decimal("shuriken.vertical-knockback", 0.18D, 0.0D, 10.0D),
                 seconds(checked, "shuriken.magic-slowness-seconds", 3, 1, 60),
-                seconds(checked, "shuriken.magic-poison-seconds", 2, 1, 60),
-                seconds(checked, "ascension.toggle-lock-seconds", 5, 0, 60),
-                checked.integer("ascension.jump-boost-level", 2, 1, 256));
+                seconds(checked, "shuriken.magic-poison-seconds", 2, 1, 60));
     }
 
     private static Duration seconds(

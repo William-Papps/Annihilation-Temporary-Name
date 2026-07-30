@@ -1,6 +1,8 @@
 package me.jadehypixel.annihilation.game.routing;
 
 import me.jadehypixel.annihilation.game.GamePhase;
+import me.jadehypixel.annihilation.classes.ClassId;
+import me.jadehypixel.annihilation.classes.OfficialClassIds;
 import me.jadehypixel.annihilation.game.instance.GameCategory;
 import me.jadehypixel.annihilation.game.instance.GameInstance;
 import me.jadehypixel.annihilation.game.instance.GameLifecycleState;
@@ -67,6 +69,8 @@ public final class PublicVotingService {
         }
         current.participants.add(Objects.requireNonNull(
                 playerId, "playerId"));
+        current.classes.putIfAbsent(
+                playerId, OfficialClassIds.CIVILIAN);
         return true;
     }
 
@@ -95,6 +99,19 @@ public final class PublicVotingService {
             throw new IllegalArgumentException("mapTemplateId cannot be blank");
         }
         current.votes.put(playerId, checkedMap);
+        return true;
+    }
+
+    public synchronized boolean selectClass(
+            UUID playerId,
+            ClassId classId
+    ) {
+        if (!contains(playerId)) {
+            return false;
+        }
+        current.classes.put(
+                Objects.requireNonNull(playerId, "playerId"),
+                Objects.requireNonNull(classId, "classId"));
         return true;
     }
 
@@ -132,6 +149,7 @@ public final class PublicVotingService {
         UUID checkedPlayer = Objects.requireNonNull(playerId, "playerId");
         current.teams.remove(checkedPlayer);
         current.votes.remove(checkedPlayer);
+        current.classes.remove(checkedPlayer);
         return current.participants.remove(checkedPlayer);
     }
 
@@ -158,6 +176,7 @@ public final class PublicVotingService {
             Instant openedAt,
             Set<UUID> participants,
             Map<UUID, TeamId> teams,
+            Map<UUID, ClassId> classes,
             Map<UUID, String> votes
     ) {
         public Snapshot {
@@ -169,6 +188,7 @@ public final class PublicVotingService {
             participants = Set.copyOf(Objects.requireNonNull(
                     participants, "participants"));
             teams = Map.copyOf(Objects.requireNonNull(teams, "teams"));
+            classes = Map.copyOf(Objects.requireNonNull(classes, "classes"));
             votes = Map.copyOf(Objects.requireNonNull(votes, "votes"));
         }
     }
@@ -180,6 +200,7 @@ public final class PublicVotingService {
         private final Instant openedAt;
         private final Set<UUID> participants = new LinkedHashSet<>();
         private final Map<UUID, TeamId> teams = new LinkedHashMap<>();
+        private final Map<UUID, ClassId> classes = new LinkedHashMap<>();
         private final Map<UUID, String> votes = new LinkedHashMap<>();
 
         private Session(
@@ -200,9 +221,10 @@ public final class PublicVotingService {
                     sourceGameId,
                     mapTemplateId,
                     openedAt,
-                    participants,
-                    teams,
-                    votes);
+                participants,
+                teams,
+                classes,
+                votes);
         }
     }
 }

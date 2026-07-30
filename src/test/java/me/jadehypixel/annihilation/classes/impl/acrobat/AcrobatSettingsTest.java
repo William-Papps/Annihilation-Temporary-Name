@@ -20,6 +20,8 @@ class AcrobatSettingsTest {
         assertEquals(1.0D, settings.horizontalVelocity());
         assertEquals(1.0D, settings.verticalVelocity());
         assertEquals(7, settings.minimumFoodLevel());
+        assertEquals(0.9F, settings.jumpSoundVolume());
+        assertEquals(1.15F, settings.jumpSoundPitch());
     }
 
     @Test

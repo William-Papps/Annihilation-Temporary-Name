@@ -8,6 +8,7 @@ import java.util.Objects;
 public record ScorpioSettings(
         Duration hookLifetime,
         Duration hookCooldown,
+        double projectileSpeedMultiplier,
         Duration enemyTeleportDelay,
         double enemyLandingDistance,
         Duration enemyFallImmunity,
@@ -30,6 +31,11 @@ public record ScorpioSettings(
                         Duration.ofSeconds(3),
                         Duration.ZERO,
                         Duration.ofMinutes(5)),
+                checked.decimal(
+                        "projectile-speed-multiplier",
+                        0.5D,
+                        0.01D,
+                        2.0D),
                 checked.seconds(
                         "enemy.teleport-delay-seconds",
                         Duration.ofMillis(300),

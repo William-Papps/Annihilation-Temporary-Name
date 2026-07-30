@@ -292,7 +292,7 @@ Current sound/particle families include Acrobat wind/chime, Archer bow/potion/du
 | Preferences class selector | Dynamic size; title and edit lore | `menus/preferences.yml` |
 | Per-class layout | 36 slots; template items; instructional chat | `menus/class-layout.yml` |
 | Kit shop | Dynamic size; class icon/name/cost/owned lore | `menus/kit-shop.yml` |
-| Custom enchants | 27 slots; Auto Smelt 11, Replenish 13, Thor 15 | `menus/enchants.yml` |
+| Custom enchants | Removed by the July kit-polish milestone; `/enchants` and its menu file are no longer shipped | None |
 | Cosmetics overview/category | 54 slots; category buttons 0-3, overview 13/31, back 8, options 20/24 | `menus/cosmetics.yml` |
 | Stats | 27 slots; player 4, combat 10, bow 12, Nexus 14, games 16 | `menus/stats.yml` |
 | Team selector | 9 slots; Red 2, Blue 6 | `menus/team-selector.yml` |
@@ -341,7 +341,7 @@ All current scalar mechanic paths under `classes.*` are validated through a clas
 | Mercenary | Mark range/duration/immunity/cooldown/damage | Skeleton Skull; rank 20,000 or 15,000 XP | mark item, glow/status/messages | next mark |
 | Miner | Double/triple/coal chances, Rush, furnace interval | Gold Nugget; rank 250 | ore reward integration, Rush item/effects, Blast Furnace recipe/material | next break/activation |
 | Neptune | Freeze geometry/lifetime, Tidebringer/curse/swimming | Ice; 15,000 XP | water/lava-to-block mappings, trident/lily items, effect/sound definitions | next cast/session |
-| Ninja | Smoke, shuriken and Ascension mechanics | Firework Star; 15,000 XP | mode catalog/items, smoke/effect/particle/sound choices | next activation |
+| Ninja | Smoke and shuriken mechanics; Ascension removed by owner direction | Firework Star; 15,000 XP | mode catalog/items, smoke/effect/particle/sound choices | next activation |
 | Pyro | Melee/bow fire and Firestorm values | Fire Charge; 15,000 XP | Firestorm item, effect/sound/particle presentation | next hit/cast |
 | Rift Walker | Channel, travelers, penalties, destination search and particles | Blaze Rod; 15,000 XP | 54-slot paging menu, destination icons/text, channel presentation | menu live; active rift snapshots |
 | Robin Hood | Steed health/speed/jump/remount/death; Aerial values | Leather Horse Armor; 15,000 XP | horse variant/equipment/ownership/despawn item and messages/presentation | next horse/session |
@@ -364,7 +364,7 @@ Class ids and semantic ability/item ids remain code-level contracts. Operators m
 
 ## Commands and permissions
 
-`plugin.yml` hardcodes descriptions and usages for `/join`, `/lobby`, `/nexusreset`, `/kit`, `/shop`, `/xp`, `/givexp`, `/cosmetics`, `/c`, `/stats`, `/enchants`, `/prefs`, `/preferences`, `/kill`, `/portal` and `/bossloot`. Bukkit requires command declarations at plugin load, so command names/aliases remain restart metadata in `plugin.yml`; all runtime feedback and help templates move to `messages.yml`.
+`plugin.yml` hardcodes descriptions and usages for `/join`, `/lobby`, `/nexusreset`, `/kit`, `/shop`, `/xp`, `/givexp`, `/cosmetics`, `/c`, `/stats`, `/prefs`, `/preferences`, `/kill`, `/portal` and `/bossloot`. Bukkit requires command declarations at plugin load, so command names/aliases remain restart metadata in `plugin.yml`; all runtime feedback and help templates move to `messages.yml`.
 
 The target administrative surface is `/anni reload`, `/anni validate`, and optionally `/anni config status`. Register `annihilation.admin.reload` as op by default. `/givexp` retains `annihilation.admin.givexp`. Command execution must never mutate active configuration until validation succeeds.
 

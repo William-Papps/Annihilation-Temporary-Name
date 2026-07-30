@@ -160,7 +160,7 @@ public final class BardClass implements AnnihilationClass, ResourceRegenerationA
                                 "Buffbox",
                                 List.of("Place and right-click it to select a song."),
                                 Map.of(),
-                                false,
+                                true,
                                 Optional.empty(),
                                 ClassItemPolicy.standardSoulbound()),
                         new InventoryPosition(3)))));

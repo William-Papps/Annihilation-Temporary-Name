@@ -55,7 +55,7 @@ public record BloodmageSettings(
                 seconds(checked, "terraform.cooldown-seconds", 90.0D, 0.0D, 3_600.0D),
                 seconds(checked, "terraform.initial-immunity-seconds", 10.0D, 0.05D, 300.0D),
                 seconds(checked, "terraform.effect-duration-seconds", 10.0D, 0.05D, 300.0D),
-                checked.integer("terraform.pulse-period-ticks", 5, 1, 1_200));
+                checked.integer("terraform.pulse-period-ticks", 3, 1, 1_200));
     }
 
     private static Duration seconds(

@@ -103,6 +103,21 @@ public final class WizardClass implements AnnihilationClass {
     }
 
     @Override
+    public boolean ownsCooldown(
+            ClassItemId itemId,
+            String cooldownId,
+            java.util.UUID playerId
+    ) {
+        return AnnihilationClass.super.ownsCooldown(
+                itemId, cooldownId, playerId)
+                || itemId.equals(WAND)
+                && (cooldownId.equals("global")
+                || cooldownId.equals("spell_"
+                + selectedSpell(playerId).name().toLowerCase(
+                        java.util.Locale.ROOT)));
+    }
+
+    @Override
     public Collection<? extends Listener> listeners(ClassEnvironment environment) {
         initialize(environment);
         return List.of(spellbook, new WizardLifecycleListener());

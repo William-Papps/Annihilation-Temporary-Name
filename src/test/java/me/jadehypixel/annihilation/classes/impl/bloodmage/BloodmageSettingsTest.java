@@ -27,7 +27,7 @@ class BloodmageSettingsTest {
         assertEquals(Duration.ofSeconds(90), settings.terraformCooldown());
         assertEquals(Duration.ofSeconds(10), settings.terraformInitialImmunity());
         assertEquals(Duration.ofSeconds(10), settings.terraformEffectDuration());
-        assertEquals(5L, settings.terraformPulsePeriodTicks());
+        assertEquals(3L, settings.terraformPulsePeriodTicks());
     }
 
     @Test

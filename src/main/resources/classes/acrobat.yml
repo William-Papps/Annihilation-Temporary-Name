@@ -8,4 +8,6 @@ mechanics:
     cooldown-seconds: 8
     horizontal-velocity: 1.0
     vertical-velocity: 1.0
+    sound-volume: 0.9
+    sound-pitch: 1.15
   minimum-food-level: 7

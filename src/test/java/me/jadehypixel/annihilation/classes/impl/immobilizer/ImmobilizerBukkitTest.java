@@ -157,11 +157,11 @@ class ImmobilizerBukkitTest {
     }
 
     @Test
-    void fullArmorHoldsForFiveSecondsThenStartsFifteenSecondVictimImmunity() {
+    void fullArmorHoldsForSixSecondsThenStartsFifteenSecondVictimImmunity() {
         armorPoints.put(enemy.getUniqueId(), 20.0D);
         use(Action.RIGHT_CLICK_AIR);
 
-        server.getScheduler().performTicks(99L);
+        server.getScheduler().performTicks(119L);
         assertTrue(framework.movementStatuses().isImmobilized(enemy.getUniqueId()));
 
         server.getScheduler().performTicks(1L);
@@ -207,7 +207,7 @@ class ImmobilizerBukkitTest {
     @Test
     void victimImmunityPreventsASecondCasterUseWithoutConsumingCooldown() {
         use(Action.RIGHT_CLICK_AIR);
-        server.getScheduler().performTicks(40L);
+        server.getScheduler().performTicks(60L);
         framework.cooldowns().reset(abilityCooldownKey());
 
         use(Action.RIGHT_CLICK_AIR);

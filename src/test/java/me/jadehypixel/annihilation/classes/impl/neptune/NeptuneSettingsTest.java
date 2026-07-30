@@ -18,7 +18,7 @@ class NeptuneSettingsTest {
         assertEquals(8, settings.cardinalForwardReach());
         assertEquals(6, settings.diagonalForwardReach());
         assertEquals(2, settings.backwardReach());
-        assertEquals(3, settings.halfWidth());
+        assertEquals(2, settings.halfWidth());
         assertEquals(Duration.ofSeconds(20), settings.tidebringerCooldown());
         assertEquals(3, settings.riptideLevel());
         assertEquals(1, settings.loyaltyLevel());

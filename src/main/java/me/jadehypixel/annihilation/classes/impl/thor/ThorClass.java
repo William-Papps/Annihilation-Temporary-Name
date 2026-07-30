@@ -25,7 +25,11 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.GameMode;
+import org.bukkit.Material;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.Location;
@@ -37,6 +41,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Comparator;
 
 public final class ThorClass implements AnnihilationClass {
     public static final ClassItemId HAMMER =
@@ -118,21 +123,86 @@ public final class ThorClass implements AnnihilationClass {
         }
 
         applyResistance(thor, settings.resistanceDuration());
+        org.bukkit.entity.Player target = thor.getWorld().getNearbyPlayers(
+                        thor.getLocation(), settings.radius()).stream()
+                .filter(candidate -> validTarget(thor, candidate))
+                .max(Comparator
+                        .comparingInt(ThorClass::gearStrength)
+                        .thenComparingDouble(candidate ->
+                                -thor.getLocation().distanceSquared(candidate.getLocation()))
+                        .thenComparing(candidate -> candidate.getUniqueId().toString(),
+                                Comparator.reverseOrder()))
+                .orElse(null);
         int struck = 0;
-        for (org.bukkit.entity.Player target : thor.getWorld().getNearbyPlayers(
-                thor.getLocation(), settings.radius())) {
-            if (target.isDead() || !environment.teams().areEnemies(
-                    thor.getUniqueId(), target.getUniqueId())) {
-                continue;
-            }
+        if (target != null) {
             lightningEffect.strike(target.getLocation());
             environment.combat().damage(thor, target, new ClassDamage(
                     settings.magicDamage(), DamageKind.MAGIC, false, false, true));
-            struck++;
+            struck = 1;
         }
         thor.sendActionBar(Component.text(
                 "Hammer struck " + struck + (struck == 1 ? " enemy" : " enemies"),
                 NamedTextColor.YELLOW));
+    }
+
+    private boolean validTarget(
+            org.bukkit.entity.Player thor,
+            org.bukkit.entity.Player target
+    ) {
+        return !target.equals(thor)
+                && target.isOnline()
+                && target.isValid()
+                && !target.isDead()
+                && target.getGameMode() != GameMode.SPECTATOR
+                && environment.teams().areEnemies(
+                thor.getUniqueId(), target.getUniqueId())
+                && !environment.freshSpawns().isFresh(
+                target.getUniqueId(), Duration.ofSeconds(4))
+                && thor.hasLineOfSight(target);
+    }
+
+    static int gearStrength(org.bukkit.entity.Player player) {
+        int score = 0;
+        for (ItemStack armor : player.getInventory().getArmorContents()) {
+            if (armor == null || armor.getType().isAir()) {
+                continue;
+            }
+            score += materialTier(armor.getType()) * 100;
+            score += armor.getEnchantmentLevel(Enchantment.PROTECTION) * 12;
+            score += armor.getEnchantmentLevel(Enchantment.PROJECTILE_PROTECTION) * 4;
+            score += armor.getEnchantmentLevel(Enchantment.BLAST_PROTECTION) * 4;
+            score += armor.getEnchantmentLevel(Enchantment.FIRE_PROTECTION) * 4;
+        }
+        ItemStack weapon = player.getInventory().getItemInMainHand();
+        if (!weapon.getType().isAir()) {
+            score += materialTier(weapon.getType()) * 45;
+            score += weapon.getEnchantmentLevel(Enchantment.SHARPNESS) * 10;
+            score += weapon.getEnchantmentLevel(Enchantment.POWER) * 8;
+        }
+        return score;
+    }
+
+    private static int materialTier(Material material) {
+        String name = material.name();
+        if (name.startsWith("NETHERITE_")) {
+            return 6;
+        }
+        if (name.startsWith("DIAMOND_")) {
+            return 5;
+        }
+        if (name.startsWith("IRON_")) {
+            return 4;
+        }
+        if (name.startsWith("CHAINMAIL_")) {
+            return 3;
+        }
+        if (name.startsWith("GOLDEN_") || name.startsWith("STONE_")) {
+            return 2;
+        }
+        if (name.startsWith("LEATHER_") || name.startsWith("WOODEN_")) {
+            return 1;
+        }
+        return material == Material.BOW || material == Material.CROSSBOW ? 2 : 0;
     }
 
     private static void applyResistance(org.bukkit.entity.Player player, Duration duration) {

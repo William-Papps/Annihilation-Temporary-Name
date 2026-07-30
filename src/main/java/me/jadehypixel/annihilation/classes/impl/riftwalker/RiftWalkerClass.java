@@ -83,6 +83,18 @@ public final class RiftWalkerClass implements AnnihilationClass {
     }
 
     @Override
+    public boolean ownsCooldown(
+            ClassItemId itemId,
+            String cooldownId,
+            java.util.UUID playerId
+    ) {
+        return AnnihilationClass.super.ownsCooldown(
+                itemId, cooldownId, playerId)
+                || itemId.equals(RIFT_OPENER)
+                && cooldownId.equals("rift");
+    }
+
+    @Override
     public Collection<? extends Listener> listeners(ClassEnvironment supplied) {
         initialize(supplied);
         return List.of(ability);

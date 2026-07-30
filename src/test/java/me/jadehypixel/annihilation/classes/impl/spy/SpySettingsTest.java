@@ -22,9 +22,9 @@ class SpySettingsTest {
         assertEquals(Duration.ofSeconds(40), settings.fleeCooldown());
         assertEquals(20.0D, settings.fleeEnemyNexusRadius());
         assertEquals(16.0D, settings.cloneTargetRange());
-        assertEquals(0.30D, settings.cloneMovementPerTick());
+        assertEquals(0.15D, settings.cloneMovementPerTick());
         assertEquals(2.5D, settings.clonePunchRange());
-        assertEquals(2L, settings.clonePulseTicks());
+        assertEquals(20L, settings.clonePulseTicks());
     }
 
     @Test

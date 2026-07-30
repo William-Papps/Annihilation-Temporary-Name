@@ -16,6 +16,7 @@ import me.jadehypixel.annihilation.combat.PaperCombatService;
 import me.jadehypixel.annihilation.classes.item.BukkitLoadoutApplicator;
 import me.jadehypixel.annihilation.classes.item.ClassItemFactory;
 import me.jadehypixel.annihilation.classes.item.ClassItemTagger;
+import me.jadehypixel.annihilation.classes.item.ClassItemReturnService;
 import me.jadehypixel.annihilation.classes.lifecycle.UnequipReason;
 import me.jadehypixel.annihilation.classes.menu.ClassMenuService;
 import me.jadehypixel.annihilation.classes.menu.PaperClassMenuService;
@@ -58,6 +59,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Plugin-owned aggregate for the incremental class framework.
@@ -94,6 +96,9 @@ public final class ClassFramework implements ClassEnvironment {
     private final FreshSpawnService freshSpawns;
     private final CombatService combat;
     private final FireEffectService fires;
+    private HeldClassItemDisplay heldClassItems;
+    private ClassItemReturnService itemReturns;
+    private Function<Location, String> gameInstanceIdResolver;
 
     private ClassFramework(
             Plugin plugin,
@@ -158,6 +163,18 @@ public final class ClassFramework implements ClassEnvironment {
         this.freshSpawns = freshSpawns;
         this.combat = combat;
         this.fires = fires;
+        this.itemReturns = (ownerId, item, sourceId, matchId) -> {
+            Player owner = plugin.getServer().getPlayer(ownerId);
+            if (owner == null) {
+                return;
+            }
+            owner.getInventory().addItem(item).values().forEach(leftover ->
+                    owner.getWorld().dropItemNaturally(
+                            owner.getLocation(), leftover));
+        };
+        this.gameInstanceIdResolver = location ->
+                Objects.requireNonNull(location.getWorld(), "location.world")
+                        .getName();
     }
 
     public static ClassFramework create(
@@ -672,10 +689,12 @@ public final class ClassFramework implements ClassEnvironment {
         });
         checkedPlugin.getServer().getPluginManager().registerEvents(
                 new ClassItemPolicyListener(checkedRegistry, itemTagger), checkedPlugin);
+        HeldClassItemDisplay heldClassItems = new HeldClassItemDisplay(
+                checkedPlugin, checkedRegistry, players, itemTagger,
+                framework.cooldowns());
+        framework.heldClassItems = heldClassItems;
         checkedPlugin.getServer().getPluginManager().registerEvents(
-                new HeldClassItemDisplay(
-                        checkedPlugin, checkedRegistry, players, itemTagger, framework.cooldowns()),
-                checkedPlugin);
+                heldClassItems, checkedPlugin);
         checkedPlugin.getServer().getPluginManager().registerEvents(blockingItems, checkedPlugin);
         checkedPlugin.getServer().getPluginManager().registerEvents(fires, checkedPlugin);
         checkedPlugin.getServer().getPluginManager().registerEvents(
@@ -696,6 +715,32 @@ public final class ClassFramework implements ClassEnvironment {
 
     public ClassRegistry registry() {
         return registry;
+    }
+
+    public void configureHeldItemEligibility(
+            Predicate<Player> eligibility
+    ) {
+        heldClassItems.configureEligibility(eligibility);
+    }
+
+    public void configureItemReturns(
+            ClassItemReturnService itemReturns
+    ) {
+        this.itemReturns = Objects.requireNonNull(
+                itemReturns, "itemReturns");
+    }
+
+    public void configureGameInstanceIds(
+            Function<Location, String> resolver
+    ) {
+        gameInstanceIdResolver = Objects.requireNonNull(
+                resolver, "resolver");
+    }
+
+    @Override
+    public String gameInstanceId(Location location) {
+        return gameInstanceIdResolver.apply(
+                Objects.requireNonNull(location, "location"));
     }
 
     @Override
@@ -725,6 +770,11 @@ public final class ClassFramework implements ClassEnvironment {
 
     public ClassItemFactory itemFactory() {
         return itemFactory;
+    }
+
+    @Override
+    public ClassItemReturnService itemReturns() {
+        return itemReturns;
     }
 
     public BukkitLoadoutApplicator loadouts() {

@@ -51,6 +51,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.potion.PotionType;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
@@ -442,12 +443,32 @@ public final class ArcherClass implements AnnihilationClass {
 
         @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
         public void onLaunchProjectile(PlayerLaunchProjectileEvent event) {
-            if (event.getProjectile() instanceof AbstractArrow
-                    && environment.activeClassGuard().isActive(
+            if (!(event.getProjectile() instanceof AbstractArrow arrow)
+                    || !environment.activeClassGuard().isActive(
                     event.getPlayer(), OfficialClassIds.ARCHER)
-                    && environment.itemTagger().is(event.getItemStack(), INFINITY_ARROW)) {
-                event.setShouldConsume(false);
+                    || !environment.itemTagger().is(
+                    event.getItemStack(), INFINITY_ARROW)) {
+                return;
             }
+            event.setShouldConsume(false);
+            arrow.getPersistentDataContainer().set(
+                    new NamespacedKey(environment.plugin(),
+                            "archer_infinity_arrow"),
+                    PersistentDataType.BYTE,
+                    (byte) 1);
+            arrow.getPersistentDataContainer().set(
+                    new NamespacedKey(environment.plugin(),
+                            "archer_infinity_owner"),
+                    PersistentDataType.STRING,
+                    event.getPlayer().getUniqueId().toString());
+            arrow.getPersistentDataContainer().set(
+                    new NamespacedKey(environment.plugin(),
+                            "archer_infinity_throw"),
+                    PersistentDataType.STRING,
+                    UUID.randomUUID().toString());
+            UUID ownerId = event.getPlayer().getUniqueId();
+            environment.scheduler().runLater(
+                    1L, () -> normalizeInfinityArrow(ownerId));
         }
 
         @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
@@ -498,5 +519,37 @@ public final class ArcherClass implements AnnihilationClass {
                 event.getInventory().setResult(null);
             }
         }
+    }
+
+    private void normalizeInfinityArrow(UUID playerId) {
+        Player player = Bukkit.getPlayer(playerId);
+        if (player == null || !player.isOnline()
+                || !environment.activeClassGuard().isActive(
+                player, OfficialClassIds.ARCHER)) {
+            return;
+        }
+        int retainedSlot = -1;
+        ItemStack[] storage =
+                player.getInventory().getStorageContents();
+        for (int slot = 0; slot < storage.length; slot++) {
+            ItemStack item = storage[slot];
+            if (!environment.itemTagger().is(
+                    item, INFINITY_ARROW)) {
+                continue;
+            }
+            if (retainedSlot < 0) {
+                retainedSlot = slot;
+                item.setAmount(1);
+            } else {
+                player.getInventory().setItem(slot, null);
+            }
+        }
+        if (retainedSlot >= 0) {
+            return;
+        }
+        ClassItemDefinition definition = loadout.find(INFINITY_ARROW)
+                .orElseThrow().item();
+        player.getInventory().addItem(
+                environment.itemFactory().create(definition));
     }
 }

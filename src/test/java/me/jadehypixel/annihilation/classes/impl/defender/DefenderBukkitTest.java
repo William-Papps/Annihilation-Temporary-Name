@@ -199,34 +199,32 @@ class DefenderBukkitTest {
     }
 
     @Test
-    void alertPersistsOwnerDeathAndCannotBeCollectedByAnyone() {
+    void enemyTriggersExactlyOneAlertAndOwnerDeathCleansItUp() {
         Item alert = placeAlert();
         assertEquals(1, defender.alertCount());
-        assertTrue(owner.getInventory().getItem(5) == null
-                || owner.getInventory().getItem(5).getType().isAir());
-
-        framework.players().deactivate(owner.getUniqueId(), UnequipReason.DEATH);
-        assertEquals(1, defender.alertCount());
+        assertEquals(DefenderClass.ALERT_ITEM,
+                framework.itemTagger().identify(owner.getInventory().getItem(5)).orElseThrow());
 
         EntityPickupItemEvent friendlyPickup = new EntityPickupItemEvent(ally, alert, 0);
         server.getPluginManager().callEvent(friendlyPickup);
         assertTrue(friendlyPickup.isCancelled());
         assertEquals(1, defender.alertCount());
 
-        enemy.getInventory().setItemInMainHand(new ItemStack(Material.STONE));
-        EntityPickupItemEvent occupiedPickup = new EntityPickupItemEvent(enemy, alert, 0);
-        server.getPluginManager().callEvent(occupiedPickup);
-        assertTrue(occupiedPickup.isCancelled());
-        assertEquals(1, defender.alertCount());
-
-        enemy.getInventory().setItemInMainHand(null);
         EntityPickupItemEvent enemyPickup = new EntityPickupItemEvent(enemy, alert, 0);
         server.getPluginManager().callEvent(enemyPickup);
 
         assertTrue(enemyPickup.isCancelled());
-        assertEquals(1, defender.alertCount());
-        assertTrue(enemy.getInventory().getItemInMainHand().isEmpty());
-        assertTrue(alert.isValid());
+        assertEquals(0, defender.alertCount());
+        assertFalse(alert.isValid());
+
+    }
+
+    @Test
+    void ownerDeathRemovesUntriggeredAlert() {
+        Item replacement = placeAlert();
+        framework.players().deactivate(owner.getUniqueId(), UnequipReason.DEATH);
+        assertEquals(0, defender.alertCount());
+        assertFalse(replacement.isValid());
     }
 
     @Test

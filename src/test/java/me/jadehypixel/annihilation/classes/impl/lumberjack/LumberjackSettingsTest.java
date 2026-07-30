@@ -19,10 +19,10 @@ class LumberjackSettingsTest {
         assertEquals(1.0D, settings.axeBonusDamage());
         assertEquals(Duration.ofSeconds(15), settings.bruteForceDuration());
         assertEquals(Duration.ofSeconds(45), settings.bruteForceCooldown());
-        assertEquals(3, settings.woodGoldDurabilityDamage());
-        assertEquals(6, settings.stoneDurabilityDamage());
-        assertEquals(9, settings.ironDurabilityDamage());
-        assertEquals(12, settings.diamondNetheriteDurabilityDamage());
+        assertEquals(2, settings.woodGoldDurabilityDamage());
+        assertEquals(3, settings.stoneDurabilityDamage());
+        assertEquals(5, settings.ironDurabilityDamage());
+        assertEquals(6, settings.diamondNetheriteDurabilityDamage());
     }
 
     @Test

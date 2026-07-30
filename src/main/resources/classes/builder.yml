@@ -14,5 +14,4 @@ mechanics:
     duration-seconds: 8
     mining-fatigue-amplifier: 1
     engineer-mining-fatigue-amplifier: 0
-    friendly-spacing-blocks: 8.0
-    enemy-spacing-blocks: 3.0
+    minimum-spacing-blocks: 7.0

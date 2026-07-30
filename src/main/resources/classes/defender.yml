@@ -10,4 +10,4 @@ mechanics:
     period-ticks: 10
     regeneration-duration-ticks: 30
   warp: {cooldown-seconds: 20}
-  alert: {sound-radius: 16.0, particle-count: 16}
+  alert: {sound-radius: 16.0, particle-count: 16, placement-cooldown-seconds: 3}

@@ -19,8 +19,8 @@ class FarmerSettingsTest {
         assertEquals(Duration.ofSeconds(30), settings.feastCooldown());
         assertEquals(4.0F, settings.feastSaturation());
         assertEquals(Duration.ofSeconds(90), settings.famineCooldown());
-        assertEquals(Duration.ofSeconds(30), settings.famineDuration());
-        assertEquals(5, settings.famineMinimumFood());
+        assertEquals(Duration.ofSeconds(9), settings.famineDuration());
+        assertEquals(9, settings.famineFoodPoints());
         assertEquals(0.30D, settings.foodBonusChance());
         assertEquals(2.0D, settings.foodHealing());
         assertEquals(2.0F, settings.foodSaturation());
@@ -35,7 +35,7 @@ class FarmerSettingsTest {
         assertThrows(IllegalArgumentException.class, () -> FarmerSettings.from(
                 configured("abilities.radius-blocks", 0)));
         assertThrows(IllegalArgumentException.class, () -> FarmerSettings.from(
-                configured("famine.minimum-food-points", 21)));
+                configured("famine.food-points", 21)));
         assertThrows(IllegalArgumentException.class, () -> FarmerSettings.from(
                 configured("food.bonus-chance", 1.1D)));
         assertThrows(IllegalArgumentException.class, () -> FarmerSettings.from(

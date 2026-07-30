@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 /** Administrative validation and atomic reload command. */
@@ -26,23 +27,30 @@ public final class AnniAdminCommand implements TabExecutor {
     private final Supplier<MessageService> messages;
     private final Consumer<ConfigurationSnapshot> onActivated;
     private final CombatLogoutService combatLogouts;
+    private final BiFunction<CommandSender, String[], Boolean> regionDiagnostics;
 
     public AnniAdminCommand(
             ConfigurationManager manager,
             Supplier<MessageService> messages,
             Consumer<ConfigurationSnapshot> onActivated,
-            CombatLogoutService combatLogouts) {
+            CombatLogoutService combatLogouts,
+            BiFunction<CommandSender, String[], Boolean> regionDiagnostics) {
         this.manager = Objects.requireNonNull(manager, "manager");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.onActivated = Objects.requireNonNull(onActivated, "onActivated");
         this.combatLogouts = Objects.requireNonNull(
                 combatLogouts, "combatLogouts");
+        this.regionDiagnostics = Objects.requireNonNull(
+                regionDiagnostics, "regionDiagnostics");
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length > 0
                 && "debug".equalsIgnoreCase(args[0])) {
+            if (regionDiagnostics.apply(sender, args)) {
+                return true;
+            }
             if (combatLogouts.handleAdmin(sender, args)) {
                 return true;
             }
@@ -149,6 +157,23 @@ public final class AnniAdminCommand implements TabExecutor {
     public List<String> onTabComplete(
             CommandSender sender, Command command, String alias, String[] args) {
         if (!sender.hasPermission(PERMISSION) || args.length != 1) {
+            if (args.length >= 1
+                    && "debug".equalsIgnoreCase(args[0])
+                    && sender.hasPermission(
+                    CombatLogoutService.DEBUG_PERMISSION)) {
+                if (args.length == 2) {
+                    return List.of("combatlogout", "region").stream()
+                            .filter(value -> value.startsWith(
+                                    args[1].toLowerCase(Locale.ROOT)))
+                            .toList();
+                }
+                if (args.length == 3
+                        && "region".equalsIgnoreCase(args[1])) {
+                    return "here".startsWith(
+                            args[2].toLowerCase(Locale.ROOT))
+                            ? List.of("here") : List.of();
+                }
+            }
             if (args.length > 0
                     && "debug".equalsIgnoreCase(args[0])
                     && sender.hasPermission(

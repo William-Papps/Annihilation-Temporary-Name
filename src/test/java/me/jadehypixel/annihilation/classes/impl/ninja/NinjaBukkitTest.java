@@ -60,7 +60,6 @@ class NinjaBukkitTest {
     void setUp() {
         server = MockBukkit.mock();
         plugin = MockBukkit.createMockPlugin("AnnihilationPlugin");
-        plugin.getConfig().set("classes.ninja.ascension.toggle-lock-seconds", 0);
         world = server.addSimpleWorld("world");
         ninjaPlayer = addPlayer("NinjaTester", 0.0D, 65.0D, 0.0D, TeamId.RED);
         ally = addPlayer("AllyTester", 2.0D, 65.0D, 0.0D, TeamId.RED);
@@ -112,7 +111,7 @@ class NinjaBukkitTest {
         assertEquals(4, shuriken.getAmount());
         assertEquals(NinjaClass.SHURIKEN,
                 framework.itemTagger().identify(shuriken).orElseThrow());
-        assertEquals(Material.RABBIT_FOOT, ninjaPlayer.getInventory().getItem(5).getType());
+        assertNull(ninjaPlayer.getInventory().getItem(5));
         assertTrue(ninjaPlayer.isSilent());
     }
 
@@ -158,7 +157,7 @@ class NinjaBukkitTest {
         hit(projectile, enemy);
 
         assertEquals(1, combat.hits().size());
-        assertEquals(1.0D, combat.hits().getFirst().damage().amount());
+        assertEquals(2.0D, combat.hits().getFirst().damage().amount());
         assertEquals(DamageKind.TRUE, combat.hits().getFirst().damage().kind());
         assertTrue(combat.hits().getFirst().damage().awardsKillCredit());
         assertFalse(enemy.hasPotionEffect(PotionEffectType.INVISIBILITY));
@@ -178,7 +177,7 @@ class NinjaBukkitTest {
         assertEquals(3, combat.hits().size());
         assertTrue(combat.hits().stream()
                 .allMatch(hit -> hit.damage().kind() == DamageKind.TRUE
-                        && hit.damage().amount() == 1.0D));
+                        && hit.damage().amount() == 2.0D));
         PotionEffect slowness = enemy.getPotionEffect(PotionEffectType.SLOWNESS);
         PotionEffect poison = enemy.getPotionEffect(PotionEffectType.POISON);
         int representedHits = (slowness == null ? 0 : slowness.getDuration() / 60)
@@ -227,30 +226,12 @@ class NinjaBukkitTest {
     }
 
     @Test
-    void ascensionTogglesPermanentJumpBoostTwoAndRestoresCleanly() {
-        interact(5, Action.RIGHT_CLICK_AIR);
-
-        PotionEffect jump = ninjaPlayer.getPotionEffect(PotionEffectType.JUMP_BOOST);
-        assertNotNull(jump);
-        assertTrue(jump.isInfinite());
-        assertEquals(1, jump.getAmplifier());
-        assertTrue(ninja.isAscensionEnabled(ninjaPlayer.getUniqueId()));
-
-        interact(5, Action.RIGHT_CLICK_AIR);
-
-        assertFalse(ninja.isAscensionEnabled(ninjaPlayer.getUniqueId()));
-        assertFalse(ninjaPlayer.hasPotionEffect(PotionEffectType.JUMP_BOOST));
-    }
-
-    @Test
-    void classExitRestoresSoundAndCancelsOwnedAscensionAndShurikenWork() {
-        interact(5, Action.RIGHT_CLICK_AIR);
+    void classExitRestoresSoundAndCancelsOwnedShurikenWork() {
         interact(4, Action.RIGHT_CLICK_AIR);
 
         framework.players().activate(ninjaPlayer.getUniqueId(), OfficialClassIds.CIVILIAN);
 
         assertFalse(ninjaPlayer.isSilent());
-        assertFalse(ninjaPlayer.hasPotionEffect(PotionEffectType.JUMP_BOOST));
         assertEquals(0, ninja.trackedShurikenCount());
         assertEquals(0, ninja.pendingShurikenReturnCount(ninjaPlayer.getUniqueId()));
     }

@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ScoutGrapplePhysicsTest {
     private static final ScoutPhysicsSettings SETTINGS = new ScoutPhysicsSettings(
-            0.26D, 0.04D, 0.06D, 0.0167D, 0.15D, 0.5D, 2.5D);
+            0.25D, 0.16D, 0.15D, 0.12D, 0.05D, 0.5D, 2.0D, 1.5D, 0.6D);
 
     @Test
     void aHigherHookProducesAStrongerVerticalLaunch() {
@@ -34,9 +34,8 @@ class ScoutGrapplePhysicsTest {
                 new Vector(0.0D, 0.0D, 1.0D),
                 SETTINGS);
 
-        assertEquals(0.52D, result.getX(), 0.000_001D);
-        assertEquals(0.04D + 0.06D + Math.sqrt(5.0D) * 0.0167D + 0.15D,
-                result.getY(), 0.000_001D);
+        assertEquals(0.57D, result.getX(), 0.000_001D);
+        assertEquals(0.27D, result.getY(), 0.000_001D);
         assertEquals(0.5D, result.getZ(), 0.000_001D);
     }
 
@@ -93,7 +92,7 @@ class ScoutGrapplePhysicsTest {
     @Test
     void upwardAnchorsReceiveExtraLiftWithoutIncreasingDownwardPull() {
         ScoutPhysicsSettings noUpwardBonus = new ScoutPhysicsSettings(
-                0.26D, 0.04D, 0.0D, 0.0167D, 0.15D, 0.5D, 2.5D);
+                0.25D, 0.16D, 0.15D, 0.0D, 0.05D, 0.5D, 2.0D, 1.5D, 0.6D);
         Vector upward = ScoutGrapplePhysics.launchVelocity(
                 new Vector(0.0D, 64.0D, 0.0D),
                 new Vector(4.0D, 67.0D, 0.0D),
@@ -115,19 +114,20 @@ class ScoutGrapplePhysicsTest {
                 new Vector(),
                 noUpwardBonus);
 
-        assertEquals(0.18D, upward.getY() - upwardWithoutBonus.getY(), 0.000_001D);
+        assertEquals(0.36D, upward.getY() - upwardWithoutBonus.getY(), 0.000_001D);
         assertEquals(downwardWithoutBonus.getY(), downward.getY(), 0.000_001D);
         assertTrue(upward.getY() > 0.5D);
     }
 
     @Test
-    void clampsLongPullsToConfiguredMaximumSpeed() {
+    void clampsLongPullsToConfiguredHorizontalAndUpwardMaximums() {
         Vector result = ScoutGrapplePhysics.launchVelocity(
                 new Vector(),
                 new Vector(100.0D, 100.0D, 100.0D),
                 new Vector(5.0D, 5.0D, 5.0D),
                 SETTINGS);
 
-        assertEquals(2.5D, result.length(), 0.000_001D);
+        assertEquals(2.0D, Math.hypot(result.getX(), result.getZ()), 0.000_001D);
+        assertEquals(1.5D, result.getY(), 0.000_001D);
     }
 }

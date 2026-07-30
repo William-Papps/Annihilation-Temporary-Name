@@ -209,7 +209,8 @@ class ConfigurationManagerTest {
                 manager.active().require("lobby.yml").text("map-voting.default-map"));
         assertTrue(Files.isRegularFile(directory.resolve("maps/siege-1v1.yml")));
         assertTrue(Files.readString(directory.resolve(".configuration-bundle-version"))
-                .trim().equals("7"));
+                .trim().equals(Integer.toString(
+                        ConfigurationBundleMigrator.CURRENT_BUNDLE_VERSION)));
     }
 
     @Test
@@ -327,21 +328,74 @@ class ConfigurationManagerTest {
 
         assertTrue(result.successful(), () -> result.problems().toString());
         ConfigurationDocument root = migrated.active().require("config.yml");
-        assertEquals(0.04D, root.decimal(
-                "classes.scout.grapple.physics.vertical-difference-multiplier"));
-        assertEquals(0.26D, root.decimal(
-                "classes.scout.grapple.physics.horizontal-multiplier"));
-        assertEquals(0.06D, root.decimal(
-                "classes.scout.grapple.physics.upward-difference-bonus-multiplier"));
-        assertEquals(0.0167D, root.decimal(
-                "classes.scout.grapple.physics.distance-vertical-multiplier"));
+        assertEquals(0.25D, root.decimal(
+                "classes.scout.grapple.physics.horizontal-base-pull"));
+        assertEquals(0.16D, root.decimal(
+                "classes.scout.grapple.physics.horizontal-distance-scaling"));
         assertEquals(0.15D, root.decimal(
-                "classes.scout.grapple.physics.vertical-boost"));
-        assertFalse(migrated.active().require("classes/scout.yml")
-                .value("mechanics.grapple.physics").isPresent());
+                "classes.scout.grapple.physics.vertical-base-pull"));
+        assertEquals(0.12D, root.decimal(
+                "classes.scout.grapple.physics.positive-height-scaling"));
+        assertEquals(0.05D, root.decimal(
+                "classes.scout.grapple.physics.negative-height-scaling"));
+        assertEquals(2.0D, root.decimal(
+                "classes.scout.grapple.physics.maximum-horizontal-speed"));
+        assertEquals(1.5D, root.decimal(
+                "classes.scout.grapple.physics.maximum-upward-speed"));
+        assertEquals(0.6D, root.decimal(
+                "classes.scout.grapple.physics.maximum-downward-speed"));
+        ConfigurationDocument scoutDocument =
+                migrated.active().require("classes/scout.yml");
+        assertEquals(0.25D, scoutDocument.decimal(
+                "mechanics.grapple.physics.horizontal-base-pull"));
+        assertFalse(scoutDocument.value(
+                "mechanics.grapple.physics.horizontal-multiplier").isPresent());
         assertFalse(result.problems().stream().anyMatch(problem ->
                 problem.file().equals("classes/scout.yml")
                         && problem.path().contains("physics")));
+    }
+
+    @Test
+    void migratesPreviouslyExtractedKitDefaultsWithoutOverwritingCustomValues()
+            throws Exception {
+        ConfigurationManager initial = new ConfigurationManager(
+                directory, getClass().getClassLoader(), Logger.getAnonymousLogger());
+        assertTrue(initial.initialize().successful());
+        Files.writeString(
+                directory.resolve(".configuration-bundle-version"),
+                "7\n",
+                StandardCharsets.UTF_8);
+
+        Path ninjaPath = directory.resolve("classes/ninja.yml");
+        Files.writeString(
+                ninjaPath,
+                Files.readString(ninjaPath, StandardCharsets.UTF_8)
+                        .replace("damage: 2.0", "damage: 1.0")
+                        + System.lineSeparator()
+                        + "  ascension: {toggle-lock-seconds: 5, jump-boost-level: 2}"
+                        + System.lineSeparator(),
+                StandardCharsets.UTF_8);
+        Path lumberjackPath = directory.resolve("classes/lumberjack.yml");
+        Files.writeString(
+                lumberjackPath,
+                Files.readString(lumberjackPath, StandardCharsets.UTF_8)
+                        .replace("wood-gold: 2", "wood-gold: 4")
+                        .replace("stone: 3", "stone: 6"),
+                StandardCharsets.UTF_8);
+
+        ConfigurationManager migrated = new ConfigurationManager(
+                directory, getClass().getClassLoader(), Logger.getAnonymousLogger());
+        ConfigurationReloadResult result = migrated.initialize();
+
+        assertTrue(result.successful(), () -> result.problems().toString());
+        assertEquals(2.0D, migrated.active().require("classes/ninja.yml")
+                .decimal("mechanics.shuriken.damage"));
+        assertFalse(migrated.active().require("classes/ninja.yml")
+                .value("mechanics.ascension").isPresent());
+        assertEquals(4, migrated.active().require("classes/lumberjack.yml")
+                .integer("mechanics.brute-force.armor-damage.wood-gold"));
+        assertEquals(3, migrated.active().require("classes/lumberjack.yml")
+                .integer("mechanics.brute-force.armor-damage.stone"));
     }
 
     @Test

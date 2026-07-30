@@ -23,8 +23,7 @@ public record BuilderSettings(
         Duration delayingDuration,
         int delayingAmplifier,
         int engineerDelayingAmplifier,
-        double friendlyPlacementDistance,
-        double enemyPlacementDistance
+        double placementDistance
 ) {
     public BuilderSettings {
         requirePositive(resourceDropCooldown, "Resource Drop cooldown");
@@ -48,8 +47,7 @@ public record BuilderSettings(
             throw new IllegalArgumentException("Mining Fatigue amplifiers cannot be negative");
         }
         requirePositiveFinite(delayingRadius, "Delaying radius");
-        requirePositiveFinite(friendlyPlacementDistance, "Friendly placement distance");
-        requirePositiveFinite(enemyPlacementDistance, "Enemy placement distance");
+        requirePositiveFinite(placementDistance, "Placement distance");
     }
 
     public static BuilderSettings from(ClassConfig config) {
@@ -98,8 +96,11 @@ public record BuilderSettings(
                         Duration.ofMinutes(10)),
                 checked.integer("delaying-block.mining-fatigue-amplifier", 1, 0, 255),
                 checked.integer("delaying-block.engineer-mining-fatigue-amplifier", 0, 0, 255),
-                checked.decimal("delaying-block.friendly-spacing-blocks", 8.0D, 0.1D, 128.0D),
-                checked.decimal("delaying-block.enemy-spacing-blocks", 3.0D, 0.1D, 128.0D));
+                checked.decimal(
+                        "delaying-block.minimum-spacing-blocks",
+                        7.0D,
+                        0.1D,
+                        128.0D));
     }
 
     int maximum(BuilderResource resource) {

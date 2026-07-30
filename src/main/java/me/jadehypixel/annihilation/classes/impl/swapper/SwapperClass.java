@@ -111,6 +111,18 @@ public final class SwapperClass implements AnnihilationClass {
     }
 
     @Override
+    public boolean ownsCooldown(
+            ClassItemId itemId,
+            String cooldownId,
+            UUID playerId
+    ) {
+        return AnnihilationClass.super.ownsCooldown(
+                itemId, cooldownId, playerId)
+                || itemId.equals(SWAPPER)
+                && cooldownId.equals("swap");
+    }
+
+    @Override
     public Collection<? extends Listener> listeners(ClassEnvironment environment) {
         initialize(environment);
         return List.of(new SwapperListener());

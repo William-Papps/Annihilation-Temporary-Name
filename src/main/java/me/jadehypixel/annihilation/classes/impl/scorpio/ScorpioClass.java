@@ -25,6 +25,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -171,9 +172,14 @@ public final class ScorpioClass implements AnnihilationClass {
         }
 
         Snowball projectile = hookLauncher.launch(caster);
+        projectile.setVelocity(projectile.getVelocity()
+                .multiply(settings.projectileSpeedMultiplier()));
         projectile.setItem(new ItemStack(Material.NETHER_STAR));
         HookShot shot = new HookShot(
-                projectile.getUniqueId(), caster.getUniqueId(), mode);
+                projectile.getUniqueId(),
+                caster.getUniqueId(),
+                mode,
+                caster.getLocation().clone());
         hookShots.put(projectile.getUniqueId(), shot);
         shot.runtimeResource = environment.players().runtime(caster.getUniqueId()).track(
                 ResourceLifetime.ACTIVE_CLASS,
@@ -214,7 +220,11 @@ public final class ScorpioClass implements AnnihilationClass {
                 0.0D);
     }
 
-    private boolean pullEnemy(Player caster, Player target) {
+    private boolean pullEnemy(
+            Player caster,
+            Player target,
+            Location launchLocation
+    ) {
         if (!isEligible(caster, target)
                 || !environment.teams().areEnemies(
                 caster.getUniqueId(), target.getUniqueId())) {
@@ -232,10 +242,17 @@ public final class ScorpioClass implements AnnihilationClass {
             return false;
         }
         Optional<org.bukkit.Location> destination = landingValidator.destination(
-                caster, settings.enemyLandingDistance());
+                launchLocation, settings.enemyLandingDistance());
         if (destination.isEmpty()) {
             caster.sendActionBar(Component.text(
                     "There is not enough room in front of you.", NamedTextColor.RED));
+            return false;
+        }
+        if (!environment.regions().isInsidePlayableMap(destination.orElseThrow())
+                || environment.regions().isProtectedFor(
+                target.getUniqueId(), destination.orElseThrow())) {
+            caster.sendActionBar(Component.text(
+                    "The hook destination is protected.", NamedTextColor.RED));
             return false;
         }
         if (!target.teleport(
@@ -284,7 +301,7 @@ public final class ScorpioClass implements AnnihilationClass {
                     boolean success = caster != null
                             && environment.activeClassGuard().isActive(
                             caster, OfficialClassIds.SCORPIO)
-                            && pullEnemy(caster, target);
+                            && pullEnemy(caster, target, shot.launchLocation);
                     finishShot(projectileId, success);
                 });
     }
@@ -484,16 +501,23 @@ public final class ScorpioClass implements AnnihilationClass {
         private final UUID projectileId;
         private final UUID casterId;
         private final HookMode mode;
+        private final Location launchLocation;
         private RuntimeResource runtimeResource;
         private ScheduledTask expiryTask;
         private ScheduledTask trailTask;
         private ScheduledTask delayedTeleportTask;
         private boolean pendingTeleport;
 
-        private HookShot(UUID projectileId, UUID casterId, HookMode mode) {
+        private HookShot(
+                UUID projectileId,
+                UUID casterId,
+                HookMode mode,
+                Location launchLocation
+        ) {
             this.projectileId = projectileId;
             this.casterId = casterId;
             this.mode = mode;
+            this.launchLocation = launchLocation.clone();
         }
     }
 }

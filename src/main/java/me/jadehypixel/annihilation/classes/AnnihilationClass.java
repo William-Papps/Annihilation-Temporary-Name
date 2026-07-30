@@ -1,6 +1,7 @@
 package me.jadehypixel.annihilation.classes;
 
 import me.jadehypixel.annihilation.classes.item.ClassLoadout;
+import me.jadehypixel.annihilation.classes.item.ClassItemId;
 import me.jadehypixel.annihilation.classes.lifecycle.ClassPlayerContext;
 import me.jadehypixel.annihilation.classes.lifecycle.UnequipReason;
 import org.bukkit.event.Listener;
@@ -8,6 +9,7 @@ import org.bukkit.event.Listener;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Root contract for a class implementation. Event behavior is supplied by focused listener and
@@ -26,6 +28,14 @@ public interface AnnihilationClass {
 
     default Map<String, String> legacyItemIdAliases() {
         return Map.of();
+    }
+
+    default boolean ownsCooldown(
+            ClassItemId itemId,
+            String cooldownId,
+            UUID playerId
+    ) {
+        return itemId.itemId().equals(cooldownId);
     }
 
     default Collection<? extends Listener> listeners(ClassEnvironment environment) {

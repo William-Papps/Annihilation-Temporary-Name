@@ -24,9 +24,7 @@ class NinjaClassTest {
         assertEquals(new InventoryPosition(4),
                 ninja.loadout().require(NinjaClass.SHURIKEN).defaultPosition());
         assertEquals(4, ninja.loadout().require(NinjaClass.SHURIKEN).item().amount());
-        assertEquals(new InventoryPosition(5),
-                ninja.loadout().require(NinjaClass.MASTERFUL_ASCENSION).defaultPosition());
-        assertEquals(11, ninja.loadout().entries().size());
+        assertEquals(10, ninja.loadout().entries().size());
         assertFalse(ninja.loadout().entries().stream()
                 .anyMatch(entry -> entry.item().id().itemId().equals("shovel")));
         assertTrue(ninja.metadata().sources().stream()

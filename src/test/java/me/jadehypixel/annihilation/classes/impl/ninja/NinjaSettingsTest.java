@@ -26,11 +26,9 @@ class NinjaSettingsTest {
         assertEquals(Duration.ofSeconds(15), settings.shurikenReturnDelay());
         assertEquals(Duration.ofSeconds(10), settings.shurikenProjectileLifetime());
         assertEquals(3, settings.shurikenProjectilesPerVolley());
-        assertEquals(1.0D, settings.shurikenDamage());
+        assertEquals(2.0D, settings.shurikenDamage());
         assertEquals(Duration.ofSeconds(3), settings.magicSlownessDuration());
         assertEquals(Duration.ofSeconds(2), settings.magicPoisonDuration());
-        assertEquals(Duration.ofSeconds(5), settings.ascensionToggleLock());
-        assertEquals(2, settings.ascensionJumpLevel());
     }
 
     @Test
@@ -57,8 +55,6 @@ class NinjaSettingsTest {
                     case "vertical-knockback" -> 0.25D;
                     case "magic-slowness-seconds" -> 4.0D;
                     case "magic-poison-seconds" -> 3.0D;
-                    case "toggle-lock-seconds" -> 0.0D;
-                    case "jump-boost-level" -> 3;
                     default -> null;
                 }));
 
@@ -71,7 +67,5 @@ class NinjaSettingsTest {
         assertEquals(5, settings.shurikenProjectilesPerVolley());
         assertEquals(2.0D, settings.shurikenDamage());
         assertEquals(2.2D, settings.shurikenVelocity());
-        assertEquals(Duration.ZERO, settings.ascensionToggleLock());
-        assertEquals(3, settings.ascensionJumpLevel());
     }
 }

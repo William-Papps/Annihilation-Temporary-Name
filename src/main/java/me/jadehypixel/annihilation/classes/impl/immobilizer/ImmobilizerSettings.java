@@ -25,12 +25,12 @@ public record ImmobilizerSettings(
                 checked.decimal("hold.maximum-armor-points", 20.0D, 0.1D, 100.0D),
                 checked.seconds(
                         "hold.minimum-seconds",
-                        Duration.ofSeconds(2),
+                        Duration.ofSeconds(3),
                         Duration.ofMillis(50),
                         Duration.ofMinutes(1)),
                 checked.seconds(
                         "hold.maximum-seconds",
-                        Duration.ofSeconds(5),
+                        Duration.ofSeconds(6),
                         Duration.ofMillis(50),
                         Duration.ofMinutes(1)),
                 checked.seconds(
@@ -41,7 +41,7 @@ public record ImmobilizerSettings(
                 checked.decimal("area.radius", 5.0D, 0.1D, 100.0D),
                 checked.seconds(
                         "area.slowness-seconds",
-                        Duration.ofSeconds(5),
+                        Duration.ofSeconds(6),
                         Duration.ofMillis(50),
                         Duration.ofMinutes(1)),
                 checked.seconds(

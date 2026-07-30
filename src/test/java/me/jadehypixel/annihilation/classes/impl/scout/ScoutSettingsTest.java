@@ -21,13 +21,15 @@ class ScoutSettingsTest {
         assertEquals(Duration.ofSeconds(5), settings.combatTagDuration());
         assertEquals(0.5D, settings.fallDamageMultiplier());
         assertEquals(0.25D, settings.durabilityLossChance());
-        assertEquals(0.26D, settings.physics().horizontalMultiplier());
-        assertEquals(0.04D, settings.physics().verticalDifferenceMultiplier());
-        assertEquals(0.06D, settings.physics().upwardDifferenceBonusMultiplier());
-        assertEquals(0.0167D, settings.physics().distanceVerticalMultiplier());
-        assertEquals(0.15D, settings.physics().verticalBoost());
+        assertEquals(0.25D, settings.physics().horizontalBasePull());
+        assertEquals(0.16D, settings.physics().horizontalDistanceScaling());
+        assertEquals(0.15D, settings.physics().verticalBasePull());
+        assertEquals(0.12D, settings.physics().positiveHeightScaling());
+        assertEquals(0.05D, settings.physics().negativeHeightScaling());
         assertEquals(0.5D, settings.physics().momentumMultiplier());
-        assertEquals(2.5D, settings.physics().maximumSpeed());
+        assertEquals(2.0D, settings.physics().maximumHorizontalSpeed());
+        assertEquals(1.5D, settings.physics().maximumUpwardSpeed());
+        assertEquals(0.6D, settings.physics().maximumDownwardSpeed());
     }
 
     @Test
@@ -43,7 +45,7 @@ class ScoutSettingsTest {
     void rejectsNonPositiveMaximumGrappleSpeed() {
         ClassConfig config = new ClassConfig(
                 OfficialClassIds.SCOUT,
-                Map.of("classes.scout.grapple.physics.maximum-speed", 0.0D)::get);
+                Map.of("classes.scout.grapple.physics.maximum-upward-speed", 0.0D)::get);
 
         assertThrows(IllegalArgumentException.class, () -> ScoutSettings.from(config));
     }

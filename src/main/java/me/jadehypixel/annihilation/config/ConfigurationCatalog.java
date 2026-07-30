@@ -15,7 +15,6 @@ public final class ConfigurationCatalog {
             "preferences",
             "class-layout",
             "kit-shop",
-            "enchants",
             "cosmetics",
             "stats",
             "game-browser",
@@ -37,7 +36,10 @@ public final class ConfigurationCatalog {
 
     public static List<ConfigurationFileSpec> standardFiles() {
         List<ConfigurationFileSpec> files = new ArrayList<>();
-        files.add(new ConfigurationFileSpec("config.yml", 10, ReloadCategory.RESTART));
+        files.add(new ConfigurationFileSpec(
+                "config.yml",
+                PluginConfigurationMigrator.CURRENT_VERSION,
+                ReloadCategory.RESTART));
         files.add(file("messages.yml", ReloadCategory.LIVE));
         files.add(file("theme.yml", ReloadCategory.LIVE));
         files.add(file("gameplay.yml", ReloadCategory.NEXT_MATCH));

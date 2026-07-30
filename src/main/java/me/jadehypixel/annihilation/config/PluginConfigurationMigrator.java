@@ -7,7 +7,7 @@ import java.util.Objects;
 
 /** Applies narrowly scoped migrations to configuration files created by older plugin builds. */
 public final class PluginConfigurationMigrator {
-    public static final int CURRENT_VERSION = 10;
+    public static final int CURRENT_VERSION = 11;
     private static final String VERSION_PATH = "config-version";
     private static final String TRANSPORTER_COOLDOWN_PATH =
             "classes.transporter.travel.cooldown-seconds";
@@ -204,8 +204,106 @@ public final class PluginConfigurationMigrator {
                         "play.anniheaven.net");
             }
         }
+        if (version < 11) {
+            Object spawnProtection =
+                    checked.get("public-games.spawn-protection-seconds");
+            if (spawnProtection instanceof Number number
+                    && Double.compare(number.doubleValue(), 5.0D) == 0) {
+                checked.set("public-games.spawn-protection-seconds", 4);
+            }
+            if (!checked.contains("farming.extra-growth-chance", true)) {
+                checked.set("farming.extra-growth-chance", 0.50D);
+            }
+            if (!checked.contains("farming.accelerated-crops", true)) {
+                checked.set(
+                        "farming.accelerated-crops",
+                        java.util.List.of(
+                                "WHEAT",
+                                "CARROTS",
+                                "POTATOES",
+                                "BEETROOTS"));
+            }
+            migrateScoutPhysicsModel(checked);
+        }
         checked.set(VERSION_PATH, CURRENT_VERSION);
         return true;
+    }
+
+    private static void migrateScoutPhysicsModel(FileConfiguration configuration) {
+        String prefix = "classes.scout.grapple.physics.";
+        String oldHorizontal = prefix + "horizontal-multiplier";
+        String oldVerticalDifference = prefix + "vertical-difference-multiplier";
+        String oldDistanceVertical = prefix + "distance-vertical-multiplier";
+        String oldVerticalBoost = prefix + "vertical-boost";
+        String oldUpwardBonus = prefix + "upward-difference-bonus-multiplier";
+        String oldMaximumSpeed = prefix + "maximum-speed";
+        boolean hasLegacyModel = configuration.contains(oldHorizontal, true)
+                || configuration.contains(oldVerticalDifference, true)
+                || configuration.contains(oldDistanceVertical, true)
+                || configuration.contains(oldVerticalBoost, true)
+                || configuration.contains(oldUpwardBonus, true)
+                || configuration.contains(oldMaximumSpeed, true);
+        if (!hasLegacyModel) {
+            return;
+        }
+
+        double oldHorizontalValue = configuration.getDouble(oldHorizontal, 0.26D);
+        double oldVerticalDifferenceValue =
+                configuration.getDouble(oldVerticalDifference, 0.04D);
+        double oldVerticalBoostValue = configuration.getDouble(oldVerticalBoost, 0.15D);
+        double oldUpwardBonusValue = configuration.getDouble(oldUpwardBonus, 0.06D);
+        double oldMaximumSpeedValue = configuration.getDouble(oldMaximumSpeed, 2.5D);
+
+        setIfMissing(
+                configuration,
+                prefix + "horizontal-base-pull",
+                Double.compare(oldHorizontalValue, 0.26D) == 0
+                        ? 0.25D : oldHorizontalValue);
+        setIfMissing(configuration, prefix + "horizontal-distance-scaling", 0.16D);
+        setIfMissing(
+                configuration,
+                prefix + "vertical-base-pull",
+                oldVerticalBoostValue);
+        setIfMissing(
+                configuration,
+                prefix + "positive-height-scaling",
+                Double.compare(oldVerticalDifferenceValue, 0.04D) == 0
+                        && Double.compare(oldUpwardBonusValue, 0.06D) == 0
+                        ? 0.12D
+                        : oldVerticalDifferenceValue + oldUpwardBonusValue);
+        setIfMissing(configuration, prefix + "negative-height-scaling", 0.05D);
+        setIfMissing(
+                configuration,
+                prefix + "momentum-multiplier",
+                configuration.getDouble(prefix + "momentum-multiplier", 0.5D));
+        boolean oldMaximumWasDefault =
+                Double.compare(oldMaximumSpeedValue, 2.5D) == 0;
+        setIfMissing(
+                configuration,
+                prefix + "maximum-horizontal-speed",
+                oldMaximumWasDefault ? 2.0D : oldMaximumSpeedValue);
+        setIfMissing(
+                configuration,
+                prefix + "maximum-upward-speed",
+                oldMaximumWasDefault ? 1.5D : oldMaximumSpeedValue);
+        setIfMissing(configuration, prefix + "maximum-downward-speed", 0.6D);
+
+        configuration.set(oldHorizontal, null);
+        configuration.set(oldVerticalDifference, null);
+        configuration.set(oldDistanceVertical, null);
+        configuration.set(oldVerticalBoost, null);
+        configuration.set(oldUpwardBonus, null);
+        configuration.set(oldMaximumSpeed, null);
+    }
+
+    private static void setIfMissing(
+            FileConfiguration configuration,
+            String path,
+            double value
+    ) {
+        if (!configuration.contains(path, true)) {
+            configuration.set(path, value);
+        }
     }
 
     private record DefaultChange(double oldValue, double newValue) {

@@ -8,8 +8,8 @@ mechanics:
   feast: {cooldown-seconds: 30, saturation: 4.0}
   famine:
     cooldown-seconds: 90
-    duration-seconds: 30
-    minimum-food-points: 5
+    duration-seconds: 9
+    food-points: 9
   food:
     bonus-chance: 0.30
     healing: 2.0

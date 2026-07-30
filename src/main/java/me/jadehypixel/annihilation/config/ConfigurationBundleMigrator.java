@@ -25,7 +25,7 @@ import java.util.Objects;
 
 /** Applies one-time, backed-up migrations to the extracted configuration bundle. */
 final class ConfigurationBundleMigrator {
-    static final int CURRENT_BUNDLE_VERSION = 7;
+    static final int CURRENT_BUNDLE_VERSION = 8;
     private static final String MARKER = ".configuration-bundle-version";
     private static final String SCOUT_CLASS_PHYSICS = "mechanics.grapple.physics";
     private static final String SCOUT_ROOT_PHYSICS = "classes.scout.grapple.physics";
@@ -80,7 +80,10 @@ final class ConfigurationBundleMigrator {
             if (markedVersion < 5) {
                 migrateTeamQueueWindow();
             }
-            if (markedVersion < 7
+            if (markedVersion < 8) {
+                migrateKitPolishClassDefaults();
+            }
+            if (markedVersion < 8
                     && PluginConfigurationMigrator.migrate(legacy)) {
                 saveAtomically(legacy, config);
             }
@@ -189,6 +192,153 @@ final class ConfigurationBundleMigrator {
         }
         saveAtomically(root, dataDirectory.resolve("config.yml"));
         saveAtomically(scout, scoutPath);
+    }
+
+    private void migrateKitPolishClassDefaults()
+            throws IOException, InvalidConfigurationException {
+        migrateClassDefaults("acrobat", Map.of(), Map.of(
+                "mechanics.double-jump.sound-volume", 0.9D,
+                "mechanics.double-jump.sound-pitch", 1.15D), List.of());
+        migrateClassDefaults("bloodmage", Map.of(
+                "mechanics.terraform.pulse-period-ticks",
+                new BundleDefaultChange(5, 3)), Map.of(), List.of());
+        migrateClassDefaults("builder", Map.of(), Map.of(
+                "mechanics.delaying-block.minimum-spacing-blocks", 7.0D), List.of(
+                "mechanics.delaying-block.friendly-spacing-blocks",
+                "mechanics.delaying-block.enemy-spacing-blocks"));
+        migrateClassDefaults("defender", Map.of(), Map.of(
+                "mechanics.alert.placement-cooldown-seconds", 3.0D), List.of());
+        migrateClassDefaults("farmer", Map.of(
+                "mechanics.famine.duration-seconds",
+                new BundleDefaultChange(30, 9)), Map.of(
+                "mechanics.famine.food-points", 9), List.of(
+                "mechanics.famine.minimum-food-points"));
+        migrateClassDefaults("immobilizer", Map.of(
+                "mechanics.hold.minimum-seconds",
+                new BundleDefaultChange(2, 3),
+                "mechanics.hold.maximum-seconds",
+                new BundleDefaultChange(5, 6),
+                "mechanics.area.slowness-seconds",
+                new BundleDefaultChange(5, 6)), Map.of(), List.of());
+        migrateClassDefaults("lumberjack", Map.of(
+                "mechanics.brute-force.armor-damage.wood-gold",
+                new BundleDefaultChange(3, 2),
+                "mechanics.brute-force.armor-damage.stone",
+                new BundleDefaultChange(6, 3),
+                "mechanics.brute-force.armor-damage.iron",
+                new BundleDefaultChange(9, 5),
+                "mechanics.brute-force.armor-damage.diamond-netherite",
+                new BundleDefaultChange(12, 6)), Map.of(), List.of());
+        migrateClassDefaults("neptune", Map.of(
+                "mechanics.ground-freeze.half-width-blocks",
+                new BundleDefaultChange(3, 2)), Map.of(), List.of());
+        migrateClassDefaults("ninja", Map.of(
+                "mechanics.shuriken.damage",
+                new BundleDefaultChange(1.0D, 2.0D)), Map.of(), List.of(
+                "mechanics.ascension"));
+        migrateClassDefaults("scorpio", Map.of(), Map.of(
+                "mechanics.projectile-speed-multiplier", 0.5D), List.of());
+        migrateScoutClassPhysics();
+        migrateClassDefaults("spy", Map.of(
+                "mechanics.flee.clone-movement-per-tick",
+                new BundleDefaultChange(0.30D, 0.15D),
+                "mechanics.flee.clone-pulse-ticks",
+                new BundleDefaultChange(2, 20)), Map.of(), List.of());
+    }
+
+    private void migrateScoutClassPhysics()
+            throws IOException, InvalidConfigurationException {
+        Path path = dataDirectory.resolve("classes/scout.yml");
+        if (!Files.isRegularFile(path)) {
+            return;
+        }
+        YamlConfiguration scout = new YamlConfiguration();
+        scout.load(path.toFile());
+        String prefix = "mechanics.grapple.physics.";
+        if (!scout.contains(prefix + "horizontal-multiplier", true)
+                && !scout.contains(prefix + "maximum-speed", true)) {
+            return;
+        }
+
+        double horizontal = scout.getDouble(prefix + "horizontal-multiplier", 0.26D);
+        double verticalDifference =
+                scout.getDouble(prefix + "vertical-difference-multiplier", 0.04D);
+        double upwardBonus = scout.getDouble(
+                prefix + "upward-difference-bonus-multiplier", 0.06D);
+        double verticalBoost = scout.getDouble(prefix + "vertical-boost", 0.15D);
+        double maximum = scout.getDouble(prefix + "maximum-speed", 2.5D);
+        scout.set(prefix + "horizontal-base-pull",
+                Double.compare(horizontal, 0.26D) == 0 ? 0.25D : horizontal);
+        scout.set(prefix + "horizontal-distance-scaling", 0.16D);
+        scout.set(prefix + "vertical-base-pull", verticalBoost);
+        scout.set(prefix + "positive-height-scaling",
+                Double.compare(verticalDifference, 0.04D) == 0
+                        && Double.compare(upwardBonus, 0.06D) == 0
+                        ? 0.12D : verticalDifference + upwardBonus);
+        scout.set(prefix + "negative-height-scaling", 0.05D);
+        if (!scout.contains(prefix + "momentum-multiplier", true)) {
+            scout.set(prefix + "momentum-multiplier", 0.5D);
+        }
+        boolean defaultMaximum = Double.compare(maximum, 2.5D) == 0;
+        scout.set(prefix + "maximum-horizontal-speed",
+                defaultMaximum ? 2.0D : maximum);
+        scout.set(prefix + "maximum-upward-speed",
+                defaultMaximum ? 1.5D : maximum);
+        scout.set(prefix + "maximum-downward-speed", 0.6D);
+        for (String legacy : List.of(
+                "horizontal-multiplier",
+                "vertical-difference-multiplier",
+                "upward-difference-bonus-multiplier",
+                "distance-vertical-multiplier",
+                "vertical-boost",
+                "maximum-speed")) {
+            scout.set(prefix + legacy, null);
+        }
+        saveAtomically(scout, path);
+    }
+
+    private void migrateClassDefaults(
+            String classId,
+            Map<String, BundleDefaultChange> defaultChanges,
+            Map<String, Object> additions,
+            List<String> removals
+    ) throws IOException, InvalidConfigurationException {
+        Path path = dataDirectory.resolve("classes/" + classId + ".yml");
+        if (!Files.isRegularFile(path)) {
+            return;
+        }
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.load(path.toFile());
+        boolean changed = false;
+        for (Map.Entry<String, BundleDefaultChange> entry
+                : defaultChanges.entrySet()) {
+            Object value = configuration.get(entry.getKey());
+            if (value instanceof Number number
+                    && Double.compare(
+                    number.doubleValue(),
+                    entry.getValue().oldValue()) == 0) {
+                configuration.set(entry.getKey(), entry.getValue().newValue());
+                changed = true;
+            }
+        }
+        for (Map.Entry<String, Object> entry : additions.entrySet()) {
+            if (!configuration.contains(entry.getKey(), true)) {
+                configuration.set(entry.getKey(), entry.getValue());
+                changed = true;
+            }
+        }
+        for (String removal : removals) {
+            if (configuration.contains(removal, true)) {
+                configuration.set(removal, null);
+                changed = true;
+            }
+        }
+        if (changed) {
+            saveAtomically(configuration, path);
+        }
+    }
+
+    private record BundleDefaultChange(double oldValue, double newValue) {
     }
 
     private int readMarker(Path marker) throws IOException {

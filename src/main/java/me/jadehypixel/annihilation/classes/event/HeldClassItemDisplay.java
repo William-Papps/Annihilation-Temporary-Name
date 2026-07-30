@@ -15,6 +15,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
@@ -27,6 +29,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /** Keeps the selected ability and its cooldown visible while a class item is held. */
 public final class HeldClassItemDisplay implements Listener {
@@ -37,6 +40,7 @@ public final class HeldClassItemDisplay implements Listener {
     private final ClassItemTagger tagger;
     private final CooldownService cooldowns;
     private final Set<UUID> displaying = new HashSet<>();
+    private Predicate<Player> eligibility = ignored -> true;
 
     public HeldClassItemDisplay(
             Plugin plugin,
@@ -50,7 +54,13 @@ public final class HeldClassItemDisplay implements Listener {
         this.tagger = Objects.requireNonNull(tagger, "tagger");
         this.cooldowns = Objects.requireNonNull(cooldowns, "cooldowns");
         Bukkit.getScheduler().runTaskTimer(
-                Objects.requireNonNull(plugin, "plugin"), this::refreshOnlinePlayers, 1L, 5L);
+                Objects.requireNonNull(plugin, "plugin"),
+                this::refreshOnlinePlayers, 1L, 1L);
+    }
+
+    public void configureEligibility(Predicate<Player> eligibility) {
+        this.eligibility = Objects.requireNonNull(
+                eligibility, "eligibility");
     }
 
     @EventHandler
@@ -64,6 +74,17 @@ public final class HeldClassItemDisplay implements Listener {
         displaying.remove(event.getPlayer().getUniqueId());
     }
 
+    @EventHandler
+    public void onDeath(PlayerDeathEvent event) {
+        clear(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onWorldChanged(PlayerChangedWorldEvent event) {
+        show(event.getPlayer(),
+                event.getPlayer().getInventory().getItemInMainHand());
+    }
+
     private void refreshOnlinePlayers() {
         for (Player player : Bukkit.getOnlinePlayers()) {
             show(player, player.getInventory().getItemInMainHand());
@@ -71,6 +92,10 @@ public final class HeldClassItemDisplay implements Listener {
     }
 
     private void show(Player player, ItemStack item) {
+        if (!eligibility.test(player)) {
+            clear(player);
+            return;
+        }
         Optional<ClassItemId> tagged = tagger.identify(item);
         if (tagged.isEmpty() || players.active(player.getUniqueId())
                 .filter(tagged.get().classId()::equals).isEmpty()) {
@@ -78,14 +103,20 @@ public final class HeldClassItemDisplay implements Listener {
             return;
         }
         ClassItemId id = tagged.get();
-        Optional<ClassItemDefinition> definition = definition(id);
+        AnnihilationClass annihilationClass = registry.require(id.classId());
+        Optional<ClassItemDefinition> definition = annihilationClass
+                .loadout().find(id).map(entry -> entry.item());
         if (definition.isEmpty()) {
             clear(player);
             return;
         }
         Map<String, Duration> active = cooldowns.activeFor(
                 id.classId(), CooldownScope.PLAYER, player.getUniqueId().toString());
-        Optional<Component> status = status(definition.get(), active);
+        Optional<Component> status = status(
+                definition.get(),
+                active,
+                cooldownId -> annihilationClass.ownsCooldown(
+                        id, cooldownId, player.getUniqueId()));
         if (status.isEmpty()) {
             clear(player);
             return;
@@ -98,23 +129,34 @@ public final class HeldClassItemDisplay implements Listener {
             ClassItemDefinition definition,
             Map<String, Duration> activeCooldowns
     ) {
+        return status(
+                definition,
+                activeCooldowns,
+                cooldownId -> cooldownId.equals(
+                        definition.id().itemId()));
+    }
+
+    private static Optional<Component> status(
+            ClassItemDefinition definition,
+            Map<String, Duration> activeCooldowns,
+            java.util.function.Predicate<String> ownsCooldown
+    ) {
         Objects.requireNonNull(definition, "definition");
         Objects.requireNonNull(activeCooldowns, "activeCooldowns");
         if (!definition.policy().abilityStatusVisible()) {
             return Optional.empty();
         }
         Map.Entry<String, Duration> shown = activeCooldowns.entrySet().stream()
-                .filter(entry -> entry.getKey().equals(definition.id().itemId()))
-                .findFirst()
-                .orElseGet(() -> activeCooldowns.entrySet().stream()
-                        .min(Map.Entry.comparingByValue()).orElse(null));
+                .filter(entry -> ownsCooldown.test(entry.getKey()))
+                .max(Map.Entry.comparingByValue())
+                .orElse(null);
         if (shown == null) {
             return Optional.of(Component.text(
                     "Ready",
                     NamedTextColor.GREEN));
         }
         return Optional.of(Component.text(
-                COOLDOWN_FORMATTER.remainingText(shown.getValue()),
+                COOLDOWN_FORMATTER.heldItemRemainingText(shown.getValue()),
                 NamedTextColor.YELLOW));
     }
 
@@ -123,10 +165,4 @@ public final class HeldClassItemDisplay implements Listener {
             player.sendActionBar(Component.empty());
         }
     }
-
-    private Optional<ClassItemDefinition> definition(ClassItemId id) {
-        AnnihilationClass annihilationClass = registry.require(id.classId());
-        return annihilationClass.loadout().find(id).map(entry -> entry.item());
-    }
-
 }

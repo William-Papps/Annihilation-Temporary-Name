@@ -36,9 +36,9 @@ public record LumberjackSettings(
                 checked.decimal("axe-bonus-damage", 1.0D, 0.0D, 100.0D),
                 duration,
                 cooldown,
-                checked.integer("brute-force.armor-damage.wood-gold", 3, 0, 10_000),
-                checked.integer("brute-force.armor-damage.stone", 6, 0, 10_000),
-                checked.integer("brute-force.armor-damage.iron", 9, 0, 10_000),
-                checked.integer("brute-force.armor-damage.diamond-netherite", 12, 0, 10_000));
+                checked.integer("brute-force.armor-damage.wood-gold", 2, 0, 10_000),
+                checked.integer("brute-force.armor-damage.stone", 3, 0, 10_000),
+                checked.integer("brute-force.armor-damage.iron", 5, 0, 10_000),
+                checked.integer("brute-force.armor-damage.diamond-netherite", 6, 0, 10_000));
     }
 }

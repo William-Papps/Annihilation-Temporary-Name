@@ -18,6 +18,7 @@ import me.jadehypixel.annihilation.classes.lifecycle.ClassPlayerContext;
 import me.jadehypixel.annihilation.classes.lifecycle.UnequipReason;
 import me.jadehypixel.annihilation.classes.scheduler.ScheduledTask;
 import me.jadehypixel.annihilation.classes.unlock.XpPurchase;
+import me.jadehypixel.annihilation.boss.item.ItemDurability;
 import me.jadehypixel.annihilation.resource.LogRewardContributor;
 import me.jadehypixel.annihilation.resource.LogRewardHandler;
 import net.kyori.adventure.text.Component;
@@ -84,6 +85,7 @@ public final class LumberjackClass implements AnnihilationClass, LogRewardContri
                             "https://shotbow.net/forum/threads/annihilation-base-1-21-10-update-5-0-0.432382/"))
     );
     private final ClassLoadout loadout = createLoadout();
+    private final ItemDurability itemDurability = new ItemDurability();
     private final Set<UUID> bruteForceActive = new HashSet<>();
     private final Map<UUID, ScheduledTask> bruteForceTasks = new HashMap<>();
     private ClassEnvironment environment;
@@ -191,6 +193,12 @@ public final class LumberjackClass implements AnnihilationClass, LogRewardContri
         if (amount <= 0) {
             return;
         }
+        EquipmentSlot[] slots = {
+                EquipmentSlot.FEET,
+                EquipmentSlot.LEGS,
+                EquipmentSlot.CHEST,
+                EquipmentSlot.HEAD
+        };
         ItemStack[] armor = target.getInventory().getArmorContents();
         int damagedPieces = 0;
         for (int index = 0; index < armor.length; index++) {
@@ -198,22 +206,13 @@ public final class LumberjackClass implements AnnihilationClass, LogRewardContri
             if (piece == null || piece.getType().isAir() || piece.getType().getMaxDurability() <= 0) {
                 continue;
             }
-            if (!(piece.getItemMeta() instanceof Damageable damageable)) {
-                continue;
+            if (itemDurability.damage(target, slots[index], piece, amount)) {
+                damagedPieces++;
             }
-            int damage = Math.addExact(damageable.getDamage(), amount);
-            if (damage >= piece.getType().getMaxDurability()) {
-                armor[index] = null;
-            } else {
-                damageable.setDamage(damage);
-                piece.setItemMeta(damageable);
-            }
-            damagedPieces++;
         }
         if (damagedPieces == 0) {
             return;
         }
-        target.getInventory().setArmorContents(armor);
         target.playSound(target.getLocation(), Sound.ITEM_SHIELD_BREAK, 0.7F, 1.5F);
     }
 

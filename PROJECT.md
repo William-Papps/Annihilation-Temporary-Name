@@ -1,5 +1,42 @@
 # AnnihilationPlugin
 
+## July 2026 kit polish and consistency pass
+
+The kit-polish branch unifies arena block decisions behind the authored map
+definition, removes the obsolete origin-radius protection fallback, and adds
+`/anni debug region here` for exact instance, map, region, and denial
+diagnostics. Water placement, dispenser water, bottle filling, flow, class
+abilities, breaking, and placement now consult the same clone-aware region
+policy.
+
+Civilian is the per-game default class. Class selections are stored by
+`GameInstance`, survive re-entry into that same game, and never leak into
+another Public or Hosted game. `/kit` is an alias of `/kits`; ordinary players
+receive the supported-command response while explicit kit testing requires
+`annihilation.admin.kit-test`. The unused `/enchants` GUI and bundled resource
+pack have been removed.
+
+Held ability items now show one shared action-bar status owner: `Ready`, whole
+seconds above one second, and tenths below one second. Only the held tagged
+ability item and a cooldown owned by that item are eligible. The display is
+cleared outside active participation and cannot expose another game.
+
+The requested class corrections cover Acrobat, Archer, Bard, Bloodmage,
+Builder/Delaying Blocks, Defender, Farmer, Handyman, Hunter, Immobilizer,
+Lumberjack, Mercenary, Neptune, Ninja, Rift Walker, Robin Hood, Scorpio,
+Scout, Spider, Spy, and Thor. Shared changes include four-second fresh-spawn
+protection, protected farmland, a configurable 50% extra crop-growth step,
+true per-instance placed-object identity and cleanup, and inventory-or-stash
+returns for owned class objects. Ninja Ascension has been removed and its
+Shuriken deals two true health points. Scout uses the new separately clamped
+horizontal/vertical model specified for this deployment.
+
+The branch passes the warning-enabled clean composite Gradle build: 1,002
+plugin tests run with 11 intentional skips and all tracked anticheat modules
+pass. The Discord bot installs cleanly with no reported vulnerabilities and
+passes all 12 tests. Live multiplayer movement, packet presentation, authored
+map boundaries, and concurrent-instance scenarios remain manual checks.
+
 ## Anticheat reporting and targeted prevention
 
 The tracked `anticheat/` project now has a production-candidate
@@ -74,7 +111,7 @@ The existing plugin is a playable prototype, not yet an accurate Shotbow impleme
   address is `play.anniheaven.net` and no networking value is inferred. Phase 3 now opens
   exactly one next-game ballot while the active match continues. Ongoing-game
   entry uses explicit team/class staging, phase-aware cutoffs, one-use loadout
-  admission, Public rank entry, and five-second spawn protection. Players may
+  admission, Public rank entry, and four-second spawn protection. Players may
   choose either team; a choice that would put it more than two players ahead
   waits in that team's FIFO queue. A running-match disconnect, kick, or
   `/lobby` leave now reserves that exact team and selected class through one

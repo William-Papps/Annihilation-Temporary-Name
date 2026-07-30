@@ -50,7 +50,7 @@ final class RiftDestinationResolver {
                 .filter(target -> !target.equals(caster))
                 .filter(target -> environment.teams().areAllies(
                         caster.getUniqueId(), target.getUniqueId()))
-                .filter(target -> environment.regions().isInsidePlayableMap(target.getLocation()))
+                .filter(target -> isEligiblePlayerTarget(caster, target))
                 .sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER))
                 .map(target -> RiftDestination.player(target.getUniqueId()))
                 .forEach(destinations::add);
@@ -73,8 +73,7 @@ final class RiftDestinationResolver {
 
     private RiftDestinationResult resolvePlayer(Player caster, java.util.UUID targetId) {
         Player target = environment.plugin().getServer().getPlayer(targetId);
-        if (target == null || !target.isOnline() || !target.isValid() || target.isDead()
-                || target.getGameMode() == GameMode.SPECTATOR) {
+        if (target == null || !isEligiblePlayerTarget(caster, target)) {
             return RiftDestinationResult.failure(
                     RiftDestinationResult.Failure.TARGET_UNAVAILABLE);
         }
@@ -83,22 +82,29 @@ final class RiftDestinationResolver {
                     RiftDestinationResult.Failure.TARGET_NOT_ALLY);
         }
         Location location = target.getLocation();
-        if (!environment.regions().isInsidePlayableMap(location)) {
-            return RiftDestinationResult.failure(
-                    RiftDestinationResult.Failure.TARGET_OUTSIDE_MAP);
-        }
-        if (target.isInvisible()
-                || target.hasPotionEffect(PotionEffectType.INVISIBILITY)
-                || !caster.canSee(target)) {
-            return RiftDestinationResult.failure(
-                    RiftDestinationResult.Failure.TARGET_HIDDEN);
-        }
         if (RiftWalkerRules.isNearAnyNexus(
                 location, nexusSnapshots(caster), settings.nexusExclusionRadius())) {
             return RiftDestinationResult.failure(
                     RiftDestinationResult.Failure.TARGET_NEAR_NEXUS);
         }
         return RiftDestinationResult.success(location, target);
+    }
+
+    private boolean isEligiblePlayerTarget(Player caster, Player target) {
+        Location location = target.getLocation();
+        return target.isOnline()
+                && target.isValid()
+                && !target.isDead()
+                && target.getGameMode() != GameMode.SPECTATOR
+                && caster.getWorld().equals(target.getWorld())
+                && environment.teams().areAllies(
+                caster.getUniqueId(), target.getUniqueId())
+                && environment.regions().isInsidePlayableMap(location)
+                && !environment.regions().isProtectedFor(
+                target.getUniqueId(), location)
+                && !target.isInvisible()
+                && !target.hasPotionEffect(PotionEffectType.INVISIBILITY)
+                && caster.canSee(target);
     }
 
     private RiftDestinationResult resolveBase(

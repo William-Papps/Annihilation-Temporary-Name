@@ -18,4 +18,4 @@ mechanics:
     cooldown-seconds: 90
     initial-immunity-seconds: 10
     effect-duration-seconds: 10
-    pulse-period-ticks: 5
+    pulse-period-ticks: 3

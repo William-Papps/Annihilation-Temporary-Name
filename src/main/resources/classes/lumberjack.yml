@@ -9,4 +9,4 @@ mechanics:
   brute-force:
     duration-seconds: 15
     cooldown-seconds: 45
-    armor-damage: {wood-gold: 3, stone: 6, iron: 9, diamond-netherite: 12}
+    armor-damage: {wood-gold: 2, stone: 3, iron: 5, diamond-netherite: 6}

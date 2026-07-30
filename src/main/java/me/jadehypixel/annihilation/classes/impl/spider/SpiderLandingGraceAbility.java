@@ -2,7 +2,6 @@ package me.jadehypixel.annihilation.classes.impl.spider;
 
 import me.jadehypixel.annihilation.classes.ClassEnvironment;
 import me.jadehypixel.annihilation.classes.OfficialClassIds;
-import org.bukkit.EntityEffect;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
@@ -60,6 +59,5 @@ final class SpiderLandingGraceAbility implements Listener {
                 false,
                 true,
                 true));
-        player.playEffect(EntityEffect.PROTECTED_FROM_DEATH);
     }
 }

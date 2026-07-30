@@ -16,6 +16,7 @@ class ScorpioSettingsTest {
 
         assertEquals(Duration.ofSeconds(3), settings.hookLifetime());
         assertEquals(Duration.ofSeconds(3), settings.hookCooldown());
+        assertEquals(0.5D, settings.projectileSpeedMultiplier());
         assertEquals(Duration.ofMillis(300), settings.enemyTeleportDelay());
         assertEquals(0.5D, settings.enemyLandingDistance());
         assertEquals(Duration.ofSeconds(10), settings.enemyFallImmunity());

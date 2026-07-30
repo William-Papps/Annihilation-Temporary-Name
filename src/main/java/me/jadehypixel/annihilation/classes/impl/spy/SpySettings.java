@@ -46,9 +46,9 @@ public record SpySettings(
                 seconds(checked, "flee.cooldown-seconds", 40.0D, 0.0D, 3_600.0D),
                 checked.decimal("flee.enemy-nexus-radius-blocks", 20.0D, 0.0D, 256.0D),
                 checked.decimal("flee.clone-target-range-blocks", 16.0D, 0.1D, 256.0D),
-                checked.decimal("flee.clone-movement-per-tick", 0.30D, 0.0D, 10.0D),
+                checked.decimal("flee.clone-movement-per-tick", 0.15D, 0.0D, 10.0D),
                 checked.decimal("flee.clone-punch-range-blocks", 2.5D, 0.0D, 16.0D),
-                checked.integer("flee.clone-pulse-ticks", 2, 1, 1_200));
+                checked.integer("flee.clone-pulse-ticks", 20, 1, 1_200));
     }
 
     int vanishChargeTicks() {

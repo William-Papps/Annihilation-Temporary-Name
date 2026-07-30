@@ -48,7 +48,7 @@ public final class GameNexusState {
         }
         NexusHealth previous = require(team);
         long repaired = Math.min(
-                previous.startingHealth(),
+                Integer.MAX_VALUE,
                 (long) previous.currentHealth() + requestedRepair);
         health.put(team, new NexusHealth(previous.startingHealth(), (int) repaired));
         return (int) repaired - previous.currentHealth();
@@ -56,9 +56,9 @@ public final class GameNexusState {
 
     public synchronized void setCurrentHealth(TeamId team, int currentHealth) {
         NexusHealth previous = require(team);
-        if (currentHealth < 0 || currentHealth > previous.startingHealth()) {
+        if (currentHealth < 0) {
             throw new IllegalArgumentException(
-                    "Current Nexus health must be between zero and its starting health");
+                    "Current Nexus health cannot be negative");
         }
         health.put(team, new NexusHealth(previous.startingHealth(), currentHealth));
     }
@@ -86,9 +86,9 @@ public final class GameNexusState {
             if (startingHealth <= 0) {
                 throw new IllegalArgumentException("Starting Nexus health must be positive");
             }
-            if (currentHealth < 0 || currentHealth > startingHealth) {
+            if (currentHealth < 0) {
                 throw new IllegalArgumentException(
-                        "Current Nexus health must be between zero and starting health");
+                        "Current Nexus health cannot be negative");
             }
         }
 

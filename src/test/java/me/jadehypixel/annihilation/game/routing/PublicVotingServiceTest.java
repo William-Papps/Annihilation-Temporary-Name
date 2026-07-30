@@ -1,6 +1,7 @@
 package me.jadehypixel.annihilation.game.routing;
 
 import me.jadehypixel.annihilation.game.GamePhase;
+import me.jadehypixel.annihilation.classes.OfficialClassIds;
 import me.jadehypixel.annihilation.game.instance.GameInstance;
 import me.jadehypixel.annihilation.team.TeamId;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,8 @@ class PublicVotingServiceTest {
 
         assertEquals(votingId, snapshot.id());
         assertEquals(TeamId.BLUE, snapshot.teams().get(playerId));
+        assertEquals(OfficialClassIds.CIVILIAN,
+                snapshot.classes().get(playerId));
         assertEquals("siege-1v1", snapshot.votes().get(playerId));
         assertTrue(voting.current().isEmpty());
         assertTrue(voting.takeForPromotion(game.id()).isEmpty());
@@ -54,6 +57,7 @@ class PublicVotingServiceTest {
                 voting.current().orElseThrow();
         assertTrue(snapshot.participants().isEmpty());
         assertTrue(snapshot.teams().isEmpty());
+        assertTrue(snapshot.classes().isEmpty());
         assertTrue(snapshot.votes().isEmpty());
     }
 }

@@ -25,14 +25,6 @@ final class FarmerRules {
         return data instanceof Ageable ageable && ageable.getAge() == ageable.getMaximumAge();
     }
 
-    static int famineFoodLevel(int requestedFoodLevel, int minimumFoodLevel) {
-        if (requestedFoodLevel < 0 || requestedFoodLevel > 20
-                || minimumFoodLevel < 0 || minimumFoodLevel > 20) {
-            throw new IllegalArgumentException("Food levels must be between 0 and 20");
-        }
-        return Math.max(requestedFoodLevel, minimumFoodLevel);
-    }
-
     static float saturationAfterBonus(float current, int foodLevel, float bonus) {
         if (!Float.isFinite(current) || current < 0.0F
                 || !Float.isFinite(bonus) || bonus < 0.0F

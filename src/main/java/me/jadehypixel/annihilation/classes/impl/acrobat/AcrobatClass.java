@@ -152,7 +152,11 @@ public final class AcrobatClass implements AnnihilationClass {
         player.setAllowFlight(false);
         player.setFallDistance(0.0F);
         player.setVelocity(velocity);
-        player.playSound(player.getLocation(), Sound.ENTITY_BREEZE_WIND_BURST, 0.9F, 1.15F);
+        player.playSound(
+                player.getLocation(),
+                Sound.ENTITY_ZOMBIE_INFECT,
+                settings.jumpSoundVolume(),
+                settings.jumpSoundPitch());
         player.sendActionBar(Component.text("Double Jump!", NamedTextColor.AQUA));
         scheduleReady(player.getUniqueId(), settings.jumpCooldown().toMillis());
         return true;
