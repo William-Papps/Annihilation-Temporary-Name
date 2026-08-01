@@ -43,7 +43,7 @@ class ShopSignListenerTest {
         PhysicalShopService shops = new PhysicalShopService(
                 ShopCatalog.official(),
                 new ShopRewardFactory(),
-                () -> Optional.of(GamePhase.PHASE_3),
+                ignored -> Optional.of(GamePhase.PHASE_3),
                 ignored -> true);
         server.getPluginManager().registerEvents(
                 new ShopSignListener(persistence, shops), plugin);

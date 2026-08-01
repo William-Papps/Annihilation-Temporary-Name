@@ -2,6 +2,13 @@
 
 ## July 2026 kit polish follow-up
 
+Saved class selections now restore defensively at plugin startup. If a player
+no longer owns their persisted class, it is reset to Civilian with a server
+warning instead of disabling the plugin; main-lobby routing and its protected
+navigation items therefore remain available after restart. Weapons and Brewing
+signs resolve the opening player's running game instance and phase, so the same
+map-authored signs work in both Public and Hosted arena clones.
+
 The follow-up playtest pass makes Scout hooks pass through players, raises the
 configurable upward grapple profile, permits casting while either the short
 cooldown or enemy-hit combat tag is active, blocks the boost until those gates

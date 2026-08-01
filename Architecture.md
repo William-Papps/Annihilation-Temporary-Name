@@ -910,8 +910,11 @@ the requested vanilla placeholder items today; their later game-wide item
 factories can replace those providers without changing GUI or payment code.
 
 `PhysicalShopService` builds holder-identified Adventure inventories and
-rechecks the existing running-round, arena-team, arena-world, and
-`GamePhaseState` predicates at purchase time. `ShopInventoryTransactions`
+resolves the opening player's owning `GameInstance` at both open and purchase
+time. The player must be an assigned team participant in that instance's
+running arena world, and the menu uses that same instance's phase. This keeps
+map-authored signs valid for isolated Public and Hosted clones without reading
+the legacy Public singleton. `ShopInventoryTransactions`
 clones only the player's 36 storage slots, verifies exact Gold Ingot or Diamond
 currency, simulates removal and reward insertion across stacks, then applies
 one complete snapshot. Armor and offhand slots do not count, a payment stack

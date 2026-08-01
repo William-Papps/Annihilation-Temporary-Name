@@ -35,7 +35,7 @@ class ShopInventoryListenerTest {
         shops = new PhysicalShopService(
                 ShopCatalog.official(),
                 new ShopRewardFactory(),
-                () -> Optional.ofNullable(phase.get()),
+                ignored -> Optional.ofNullable(phase.get()),
                 ignored -> true);
         server.getPluginManager().registerEvents(new ShopInventoryListener(shops),
                 MockBukkit.createMockPlugin("AnnihilationPlugin"));

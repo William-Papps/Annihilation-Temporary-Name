@@ -847,7 +847,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         teamAdmission = new TeamAdmissionPolicy(
                 publicRoutingSettings.teamBalanceEnabled(),
                 publicRoutingSettings.maximumTeamSizeDifference());
-        selectedClasses.forEach((uuid, classId) -> classFramework.players().select(uuid, classId));
+        restorePersistedClassSelections();
         ensureWorldLoaded(mapSettings.lobbyWorld());
         ensureWorldLoaded(mapSettings.votingWorld());
         BossArenaWorldService bossArenaSources =
@@ -1063,10 +1063,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                         "delaying-block",
                         ignored -> DelayingBlockFactory.create(
                                 classFramework.itemFactory()))),
-                () -> classFramework.phases().current(),
-                player -> roundState() == RoundState.RUNNING
-                        && isOnArenaTeam(player)
-                        && isArenaWorld(player.getLocation()));
+                this::shopPhaseFor,
+                this::isActiveArenaParticipant);
         ShopWandCommand shopWandCommand = new ShopWandCommand(shopPersistence);
         getCommand("shopwand").setExecutor(shopWandCommand);
         getCommand("shopwand").setTabCompleter(shopWandCommand);
@@ -5472,6 +5470,44 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             persistent = OfficialClassIds.CIVILIAN;
         }
         classFramework.players().select(playerId, persistent);
+    }
+
+    /**
+     * Restores saved selections only after both the class registry and player
+     * ownership data are available. A class that is no longer owned must not
+     * prevent the complete plugin (and therefore lobby routing) from starting.
+     */
+    private void restorePersistedClassSelections() {
+        for (UUID playerId : List.copyOf(selectedClasses.keySet())) {
+            ClassId requested = selectedClasses.get(playerId);
+            ClassId restored = requested;
+            if (requested == null
+                    || classFramework.registry().find(requested).isEmpty()
+                    || !getFrameworkClassAccess(playerId).canUse(
+                    classFramework.registry().require(requested).metadata())) {
+                restored = OfficialClassIds.CIVILIAN;
+                selectedClasses.put(playerId, restored);
+                getLogger().warning("Reset unavailable saved class '"
+                        + (requested == null ? "unknown" : requested.value())
+                        + "' to Civilian for " + playerId + ".");
+            }
+            classFramework.players().select(playerId, restored);
+        }
+    }
+
+    private Optional<GamePhase> shopPhaseFor(Player player) {
+        return gameInstances.findByPlayer(player.getUniqueId())
+                .filter(game -> game.lifecycle() == GameLifecycleState.RUNNING)
+                .filter(game -> game.worldId().equals(player.getWorld().getName()))
+                .flatMap(game -> game.phases().current());
+    }
+
+    private boolean isActiveArenaParticipant(Player player) {
+        return gameInstances.findByPlayer(player.getUniqueId())
+                .filter(game -> game.lifecycle() == GameLifecycleState.RUNNING)
+                .filter(game -> game.worldId().equals(player.getWorld().getName()))
+                .flatMap(game -> game.teams().teamOf(player.getUniqueId()))
+                .isPresent();
     }
 
     private void removeBukkitTeamEntries(Player player) {

@@ -17,20 +17,20 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
+import java.util.function.Function;
 
 public final class PhysicalShopService {
     private static final ItemStack FILLER = createFiller();
 
     private final ShopCatalog catalog;
     private final ShopRewardFactory rewards;
-    private final Supplier<Optional<GamePhase>> currentPhase;
+    private final Function<Player, Optional<GamePhase>> currentPhase;
     private final Predicate<Player> validParticipant;
 
     public PhysicalShopService(
             ShopCatalog catalog,
             ShopRewardFactory rewards,
-            Supplier<Optional<GamePhase>> currentPhase,
+            Function<Player, Optional<GamePhase>> currentPhase,
             Predicate<Player> validParticipant
     ) {
         this.catalog = Objects.requireNonNull(catalog, "catalog");
@@ -41,11 +41,12 @@ public final class PhysicalShopService {
 
     public boolean open(Player player, ShopType type) {
         Player checkedPlayer = Objects.requireNonNull(player, "player");
-        if (!validParticipant.test(checkedPlayer) || currentPhase.get().isEmpty()) {
+        Optional<GamePhase> phase = currentPhase.apply(checkedPlayer);
+        if (!validParticipant.test(checkedPlayer) || phase.isEmpty()) {
             fail(checkedPlayer, "Shops are only available during a running match.");
             return false;
         }
-        checkedPlayer.openInventory(createInventory(type, currentPhase.get().orElseThrow()));
+        checkedPlayer.openInventory(createInventory(type, phase.orElseThrow()));
         return true;
     }
 
@@ -78,7 +79,7 @@ public final class PhysicalShopService {
             checkedPlayer.closeInventory();
             return;
         }
-        GamePhase phase = currentPhase.get().orElse(null);
+        GamePhase phase = currentPhase.apply(checkedPlayer).orElse(null);
         if (phase == null) {
             fail(checkedPlayer, "This shop is no longer available.");
             checkedPlayer.closeInventory();

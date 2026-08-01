@@ -8,11 +8,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PhysicalShopServiceTest {
     private ServerMock server;
@@ -24,7 +26,7 @@ class PhysicalShopServiceTest {
         shops = new PhysicalShopService(
                 ShopCatalog.official(),
                 new ShopRewardFactory(),
-                () -> Optional.of(GamePhase.PHASE_1),
+                ignored -> Optional.of(GamePhase.PHASE_1),
                 ignored -> true);
     }
 
@@ -64,5 +66,27 @@ class PhysicalShopServiceTest {
         assertEquals(Material.BLAZE_POWDER, phaseFour.getItem(25).getType());
         assertEquals(Material.GLASS_BOTTLE, phaseFour.getItem(19).getType());
         assertEquals(3, phaseFour.getItem(19).getAmount());
+    }
+
+    @Test
+    void resolvesThePhaseForThePlayerOpeningTheShop() {
+        PlayerMock phaseOnePlayer = server.addPlayer("phase-one");
+        PlayerMock phaseFivePlayer = server.addPlayer("phase-five");
+        PhysicalShopService playerScopedShops = new PhysicalShopService(
+                ShopCatalog.official(),
+                new ShopRewardFactory(),
+                player -> Optional.of(player.getUniqueId().equals(
+                        phaseFivePlayer.getUniqueId())
+                        ? GamePhase.PHASE_5 : GamePhase.PHASE_1),
+                ignored -> true);
+
+        assertTrue(playerScopedShops.open(phaseOnePlayer, ShopType.WEAPONS));
+        assertEquals(Material.GRAY_STAINED_GLASS_PANE, phaseOnePlayer
+                .getOpenInventory().getTopInventory().getItem(21).getType());
+        phaseOnePlayer.closeInventory();
+
+        assertTrue(playerScopedShops.open(phaseFivePlayer, ShopType.WEAPONS));
+        assertEquals(Material.NETHERITE_SWORD, phaseFivePlayer
+                .getOpenInventory().getTopInventory().getItem(21).getType());
     }
 }
