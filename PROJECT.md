@@ -16,6 +16,12 @@ only creates a team selector; map/team validation happens when it is used in
 an editable arena or workshop, so issuing it from a Hosted lobby cannot reject
 a valid team based on that lobby world.
 
+Changing class through a live class portal now keeps a player's stronger normal
+tool or armor instead of adding the incoming passive wooden, stone, leather, or
+otherwise weaker equivalent. Tagged ability equipment remains guaranteed; for
+example, Thor still receives the golden hammer even when carrying a stronger
+ordinary axe.
+
 Self-issued `/kill` is treated as a voluntary reset and is excluded from death,
 kill, assist, and rank-reward accounting. Main lobby, Public voting, and Hosted
 pregame worlds now use Adventure mode with full generic-damage, hunger,

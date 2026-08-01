@@ -68,6 +68,10 @@ public final class PortalClassLoadoutService {
 
         List<ItemStack> overflow = new ArrayList<>();
         for (LoadoutEntry entry : classes.registry().require(next).loadout().entries()) {
+            if (!StarterGearReplacementPolicy.shouldIssue(
+                    entry.item(), playerItems(player))) {
+                continue;
+            }
             ItemStack item = classes.itemFactory().create(entry.item());
             if (item.getItemMeta() instanceof LeatherArmorMeta leather) {
                 leather.setColor(teamColor);
@@ -149,6 +153,14 @@ public final class PortalClassLoadoutService {
 
     private static boolean empty(ItemStack item) {
         return item == null || item.getType().isAir();
+    }
+
+    private static List<ItemStack> playerItems(Player player) {
+        List<ItemStack> items = new ArrayList<>();
+        java.util.Collections.addAll(items, player.getInventory().getStorageContents());
+        java.util.Collections.addAll(items, player.getInventory().getArmorContents());
+        items.add(player.getInventory().getItemInOffHand());
+        return items;
     }
 
     public enum Result {

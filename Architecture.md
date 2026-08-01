@@ -30,6 +30,15 @@ therefore kept as one package and match the published two-team template.
 be saved after the wand is used in the active editable map or a workshop; this
 prevents a Hosted staging lobby from being mistaken for a map definition.
 
+## Portal class-loadout preservation
+
+`PortalClassLoadoutService` removes only positively tagged items from the
+previous class, then adds the new class loadout without clearing ordinary
+inventory. `StarterGearReplacementPolicy` suppresses passive tool and armor
+entries when the player already carries a stronger equivalent in inventory,
+armor, or offhand. It deliberately excludes class items with usable hands, so
+unique ability equipment is never lost to an ordinary-equipment comparison.
+
 ## Per-instance class state and held-item presentation
 
 Class choice is keyed by `GameInstance` and player UUID. Civilian is assigned
