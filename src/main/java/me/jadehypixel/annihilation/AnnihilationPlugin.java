@@ -6741,7 +6741,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
     private boolean destroysWhenDropped(ItemStack item) {
         return classFramework != null && classFramework.itemTagger().identify(item)
-                .map(DropDestroyableClassItems::contains)
+                .map(id -> DropDestroyableClassItems.contains(id, item.getType()))
                 .orElse(false);
     }
 

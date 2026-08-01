@@ -836,6 +836,9 @@ exception to soulbound drop protection. The class-policy listener permits only
 those IDs through the normal drop event; the plugin immediately removes their
 item entity. All other tagged soulbound items continue to be cancelled before
 they can leave a player's inventory.
+The class-item material is part of the decision for common starter gear, which
+lets every tagged wooden tool and leather armor piece break on drop without
+mistaking an unrelated named stone or golden weapon for starter gear.
 
 `LobbyWorldProtectionListener` owns the generic lobby/voting safety boundary:
 it permits only `Openable` block interaction and cancels construction, buckets,

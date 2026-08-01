@@ -32,7 +32,8 @@ public final class ClassItemPolicyListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerDropItem(PlayerDropItemEvent event) {
         ClassItemId id = tagger.identify(event.getItemDrop().getItemStack()).orElse(null);
-        if (id != null && DropDestroyableClassItems.contains(id)) {
+        if (id != null && DropDestroyableClassItems.contains(
+                id, event.getItemDrop().getItemStack().getType())) {
             return;
         }
         if (isSoulbound(event.getItemDrop().getItemStack())) {

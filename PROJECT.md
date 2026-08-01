@@ -12,6 +12,9 @@ Player-approved soulbound kit items now support a controlled drop-to-destroy
 action. The drop key removes only the listed item instantly; it never creates
 a transferable world item and does not change death restoration or the
 protection of every unlisted soulbound item.
+Every tagged common wooden starter tool and leather armor piece follows that
+same drop-to-destroy rule without including similarly named stone or golden
+class weapons.
 
 Account purchases in `/shop` now only grant ownership: they never select or
 equip that kit. Each player enters a Public voting lobby as Civilian, then may

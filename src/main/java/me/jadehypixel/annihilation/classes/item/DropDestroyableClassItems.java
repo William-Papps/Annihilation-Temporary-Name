@@ -1,7 +1,9 @@
 package me.jadehypixel.annihilation.classes.item;
 
 import me.jadehypixel.annihilation.classes.OfficialClassIds;
+import org.bukkit.Material;
 
+import java.util.EnumSet;
 import java.util.Set;
 
 /**
@@ -26,12 +28,21 @@ public final class DropDestroyableClassItems {
             item(OfficialClassIds.TANK, "sword"), item(OfficialClassIds.TINKERER, "sword"),
             item(OfficialClassIds.TINKERER, "speed_pad"), item(OfficialClassIds.TINKERER, "haste_pad"),
             item(OfficialClassIds.VAMPIRE, "sword"), item(OfficialClassIds.WARRIOR, "healing_potion"));
+    private static final Set<Material> COMMON_STARTER_ITEMS = EnumSet.of(
+            Material.WOODEN_SWORD, Material.WOODEN_PICKAXE,
+            Material.WOODEN_AXE, Material.WOODEN_SHOVEL,
+            Material.LEATHER_HELMET, Material.LEATHER_CHESTPLATE,
+            Material.LEATHER_LEGGINGS, Material.LEATHER_BOOTS);
 
     private DropDestroyableClassItems() {
     }
 
     public static boolean contains(ClassItemId itemId) {
         return ITEMS.contains(itemId);
+    }
+
+    public static boolean contains(ClassItemId itemId, Material material) {
+        return contains(itemId) || COMMON_STARTER_ITEMS.contains(material);
     }
 
     private static ClassItemId item(
