@@ -8,6 +8,14 @@ with existing map blocks such as chests, anvils, crafting tables, and brewing
 stands. This uses a distinct map-policy interaction decision rather than
 loosening building protection.
 
+The tracked Siege 1v1 map archive and definition now match the currently
+published two-team template. New Hosted instances therefore use the same
+spawns, Nexus blocks, protection regions, class portals, and boss anchors as
+the authored local map rather than the retired coordinate system. `/nexuswand`
+only creates a team selector; map/team validation happens when it is used in
+an editable arena or workshop, so issuing it from a Hosted lobby cannot reject
+a valid team based on that lobby world.
+
 Self-issued `/kill` is treated as a voluntary reset and is excluded from death,
 kill, assist, and rank-reward accounting. Main lobby, Public voting, and Hosted
 pregame worlds now use Adventure mode with full generic-damage, hunger,

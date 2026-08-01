@@ -40,12 +40,12 @@ class MapConfigurationSettingsTest {
                 MapConfigurationSettings.from(manager.active());
 
         TeamMapDefinition red = settings.activeMap().requireTeam(TeamId.RED);
-        assertEquals(1, red.spawns().size());
+        assertEquals(4, red.spawns().size());
         assertEquals(
-                new MapPoint(2873.5D, 185.0625D, 3887.5D),
+                new MapPoint(-172.58850497017812D, 75.0D, -114.45061607885482D),
                 red.defenderSpawn());
         assertEquals(
-                new MapPoint(2879.5D, 185.0625D, 3866.5D),
+                new MapPoint(-26.037182376325337D, 77.0D, -75.58251218407742D),
                 red.riftEnemyLanding());
     }
 
@@ -61,7 +61,7 @@ class MapConfigurationSettingsTest {
         operator.set("teams.red.spawn.x", -164.5D);
         operator.set("teams.red.spawn.y", 82.0D);
         operator.set("teams.red.spawn.z", -118.5D);
-        operator.set("teams.red.additional-spawns", null);
+        operator.set("teams.red.additional-spawns", List.of());
         operator.save(mapFile.toFile());
 
         assertTrue(manager.reload().successful());

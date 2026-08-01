@@ -104,14 +104,11 @@ class MapWorkshopServiceTest {
         assertTrue(configurations.initialize().successful());
         Path source = plugin.getDataFolder().toPath()
                 .resolve("maps/siege-1v1.yml");
-        String legacy = Files.readString(source)
-                .replaceAll(
-                        "(?m)^\\s+defender-spawn:.*\\R",
-                        "")
-                .replaceAll(
-                        "(?m)^\\s+rift-enemy-landing:.*\\R",
-                        "");
-        Files.writeString(source, legacy);
+        YamlConfiguration legacy = YamlConfiguration.loadConfiguration(
+                source.toFile());
+        legacy.set("teams.red.defender-spawn", null);
+        legacy.set("teams.red.rift-enemy-landing", null);
+        legacy.save(source.toFile());
 
         MapWorkshopService workshops = new MapWorkshopService(
                 plugin,
@@ -125,16 +122,16 @@ class MapWorkshopServiceTest {
                 server.getWorld(draft.worldName())).orElseThrow();
 
         assertEquals(
-                2873.5D,
+                -172.58850497017812D,
                 definition.requireTeam(
                         TeamId.RED)
                         .defenderSpawn()
                         .x());
         assertEquals(
-                1,
+                4,
                 definition.requireTeam(TeamId.RED).spawns().size());
         assertEquals(
-                2879.5D,
+                -26.037182376325337D,
                 definition.requireTeam(
                         TeamId.RED)
                         .riftEnemyLanding()

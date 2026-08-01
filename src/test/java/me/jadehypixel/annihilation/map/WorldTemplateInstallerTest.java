@@ -36,8 +36,8 @@ class WorldTemplateInstallerTest {
         Path world = temporaryDirectory.resolve("annihilation_siege_1v1");
         assertTrue(Files.isRegularFile(world.resolve("level.dat")));
         assertTrue(Files.size(world.resolve("level.dat")) > 1_000L);
-        assertTrue(Files.size(world.resolve("region/r.5.7.mca")) > 1_000_000L);
-        assertTrue(Files.size(world.resolve("region/r.5.8.mca")) > 1_000_000L);
+        assertTrue(Files.size(world.resolve("region/r.-1.-1.mca")) > 1_000_000L);
+        assertTrue(Files.size(world.resolve("region/r.0.0.mca")) > 1_000_000L);
     }
 
     @Test

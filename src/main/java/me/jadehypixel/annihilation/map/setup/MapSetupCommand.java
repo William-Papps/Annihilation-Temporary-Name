@@ -235,13 +235,6 @@ public final class MapSetupCommand implements TabExecutor, Listener {
             sendTeamUsage(player);
             return true;
         }
-        if (definitionFor(player).flatMap(definition ->
-                definition.team(team.orElseThrow())).isEmpty()) {
-            player.sendMessage(Component.text(
-                    "The active map does not configure that team.", NamedTextColor.RED));
-            return true;
-        }
-
         ItemStack wand = new ItemStack(Material.STICK);
         ItemMeta meta = wand.getItemMeta();
         String teamName = displayName(team.orElseThrow());

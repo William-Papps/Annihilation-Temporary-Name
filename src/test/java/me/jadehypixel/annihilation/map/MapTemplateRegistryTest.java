@@ -1,6 +1,7 @@
 package me.jadehypixel.annihilation.map;
 
 import me.jadehypixel.annihilation.config.ConfigurationManager;
+import me.jadehypixel.annihilation.team.TeamId;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -42,10 +43,14 @@ class MapTemplateRegistryTest {
         MapTemplate template = registry.defaultTemplate();
 
         assertEquals("siege-1v1", template.id());
-        assertEquals("Siege 1v1", template.displayName());
+        assertEquals("Siege-1v1", template.displayName());
         assertEquals("maps/siege-1v1.zip", template.archiveResource());
         assertEquals("annihilation_siege_1v1",
                 template.definition().worldName());
+        assertEquals(new MapBlockPosition(-162, 72, -111),
+                template.definition().requireTeam(TeamId.RED).nexus());
+        assertEquals(new MapBlockPosition(0, 72, 243),
+                template.definition().requireTeam(TeamId.BLUE).nexus());
         assertEquals(List.of(template), registry.available());
     }
 

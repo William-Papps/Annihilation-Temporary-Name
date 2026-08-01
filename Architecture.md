@@ -19,6 +19,17 @@ block breaks in the configured main lobby, voting lobby, and Hosted staging
 worlds. `MapWorkshopService` worlds deliberately remain outside that predicate
 so administrators can continue authoring maps there.
 
+## Map packages and Hosted coordinates
+
+`MapTemplateRegistry` owns an immutable definition for every enabled map,
+and `GameWorldManager` clones that map's archive for each Hosted or Public
+instance. The definition is retargeted only to the disposable world name;
+coordinates are never translated. The tracked Siege 1v1 definition and ZIP are
+therefore kept as one package and match the published two-team template.
+`/nexuswand` may be issued from any permitted context, but an anchor can only
+be saved after the wand is used in the active editable map or a workshop; this
+prevents a Hosted staging lobby from being mistaken for a map definition.
+
 ## Per-instance class state and held-item presentation
 
 Class choice is keyed by `GameInstance` and player UUID. Civilian is assigned

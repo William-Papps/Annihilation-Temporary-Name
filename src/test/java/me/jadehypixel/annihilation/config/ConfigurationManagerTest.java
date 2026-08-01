@@ -44,7 +44,7 @@ class ConfigurationManagerTest {
         assertTrue(result.successful(), () -> result.problems().toString());
         assertEquals(1L, manager.active().revision());
         assertEquals(ConfigurationCatalog.standardFiles().size(), manager.active().documents().size());
-        assertEquals("Siege 1v1",
+        assertEquals("Siege-1v1",
                 manager.active().require("maps/siege-1v1.yml").text("display-name"));
         assertTrue(Files.isRegularFile(directory.resolve("classes/wizard.yml")));
         assertTrue(Files.isRegularFile(directory.resolve("menus/team-selector.yml")));
@@ -97,7 +97,7 @@ class ConfigurationManagerTest {
                         directory.resolve("maps/siege-1v1.yml"),
                         StandardCharsets.UTF_8)
                 .replace("id: siege-1v1", "id: custom")
-                .replace("display-name: Siege 1v1", "display-name: Custom")
+                .replace("display-name: Siege-1v1", "display-name: Custom")
                 .replace("name: annihilation_siege_1v1",
                         "name: annihilation_custom")
                 .replace("template: maps/siege-1v1.zip",

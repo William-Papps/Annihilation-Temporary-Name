@@ -1,48 +1,135 @@
-# Two-team arena extracted from the supplied Cleanmaps2 build world.
 config-version: 1
-
 id: siege-1v1
-display-name: Siege 1v1
+display-name: Siege-1v1
 world:
   name: annihilation_siege_1v1
   template: maps/siege-1v1.zip
-center: {x: 2952.5, y: 146.0, z: 4074.5}
+center:
+  x: 0.5
+  y: 64.0
+  z: 0.5
 bounds:
-  minimum: {x: 2816, z: 3840}
-  maximum: {x: 3087, z: 4303}
+  minimum:
+    x: -256
+    z: -256
+  maximum:
+    x: 255
+    z: 255
 maximum-build-y: 255
 teams:
   red:
-    spawn: {x: 2873.5, y: 185.0625, z: 3887.5}
-    additional-spawns: []
-    defender-spawn: {x: 2873.5, y: 185.0625, z: 3887.5}
-    rift-enemy-landing: {x: 2879.5, y: 185.0625, z: 3866.5}
-    nexus: {x: 2871, y: 158, z: 3897}
+    spawn:
+      x: -164.406199331732
+      y: 82.0
+      z: -118.47378674524141
+    additional-spawns:
+    - x: -170.47458933758728
+      y: 82.0
+      z: -112.64592737298469
+    - x: -168.35312158946925
+      y: 81.0
+      z: -105.38568169545624
+    - x: -161.47987420758864
+      y: 80.0
+      z: -108.9005973127899
+    defender-spawn:
+      x: -172.58850497017812
+      y: 75.0
+      z: -114.45061607885482
+    rift-enemy-landing:
+      x: -26.037182376325337
+      y: 77.0
+      z: -75.58251218407742
+    nexus:
+      x: -162.0
+      y: 72.0
+      z: -111.0
     protection:
-      minimum: {x: 2859, y: 130, z: 3885}
-      maximum: {x: 2883, y: 220, z: 3909}
+      minimum:
+        x: -178
+        y: -64
+        z: -127
+      maximum:
+        x: -146
+        y: 320
+        z: -95
+    class-portal:
+      world: annihilation_siege_1v1
+      minimum:
+        x: -174
+        y: 82
+        z: -114
+      maximum:
+        x: -174
+        y: 84
+        z: -113
   blue:
-    spawn: {x: 3031.5, y: 185.0625, z: 4261.5}
-    additional-spawns: []
-    defender-spawn: {x: 3031.5, y: 185.0625, z: 4261.5}
-    rift-enemy-landing: {x: 3028.5, y: 185.0625, z: 4282.5}
-    nexus: {x: 3033, y: 158, z: 4251}
+    spawn:
+      x: 3.5321708410061965
+      y: 82.0
+      z: 251.5882952421945
+    additional-spawns:
+    - x: 9.546962548369981
+      y: 82.0
+      z: 245.74145634992496
+    - x: 7.791718916260745
+      y: 81.0
+      z: 238.58418196868476
+    - x: 0.5884329508462174
+      y: 80.0
+      z: 241.4727974450503
+    defender-spawn:
+      x: 11.43682440068195
+      y: 75.0
+      z: 247.55072758965238
+    rift-enemy-landing:
+      x: -134.41029829992445
+      y: 77.0
+      z: 208.46209499990843
+    nexus:
+      x: 0.0
+      y: 72.0
+      z: 243.0
     protection:
-      minimum: {x: 3021, y: 130, z: 4239}
-      maximum: {x: 3045, y: 220, z: 4263}
+      minimum:
+        x: -16
+        y: -64
+        z: 227
+      maximum:
+        x: 16
+        y: 320
+        z: 259
+    class-portal:
+      world: annihilation_siege_1v1
+      minimum:
+        x: 12
+        y: 82
+        z: 245
+      maximum:
+        x: 12
+        y: 84
+        z: 246
 points:
-  boss-arena-spawn: {x: 3006.5, y: 151.0, z: 4074.5}
+  boss-arena-spawn:
+    x: 0.5
+    y: 65.0
+    z: 0.5
   boss-portal:
-    minimum: {x: 2897, y: 151, z: 4073}
-    maximum: {x: 2899, y: 151, z: 4075}
+    minimum:
+      x: -1.0
+      y: 64.0
+      z: -1.0
+    maximum:
+      x: 1.0
+      y: 64.0
+      z: 1.0
     active-block: minecraft:purple_stained_glass
 boss-system:
   portals:
     central:
       world:
         name: annihilation_siege_1v1
-      center: {x: 2898, y: 151, z: 4074}
-    secondary:
-      world:
-        name: annihilation_siege_1v1
-      center: {x: 3006, y: 151, z: 4074}
+      center:
+        x: -135
+        y: 65
+        z: 66
