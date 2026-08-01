@@ -11,6 +11,7 @@ import me.jadehypixel.annihilation.classes.ClassMetadata;
 import me.jadehypixel.annihilation.classes.OfficialClassIds;
 import me.jadehypixel.annihilation.classes.legacy.LegacyClassCatalog;
 import me.jadehypixel.annihilation.classes.lifecycle.UnequipReason;
+import me.jadehypixel.annihilation.classes.menu.ClassMenuItemFactory;
 import me.jadehypixel.annihilation.classes.unlock.PlayerClassAccess;
 import me.jadehypixel.annihilation.classes.unlock.ClassAccessProvider;
 import me.jadehypixel.annihilation.classes.unlock.RankOrPurchase;
@@ -404,6 +405,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private final NamespacedKey kitAbilityItemKey = new NamespacedKey(this, "kit_ability_item");
     private final NamespacedKey kitItemIdKey = new NamespacedKey(this, "kit_item_id");
     private final NamespacedKey classMenuIdKey = new NamespacedKey(this, "class_menu_id");
+    private final ClassMenuItemFactory classMenuItems = new ClassMenuItemFactory(classMenuIdKey);
     private final NamespacedKey autoSmeltKey = new NamespacedKey(this, "auto_smelt");
     private final NamespacedKey thorLevelKey = new NamespacedKey(this, "thor_level");
     private final NamespacedKey replenishLevelKey = new NamespacedKey(this, "replenish_level");
@@ -5804,8 +5806,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 new KitGuiHolder(), menuSize(available.size()), Component.text("Choose Kit"));
         for (int i = 0; i < available.size(); i++) {
             ClassMetadata metadata = available.get(i);
-            inventory.setItem(i, classMenuItem(metadata.id(),
-                    getClassIcon(metadata), metadata.displayName(), getClassColor(metadata.id()), null));
+            inventory.setItem(i, classMenuItems.selectionEntry(metadata, getClassColor(metadata.id())));
         }
         player.openInventory(inventory);
     }
@@ -5816,11 +5817,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 new PreferencesKitGuiHolder(), menuSize(available.size()), Component.text("Preferences"));
         for (int i = 0; i < available.size(); i++) {
             ClassMetadata metadata = available.get(i);
-            inventory.setItem(i, classMenuItem(metadata.id(),
-                    getClassIcon(metadata),
-                    metadata.displayName(),
-                    getClassColor(metadata.id()),
-                    "Click to edit spawn layout"));
+            inventory.setItem(i, classMenuItems.preferenceEntry(metadata, getClassColor(metadata.id())));
         }
         player.openInventory(inventory);
     }
@@ -5878,13 +5875,12 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 new ShopGuiHolder(), menuSize(purchasable.size()), Component.text("Kit Shop"));
         for (int i = 0; i < purchasable.size(); i++) {
             ClassMetadata metadata = purchasable.get(i);
-            boolean unlocked = canUseClass(player, metadata.id());
-            NamedTextColor nameColor = unlocked ? NamedTextColor.GREEN : NamedTextColor.RED;
-            String lore = unlocked ? "Owned or rank-unlocked" : "Cost: "
-                    + getPurchaseCost(metadata.unlockRequirement()) + " XP";
-            NamedTextColor loreColor = unlocked ? NamedTextColor.GREEN : NamedTextColor.GRAY;
-            inventory.setItem(i, classMenuItem(metadata.id(),
-                    getClassIcon(metadata), metadata.displayName(), nameColor, lore, loreColor));
+            boolean permanentlyOwned = ownedClasses.get(player.getUniqueId()).contains(metadata.id());
+            inventory.setItem(i, classMenuItems.shopEntry(
+                    metadata,
+                    permanentlyOwned,
+                    canUseClass(player, metadata.id()),
+                    getPurchaseCost(metadata.unlockRequirement())));
         }
         player.openInventory(inventory);
     }
@@ -6085,11 +6081,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         return Math.max(9, Math.min(54, ((itemCount + 8) / 9) * 9));
     }
 
-    private Material getClassIcon(ClassMetadata metadata) {
-        Material material = Material.matchMaterial(metadata.iconKey());
-        return material == null ? Material.PAPER : material;
-    }
-
     private NamedTextColor getClassColor(ClassId classId) {
         Kit legacyKit = Kit.fromClassId(classId);
         return legacyKit == null ? NamedTextColor.GOLD : legacyKit.color;
@@ -6103,35 +6094,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
             return rankOrPurchase.cost();
         }
         return null;
-    }
-
-    private ItemStack classMenuItem(
-            ClassId classId,
-            Material material,
-            String name,
-            NamedTextColor nameColor,
-            String lore
-    ) {
-        return classMenuItem(classId, material, name, nameColor, lore, NamedTextColor.GRAY);
-    }
-
-    private ItemStack classMenuItem(
-            ClassId classId,
-            Material material,
-            String name,
-            NamedTextColor nameColor,
-            String lore,
-            NamedTextColor loreColor
-    ) {
-        ItemStack item = new ItemStack(material);
-        ItemMeta meta = item.getItemMeta();
-        meta.displayName(Component.text(name, nameColor).decoration(TextDecoration.ITALIC, false));
-        if (lore != null) {
-            meta.lore(List.of(Component.text(lore, loreColor).decoration(TextDecoration.ITALIC, false)));
-        }
-        meta.getPersistentDataContainer().set(classMenuIdKey, PersistentDataType.STRING, classId.value());
-        item.setItemMeta(meta);
-        return item;
     }
 
     private ItemStack shopEntryItem(

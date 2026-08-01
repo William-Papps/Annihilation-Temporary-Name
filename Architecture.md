@@ -805,7 +805,16 @@ Passive and active mechanics are normally composed from focused listener or abil
 
 `ClassRegistry` owns an insertion-ordered `Map<ClassId, AnnihilationClass>`. Implementations register during plugin startup. Duplicate IDs, missing metadata, and invalid loadouts fail startup with a clear error. Menus, selection, commands, and persistence query the registry; they do not switch on every class.
 
-Class selection and preference GUI entries carry their class ID in persistent item data instead of deriving identity from icon material. This permits multiple classes to share an icon safely. The legacy catalog replaces any of its six adapters with migrated implementations and appends newly implemented classes in registration order, which allowed Archer to be added without extending the legacy enum.
+Class selection, preference, and account-shop GUI entries are built by
+`ClassMenuItemFactory`. They carry their class ID in persistent item data instead
+of deriving identity from icon material, which permits multiple classes to share
+an icon safely and lets the shop render permanently locked classes as barriers
+without losing click-to-purchase identity. The factory renders the metadata
+short and detailed descriptions in aqua across each menu; account ownership and
+temporary game access are separate status lines. The legacy catalog replaces
+any of its six adapters with migrated implementations and appends newly
+implemented classes in registration order, which allowed Archer to be added
+without extending the legacy enum.
 
 `PlayerClassService` owns selected and active class state and is the only component allowed to transition between them. A transition follows a fixed order:
 

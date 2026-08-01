@@ -2,6 +2,14 @@
 
 ## July 2026 kit polish follow-up
 
+The kit selector, preference selector and `/shop` now render each class's
+existing short and detailed metadata descriptions in aqua, matching the
+requested readable class-card style. `/shop` represents classes that are not
+permanently owned with a barrier while retaining their persistent class ID, so
+the visible lock state cannot break click-to-purchase behavior. A class that is
+only temporarily available in a Hosted game remains visibly not owned and says
+why it can still be selected for that game.
+
 Saved class selections now restore defensively at plugin startup. If a player
 no longer owns their persisted class, it is reset to Civilian with a server
 warning instead of disabling the plugin; main-lobby routing and its protected
