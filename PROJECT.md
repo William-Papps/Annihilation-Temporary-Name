@@ -9,6 +9,11 @@ navigation items therefore remain available after restart. Weapons and Brewing
 signs resolve the opening player's running game instance and phase, so the same
 map-authored signs work in both Public and Hosted arena clones.
 
+Lobby, voting, and Hosted pregame worlds reject block breaking while isolated
+map-workshop worlds remain editable. Startup no longer registers the removed
+`/kit` command, preventing its missing command declaration from disabling the
+entire plugin and every remaining command.
+
 The follow-up playtest pass makes Scout hooks pass through players, raises the
 configurable upward grapple profile, permits casting while either the short
 cooldown or enemy-hit combat tag is active, blocks the boost until those gates

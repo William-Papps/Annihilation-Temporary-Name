@@ -140,6 +140,7 @@ import me.jadehypixel.annihilation.lobby.HostedLobbyProtectionListener;
 import me.jadehypixel.annihilation.lobby.LobbyNavigationItems;
 import me.jadehypixel.annihilation.lobby.LobbyItemProtectionListener;
 import me.jadehypixel.annihilation.lobby.LobbySetupCommand;
+import me.jadehypixel.annihilation.lobby.LobbyWorldProtectionListener;
 import me.jadehypixel.annihilation.lobby.hostedui.HostedGameUiUpdateService;
 import me.jadehypixel.annihilation.lobby.hostedui.HostedGameStateChange;
 import me.jadehypixel.annihilation.lobby.hostedui.HostedGameStateChangeType;
@@ -925,7 +926,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         getCommand("hostgame").setExecutor(hostedGameCommand);
         getCommand("hostgame").setTabCompleter(hostedGameCommand);
         getCommand("nexusreset").setExecutor(this);
-        getCommand("kit").setExecutor(this);
         getCommand("shop").setExecutor(this);
         getCommand("xp").setExecutor(new KitXpCommand(
                 playerId -> playerKitXp.getOrDefault(playerId, 0)));
@@ -1114,6 +1114,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         getCommand("annilobby").setTabCompleter(lobbySetupCommand);
         getServer().getPluginManager().registerEvents(
                 new LobbyItemProtectionListener(lobbyItemKey), this);
+        getServer().getPluginManager().registerEvents(
+                new LobbyWorldProtectionListener(this::isLobbyOrVotingWorld), this);
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(
                 combatLogouts, this);

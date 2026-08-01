@@ -14,6 +14,11 @@ map/team, absolute and relative block coordinates, region membership, and the
 place/break/ability decisions. Debug output therefore explains the production
 decision instead of reproducing it with separate geometry.
 
+`LobbyWorldProtectionListener` runs before gameplay block handlers and cancels
+block breaks in the configured main lobby, voting lobby, and Hosted staging
+worlds. `MapWorkshopService` worlds deliberately remain outside that predicate
+so administrators can continue authoring maps there.
+
 ## Per-instance class state and held-item presentation
 
 Class choice is keyed by `GameInstance` and player UUID. Civilian is assigned
