@@ -245,18 +245,6 @@ public final class HostedGameRuleService {
         return assignParticipantTeam(game, playerId, team);
     }
 
-    public ChangeResult selectTeam(
-            UUID playerId,
-            UUID gameId,
-            TeamId team
-    ) {
-        GameInstance game = mutableHosted(gameId);
-        if (game == null) {
-            return ChangeResult.GAME_UNAVAILABLE;
-        }
-        return assignParticipantTeam(game, playerId, team);
-    }
-
     private ChangeResult assignParticipantTeam(
             GameInstance game,
             UUID playerId,

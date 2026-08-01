@@ -14,6 +14,11 @@ map-workshop worlds remain editable. Startup no longer registers the removed
 `/kit` command, preventing its missing command declaration from disabling the
 entire plugin and every remaining command.
 
+Hosted pregame participants receive only their class selector; the team selector
+and guest-side Hosted team mutation path have been removed. The host assigns all
+pregame teams through the Hosted controls or `/hostgame team`, preventing guests
+from moving themselves between teams before the match starts.
+
 The follow-up playtest pass makes Scout hooks pass through players, raises the
 configurable upward grapple profile, permits casting while either the short
 cooldown or enemy-hit combat tag is active, blocks the boost until those gates

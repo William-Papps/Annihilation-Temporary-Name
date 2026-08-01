@@ -2559,10 +2559,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         Optional<GameInstance> hostedPregame =
                 hostedPregameStaging(player);
         if (hostedPregame.isPresent()) {
-            selectHostedPregameTeam(
-                    player,
-                    hostedPregame.orElseThrow(),
-                    requested);
+            player.sendMessage(Component.text(
+                    "Only the Hosted game host can assign pregame teams.",
+                    NamedTextColor.YELLOW));
             return true;
         }
         if (roundState() == RoundState.ENDING) {
@@ -2621,38 +2620,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                                 .filter(game.id()::equals)
                                 .isPresent())
                         .isPresent());
-    }
-
-    private void selectHostedPregameTeam(
-            Player player,
-            GameInstance game,
-            TeamId requested
-    ) {
-        HostedGameRuleService.ChangeResult result =
-                hostedRules.selectTeam(
-                        player.getUniqueId(),
-                        game.id(),
-                        requested);
-        if (result != HostedGameRuleService.ChangeResult.UPDATED
-                && result
-                != HostedGameRuleService.ChangeResult.NO_CHANGE) {
-            player.sendMessage(Component.text(
-                    "That team is not available in this Hosted game.",
-                    NamedTextColor.RED));
-            openTeamGui(player);
-            return;
-        }
-        removeBukkitTeamEntries(player);
-        ensureTeam(
-                scoreboardTeamName(requested),
-                displayTeamName(requested),
-                teamColor(requested)).addEntry(player.getName());
-        player.sendMessage(Component.text(
-                "Selected " + displayTeamName(requested)
-                        + " Team for this Hosted game. Now choose a kit.",
-                teamColor(requested)));
-        openKitGui(player);
-        hostedUiChanged(game);
     }
 
     private void selectHostedLateJoinTeam(
@@ -9474,12 +9441,6 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                         Material.FEATHER,
                         "Choose Hosted Class",
                         NamedTextColor.YELLOW));
-        player.getInventory().setItem(
-                1,
-                lobbyItem(
-                        Material.NETHER_STAR,
-                        "Choose Hosted Team",
-                        NamedTextColor.WHITE));
         hostedLobbyItems.give(player, game);
     }
 
@@ -9600,6 +9561,13 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         GameInstance hosted = hostedPregameStaging(player)
                 .or(() -> hostedLateJoinStaging(player))
                 .orElse(null);
+        if (hosted != null
+                && hosted.lifecycle() == GameLifecycleState.LOBBY) {
+            player.sendMessage(Component.text(
+                    "Only the Hosted game host can assign pregame teams.",
+                    NamedTextColor.YELLOW));
+            return;
+        }
         TeamGuiHolder holder = hosted == null
                 ? new TeamGuiHolder(
                 player.getUniqueId(), null, 0L)

@@ -68,6 +68,11 @@ rejects duplicate UUIDs/display IDs, refuses to register two games against one
 mutable world, and prevents one player belonging to two games. Removing a game
 clears all indexes and closes only that game's `GameTaskScope`.
 
+Hosted pregame team assignment is host-owned. Guests do not receive a team
+selector and the old player-directed `selectTeam` mutation is absent from the
+Hosted rule service. The host assigns every staged participant through the
+revision-checked Hosted controls or the host-only `/hostgame team` command.
+
 `GameRewardPolicy` is derived only from the explicit category. Public games
 permit rank XP, kit XP, progression and Public statistics. Hosted games deny
 all persistent rewards and select Hosted statistics. Current kill, Nexus,
