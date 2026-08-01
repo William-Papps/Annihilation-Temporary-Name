@@ -853,6 +853,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         restorePersistedClassSelections();
         ensureWorldLoaded(mapSettings.lobbyWorld());
         ensureWorldLoaded(mapSettings.votingWorld());
+        applyConfiguredLobbyWorldSpawns();
         BossArenaWorldService bossArenaSources =
                 new BossArenaWorldService(this);
         if (bossSystemSettings.autoCreateTestWorld()) {
@@ -1109,6 +1110,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     mapSettings = forCurrentArena(activated);
                     ensureWorldLoaded(mapSettings.lobbyWorld());
                     ensureWorldLoaded(mapSettings.votingWorld());
+                    applyConfiguredLobbyWorldSpawns();
                     configureWorldRules();
                     updateSidebar();
                 });
@@ -10107,6 +10109,24 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private Location votingSpawn() {
         MapPoint point = mapSettings.votingSpawn();
         return worldLocation(mapSettings.votingWorld(), point.x(), point.y(), point.z());
+    }
+
+    /**
+     * Keeps Paper's own fallback spawn aligned with navigation routing.
+     * Plugin teleports preserve the exact configured fractional coordinates;
+     * these world spawns cover vanilla joins and emergency fallback paths.
+     */
+    private void applyConfiguredLobbyWorldSpawns() {
+        World lobby = Bukkit.getWorld(mapSettings.lobbyWorld());
+        if (lobby != null) {
+            MapPoint point = mapSettings.lobbySpawns().getFirst();
+            lobby.setSpawnLocation(new Location(lobby, point.x(), point.y(), point.z()));
+        }
+        World voting = Bukkit.getWorld(mapSettings.votingWorld());
+        if (voting != null) {
+            MapPoint point = mapSettings.votingSpawn();
+            voting.setSpawnLocation(new Location(voting, point.x(), point.y(), point.z()));
+        }
     }
 
     private Location redNexusBlock() {

@@ -66,8 +66,8 @@ public final class LobbySetupCommand implements TabExecutor {
 
         String normalizedLabel = label.toLowerCase(Locale.ROOT);
         if ("setlobbyspawn".equals(normalizedLabel)) {
-            return requirePlayer(sender, player -> setSpawn(
-                    player, LobbyArea.LOBBY, parseLobbySlot(player, args)));
+            return requirePlayer(sender, player -> setLobbySpawn(
+                    player, parseLobbySlot(player, args)));
         }
         if ("setvotingspawn".equals(normalizedLabel)) {
             if (args.length != 0) {
@@ -161,6 +161,19 @@ public final class LobbySetupCommand implements TabExecutor {
         return true;
     }
 
+    private boolean setLobbySpawn(Player player, int slot) {
+        if (slot < 0) {
+            return true;
+        }
+        Location location = player.getLocation();
+        if (slot == 0) {
+            persist(player, () -> editor.writeAllLobbySpawns(location),
+                    "All Main Lobby spawns saved at " + format(location) + ".");
+            return true;
+        }
+        return setSpawn(player, LobbyArea.LOBBY, slot);
+    }
+
     private void persist(
             CommandSender sender,
             EditAction editAction,
@@ -237,7 +250,7 @@ public final class LobbySetupCommand implements TabExecutor {
 
     private static int parseLobbySlot(Player player, String[] args) {
         if (args.length == 0) {
-            return 1;
+            return 0;
         }
         if (args.length != 1) {
             player.sendMessage(Component.text("/setlobbyspawn [1|2|3|4]", NamedTextColor.YELLOW));

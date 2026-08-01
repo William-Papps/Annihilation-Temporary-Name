@@ -104,6 +104,33 @@ class LobbySpawnEditorTest {
     }
 
     @Test
+    void replacesEveryLobbySpawnWhenOneGlobalLocationIsConfigured() throws Exception {
+        Path file = writeLobbyConfig("""
+                config-version: 1
+                worlds:
+                  lobby: lobby
+                  voting: voting
+                spawns:
+                  lobby:
+                    - {x: 1.5, y: 64.0, z: 2.5}
+                    - {x: 2.5, y: 64.0, z: 2.5}
+                    - {x: 3.5, y: 64.0, z: 2.5}
+                    - {x: 4.5, y: 64.0, z: 2.5}
+                  voting: {x: 5.5, y: 70.0, z: 6.5}
+                """);
+        LobbySpawnEditor editor = new LobbySpawnEditor(directory);
+
+        editor.writeAllLobbySpawns(new Location(lobby, -12.25D, 75.0D, 18.75D));
+
+        List<Map<?, ?>> spawns = YamlConfiguration.loadConfiguration(file.toFile())
+                .getMapList("spawns.lobby");
+        assertEquals(4, spawns.size());
+        for (Map<?, ?> spawn : spawns) {
+            assertEquals(Map.of("x", -12.25D, "y", 75.0D, "z", 18.75D), spawn);
+        }
+    }
+
+    @Test
     void rejectsWrongWorldAndInvalidSlot() throws Exception {
         writeLobbyConfig("""
                 config-version: 1

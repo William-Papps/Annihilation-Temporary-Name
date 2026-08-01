@@ -2,6 +2,13 @@
 
 ## July 2026 kit polish follow-up
 
+`/setlobbyspawn` without a slot now replaces all four random main-lobby
+locations, so every normal lobby return uses the newly authored location.
+Operators can still configure a deliberate four-point spread with
+`/setlobbyspawn <1|2|3|4>`. Applying either main-lobby or voting spawn also
+updates the corresponding Paper world fallback spawn, closing vanilla fallback
+paths that could otherwise use an outdated world location.
+
 The kit selector, preference selector and `/shop` now render each class's
 existing short and detailed metadata descriptions in aqua, matching the
 requested readable class-card style. `/shop` represents classes that are not

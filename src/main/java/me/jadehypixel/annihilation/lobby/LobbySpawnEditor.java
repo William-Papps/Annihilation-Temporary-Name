@@ -73,6 +73,27 @@ public final class LobbySpawnEditor {
         return save(loaded);
     }
 
+    /** Replaces every random main-lobby spawn with one authoritative location. */
+    public EditResult writeAllLobbySpawns(Location location)
+            throws IOException, InvalidConfigurationException {
+        Location checked = Objects.requireNonNull(location, "location");
+        if (checked.getWorld() == null) {
+            throw new IllegalArgumentException("Lobby spawn has no world");
+        }
+        LoadedLobby loaded = load();
+        String expectedWorld = loaded.yaml().getString("worlds.lobby");
+        if (!checked.getWorld().getName().equals(expectedWorld)) {
+            throw new IllegalArgumentException("Stand in configured Main Lobby world '"
+                    + expectedWorld + "' or set it first with /annilobby setworld lobby");
+        }
+
+        List<Map<String, Object>> spawns = List.of(
+                locationValues(checked), locationValues(checked),
+                locationValues(checked), locationValues(checked));
+        loaded.yaml().set("spawns.lobby", spawns);
+        return save(loaded);
+    }
+
     public EditResult writeWorld(
             LobbyArea area,
             String worldName

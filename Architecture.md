@@ -816,6 +816,14 @@ any of its six adapters with migrated implementations and appends newly
 implemented classes in registration order, which allowed Archer to be added
 without extending the legacy enum.
 
+Main-lobby and voting spawn authoring is global rather than player-local.
+`LobbySpawnEditor` stores exact navigation points in `lobby.yml`; a no-slot
+`/setlobbyspawn` writes that one point to every main-lobby random slot, while
+an explicit numbered command preserves intentional multi-spawn layouts. Once
+validated settings activate, the plugin also writes the primary main-lobby and
+the voting point into Paper's native world-spawn settings so vanilla fallback
+routes cannot use stale world spawns.
+
 `PlayerClassService` owns selected and active class state and is the only component allowed to transition between them. A transition follows a fixed order:
 
 1. validate availability and round restrictions;
