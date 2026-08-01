@@ -1,7 +1,11 @@
 package me.jadehypixel.annihilation.lobby;
 
 import org.bukkit.Material;
+import org.bukkit.event.Event;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,5 +60,41 @@ class LobbyWorldProtectionListenerTest {
         protection.onBlockBreak(event);
 
         assertFalse(event.isCancelled());
+    }
+
+    @Test
+    @SuppressWarnings("removal")
+    void blocksPlacementAndDamageInTheLobby() {
+        player.teleport(lobby.getSpawnLocation());
+        BlockPlaceEvent place = new BlockPlaceEvent(
+                lobby.getBlockAt(1, 64, 0), lobby.getBlockAt(1, 64, 0).getState(),
+                lobby.getBlockAt(1, 63, 0), new org.bukkit.inventory.ItemStack(Material.STONE), player, true,
+                org.bukkit.inventory.EquipmentSlot.HAND);
+        EntityDamageEvent damage = new EntityDamageEvent(player,
+                EntityDamageEvent.DamageCause.FALL, 10.0D);
+
+        protection.onBlockPlace(place);
+        protection.onDamage(damage);
+
+        assertTrue(place.isCancelled());
+        assertTrue(damage.isCancelled());
+    }
+
+    @Test
+    void permitsDoorInteractionButBlocksOtherLobbyInteractions() {
+        lobby.getBlockAt(2, 64, 0).setType(Material.OAK_DOOR);
+        PlayerInteractEvent door = new PlayerInteractEvent(player,
+                org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK, null,
+                lobby.getBlockAt(2, 64, 0), org.bukkit.block.BlockFace.UP);
+        lobby.getBlockAt(3, 64, 0).setType(Material.CHEST);
+        PlayerInteractEvent chest = new PlayerInteractEvent(player,
+                org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK, null,
+                lobby.getBlockAt(3, 64, 0), org.bukkit.block.BlockFace.UP);
+
+        protection.onInteract(door);
+        protection.onInteract(chest);
+
+        assertFalse(door.useInteractedBlock() == Event.Result.DENY);
+        assertTrue(chest.useInteractedBlock() == Event.Result.DENY);
     }
 }

@@ -837,6 +837,13 @@ those IDs through the normal drop event; the plugin immediately removes their
 item entity. All other tagged soulbound items continue to be cancelled before
 they can leave a player's inventory.
 
+`LobbyWorldProtectionListener` owns the generic lobby/voting safety boundary:
+it permits only `Openable` block interaction and cancels construction, buckets,
+damage, and hunger. The plugin applies Adventure mode for the same worlds.
+Voluntary self-`/kill` commands are marked before execution and consumed by the
+death pipeline, which leaves respawn behavior intact while skipping statistics
+and rank-reward accounting.
+
 `PlayerClassService` owns selected and active class state and is the only component allowed to transition between them. A transition follows a fixed order:
 
 1. validate availability and round restrictions;

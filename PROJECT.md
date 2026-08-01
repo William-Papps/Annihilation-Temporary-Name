@@ -2,6 +2,12 @@
 
 ## July 2026 kit polish follow-up
 
+Self-issued `/kill` is treated as a voluntary reset and is excluded from death,
+kill, assist, and rank-reward accounting. Main lobby, Public voting, and Hosted
+pregame worlds now use Adventure mode with full generic-damage, hunger,
+breaking, placement, bucket, and non-door-interaction protection; doors,
+trapdoors, and fence gates remain usable.
+
 Player-approved soulbound kit items now support a controlled drop-to-destroy
 action. The drop key removes only the listed item instantly; it never creates
 a transferable world item and does not change death restoration or the

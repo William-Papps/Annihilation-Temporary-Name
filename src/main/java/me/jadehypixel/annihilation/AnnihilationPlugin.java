@@ -308,6 +308,7 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -383,6 +384,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     private final Map<UUID, Map<ClassId, Map<Integer, String>>> classLayouts = new HashMap<>();
     private final CombatTagTracker combatTags = new CombatTagTracker();
     private final Set<UUID> pluginKillDeaths = new HashSet<>();
+    private final Set<UUID> voluntaryKillDeaths = new HashSet<>();
     private final Map<UUID, Long> thorImmunityUntil = new HashMap<>();
     private final Map<UUID, Long> replenishCooldownUntil = new HashMap<>();
     private final Map<UUID, Long> fairyBlessingCooldownUntil = new HashMap<>();
@@ -5170,6 +5172,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     @EventHandler
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player victim = event.getPlayer();
+        boolean voluntaryKill = voluntaryKillDeaths.remove(victim.getUniqueId());
         combatTags.clear(victim.getUniqueId());
         if (classFramework != null) {
             classFramework.players().deactivate(victim.getUniqueId(), UnequipReason.DEATH);
@@ -5198,7 +5201,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         GameInstance game = activeGame.orElseThrow();
         event.getDrops().removeIf(item -> isKitDefaultItem(item) || isLobbyItem(item));
         boolean pluginKill = pluginKillDeaths.remove(victim.getUniqueId());
-        if (!pluginKill || isCombatTagged(victim)) {
+        if (!voluntaryKill && (!pluginKill || isCombatTagged(victim))) {
             statistics.recordDeath(game, victim.getUniqueId());
         }
         Player killer = victim.getKiller();
@@ -5214,7 +5217,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         damageAttributions.remove(victim.getUniqueId());
         RankMatchService.DeathReward deathReward =
                 RankMatchService.DeathReward.none();
-        if (rankMatches != null
+        if (!voluntaryKill && rankMatches != null
                 && awardsRankXp(victim.getUniqueId())) {
             deathReward = rankMatches.processDeath(
                     killer == null ? null : killer.getUniqueId(),
@@ -5224,9 +5227,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                             killer, victim.getLocation()),
                     Instant.now());
         }
-        deathReward.assistedPlayers().forEach(
-                playerId -> statistics.recordAssist(game, playerId));
-        if (game.category() == GameCategory.HOSTED) {
+        if (!voluntaryKill) {
+            deathReward.assistedPlayers().forEach(
+                    playerId -> statistics.recordAssist(game, playerId));
+        }
+        if (!voluntaryKill && game.category() == GameCategory.HOSTED) {
             Map<UUID, DamageContribution> contributions =
                     hostedDamageContributions.remove(
                             victim.getUniqueId());
@@ -5245,7 +5250,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         } else {
             hostedDamageContributions.remove(victim.getUniqueId());
         }
-        if (killer != null) {
+        if (!voluntaryKill && killer != null) {
             event.deathMessage(null);
             boolean bowKill = wasBowKill(victim, killer);
             statistics.recordKill(
@@ -5269,6 +5274,15 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                 victim.spigot().respawn();
             }
         });
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlayerCommandPreprocess(PlayerCommandPreprocessEvent event) {
+        String command = event.getMessage().trim().toLowerCase(Locale.ROOT);
+        if (command.equals("/kill") || command.equals("/minecraft:kill")
+                || command.equals("/kill @s") || command.equals("/minecraft:kill @s")) {
+            voluntaryKillDeaths.add(event.getPlayer().getUniqueId());
+        }
     }
 
     private void recordCombatLogoutKill(
@@ -10277,9 +10291,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     }
 
     private void applyWorldPlayerRules(Player player, World world) {
-        player.setGameMode(GameMode.SURVIVAL);
-        boolean canFly = mapSettings.lobbyWorld().equals(world.getName())
-                || mapSettings.votingWorld().equals(world.getName())
+        boolean protectedLobby = isLobbyOrVotingWorld(world);
+        player.setGameMode(protectedLobby ? GameMode.ADVENTURE : GameMode.SURVIVAL);
+        boolean canFly = protectedLobby
                 || classFramework != null && classFramework.activeClassGuard().isActive(
                 player, OfficialClassIds.ACROBAT);
         player.setAllowFlight(canFly);
