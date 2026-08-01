@@ -20,13 +20,12 @@ const commands = [
     .addStringOption(option =>
       option
         .setName('category')
-        .setDescription('Public, Hosted, or both statistics')
+        .setDescription('Choose the game statistics to show')
         .addChoices(
-          { name: 'Both', value: 'both' },
           { name: 'Public', value: 'public' },
           { name: 'Hosted', value: 'hosted' },
         )
-        .setRequired(false)
+        .setRequired(true)
     )
     .toJSON(),
   new SlashCommandBuilder()

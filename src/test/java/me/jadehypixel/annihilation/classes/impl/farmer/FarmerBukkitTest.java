@@ -14,6 +14,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.Ageable;
+import org.bukkit.entity.Item;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -156,10 +157,10 @@ class FarmerBukkitTest {
         assertEquals(0, ((Ageable) crop.getBlockData()).getAge());
         assertEquals(1, farmer.protectedCropCount());
         for (Material reward : FarmerDropTable.usefulDrops()) {
-            assertTrue(owner.getInventory().containsAtLeast(new ItemStack(reward), 1),
-                    () -> "Missing Farmer reward " + reward);
+            assertTrue(droppedCount(reward) >= 1,
+                    () -> "Missing Farmer ground reward " + reward);
         }
-        assertTrue(owner.getInventory().containsAtLeast(new ItemStack(Material.APPLE), 1));
+        assertTrue(droppedCount(Material.APPLE) >= 1);
 
         BlockBreakEvent teammateBreak = new BlockBreakEvent(crop, ally);
         server.getPluginManager().callEvent(teammateBreak);
@@ -199,11 +200,11 @@ class FarmerBukkitTest {
     void tallGrassAndEatingPassivesUseDocumentedRewardFamilies() {
         Block grass = world.getBlockAt(3, 64, 0);
         grass.setType(Material.SHORT_GRASS, false);
-        int rootsBefore = count(Material.WHEAT_SEEDS)
-                + count(Material.CARROT) + count(Material.POTATO);
+        int rootsBefore = droppedCount(Material.WHEAT_SEEDS)
+                + droppedCount(Material.CARROT) + droppedCount(Material.POTATO);
         server.getPluginManager().callEvent(new BlockBreakEvent(grass, owner));
         assertEquals(rootsBefore + 1,
-                count(Material.WHEAT_SEEDS) + count(Material.CARROT) + count(Material.POTATO));
+                droppedCount(Material.WHEAT_SEEDS) + droppedCount(Material.CARROT) + droppedCount(Material.POTATO));
 
         owner.setHealth(10.0D);
         owner.setFoodLevel(10);
@@ -227,6 +228,14 @@ class FarmerBukkitTest {
     private int count(Material material) {
         return java.util.Arrays.stream(owner.getInventory().getStorageContents())
                 .filter(item -> item != null && item.getType() == material)
+                .mapToInt(ItemStack::getAmount)
+                .sum();
+    }
+
+    private int droppedCount(Material material) {
+        return world.getEntitiesByClass(Item.class).stream()
+                .map(Item::getItemStack)
+                .filter(item -> item.getType() == material)
                 .mapToInt(ItemStack::getAmount)
                 .sum();
     }

@@ -27,11 +27,11 @@ test('normalizes public and hosted category names', () => {
   assert.equal(categoryLabel('hosted'), 'Hosted');
 });
 
-test('expands the combined stats selection into both categories', () => {
-  assert.deepEqual(statsCategories(), ['public', 'hosted']);
-  assert.deepEqual(statsCategories('both'), ['public', 'hosted']);
+test('returns only the explicitly requested game category', () => {
+  assert.deepEqual(statsCategories(), ['public']);
   assert.deepEqual(statsCategories('public'), ['public']);
   assert.deepEqual(statsCategories('hosted'), ['hosted']);
+  assert.throws(() => statsCategories('both'), /public or hosted/);
 });
 
 test('accepts a versioned response for the requested category', () => {

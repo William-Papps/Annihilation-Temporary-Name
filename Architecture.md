@@ -824,6 +824,13 @@ validated settings activate, the plugin also writes the primary main-lobby and
 the voting point into Paper's native world-spawn settings so vanilla fallback
 routes cannot use stale world spawns.
 
+Account class ownership is separate from the match-scoped class selection.
+The account shop mutates only owned-class persistence; Public voting always
+initializes its own selection to Civilian and later promotes only the class
+chosen during that voting session. Farmer reward delivery is a class listener
+boundary and intentionally creates world items, avoiding any inventory/stash
+side effect.
+
 `PlayerClassService` owns selected and active class state and is the only component allowed to transition between them. A transition follows a fixed order:
 
 1. validate availability and round restrictions;

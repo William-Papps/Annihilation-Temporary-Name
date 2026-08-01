@@ -15,16 +15,13 @@ client.once('ready', () => startAnticheatSubscriber(client));
 
 async function handleStatsCommand(interaction) {
   const player = interaction.options.getString('player', true);
-  const category =
-    interaction.options.getString('category', false) ?? 'both';
+  const category = interaction.options.getString('category', true);
   const categories = statsCategories(category);
   await interaction.deferReply();
 
-  let responses;
+  let response;
   try {
-    responses = await Promise.all(
-      categories.map(requested => fetchStats(player, requested)),
-    );
+    response = await fetchStats(player, categories[0]);
   } catch (error) {
     const message =
       error.code === 'UNAUTHORIZED'
@@ -40,7 +37,6 @@ async function handleStatsCommand(interaction) {
     return;
   }
 
-  const embeds = responses.map(response => {
   const stats = response.stats;
   const label = categoryLabel(response.requestedCategory);
   const latest = response.recentGames[0];
@@ -84,10 +80,7 @@ async function handleStatsCommand(interaction) {
     });
   }
 
-  return embed;
-  });
-
-  await interaction.editReply({ embeds });
+  await interaction.editReply({ embeds: [embed] });
 }
 
 client.on('interactionCreate', async interaction => {

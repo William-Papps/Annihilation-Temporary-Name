@@ -17,12 +17,8 @@ export function categoryLabel(value) {
   return normalizeStatsCategory(value) === 'public' ? 'Public' : 'Hosted';
 }
 
-export function statsCategories(value = 'both') {
-  const normalized = String(value).trim().toLowerCase();
-  if (normalized === 'both') {
-    return ['public', 'hosted'];
-  }
-  return [normalizeStatsCategory(normalized)];
+export function statsCategories(value = 'public') {
+  return [normalizeStatsCategory(value)];
 }
 
 export function normalizeStatsPayload(payload, requestedCategory) {

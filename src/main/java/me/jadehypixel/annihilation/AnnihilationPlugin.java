@@ -2195,6 +2195,10 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
                     NamedTextColor.RED));
             return;
         }
+        // Voting choices are match-scoped. Account ownership never pre-selects
+        // a kit for a newly joined Public vote.
+        publicVoting.selectClass(player.getUniqueId(), OfficialClassIds.CIVILIAN);
+        classFramework.players().select(player.getUniqueId(), OfficialClassIds.CIVILIAN);
         playerRoutes.transition(
                 player.getUniqueId(),
                 PlayerRoute.targeted(
@@ -4624,8 +4628,9 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
         ensureDefaultKits(player);
         if (canUseClass(player, classId)) {
-            selectClass(player, classId);
-            player.closeInventory();
+            player.sendActionBar(Component.text("You already have "
+                    + classFramework.registry().require(classId).metadata().displayName() + ".",
+                    NamedTextColor.GREEN));
             return;
         }
 
@@ -4646,11 +4651,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
         ownedClasses.get(player.getUniqueId()).add(classId);
         savePlayerData();
-        selectClass(player, classId);
         player.closeInventory();
         player.sendMessage(Component.text("Purchased " + metadata.displayName() + " for " + cost + " XP.",
                 NamedTextColor.GREEN));
-        player.sendActionBar(Component.text("Purchased " + metadata.displayName(), NamedTextColor.GREEN));
+        player.sendActionBar(Component.text("Purchased " + metadata.displayName()
+                + " — choose it in a kit portal.", NamedTextColor.GREEN));
     }
 
     @EventHandler

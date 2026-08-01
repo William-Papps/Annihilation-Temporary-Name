@@ -422,8 +422,7 @@ final class FarmerAbility implements Listener {
     }
 
     private void give(Player player, ItemStack reward) {
-        player.getInventory().addItem(reward).values().forEach(leftover ->
-                player.getWorld().dropItemNaturally(player.getLocation(), leftover));
+        player.getWorld().dropItemNaturally(player.getLocation(), reward);
     }
 
     private boolean isFarmer(Player player) {

@@ -2,7 +2,8 @@
 
 The Discord bot provides:
 
-- `/stats` player-stat lookups from the Paper plugin HTTP API;
+- `/stats` player-stat lookups from the Paper plugin HTTP API, with a required
+  Public or Hosted category so one response never combines game types;
 - anticheat evidence delivery from the local anticheat feed;
 - administrator-only development-log tools; and
 - automatic GitHub commit announcements through GitHub Actions.

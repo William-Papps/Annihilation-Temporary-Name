@@ -2,6 +2,13 @@
 
 ## July 2026 kit polish follow-up
 
+Account purchases in `/shop` now only grant ownership: they never select or
+equip that kit. Each player enters a Public voting lobby as Civilian, then may
+choose an allowed kit for that next game. Farmer's special crop and tall-grass
+rewards now appear as ground drops at the Farmer rather than entering the
+inventory. Discord `/stats` now requires either a Public or Hosted selection
+and returns only that category's statistics.
+
 `/setlobbyspawn` without a slot now replaces all four random main-lobby
 locations, so every normal lobby return uses the newly authored location.
 Operators can still configure a deliberate four-point spread with
