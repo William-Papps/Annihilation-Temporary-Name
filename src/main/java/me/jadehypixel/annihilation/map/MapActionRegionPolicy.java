@@ -78,5 +78,14 @@ public final class MapActionRegionPolicy {
         public boolean abilityAllowed() {
             return denialRule == DenialRule.NONE;
         }
+
+        /**
+         * Normal interaction with an existing block does not alter the map.
+         * It remains available inside an authored nexus/base-protection region
+         * so players can use the map's chests and utility blocks there.
+         */
+        public boolean interactionAllowed() {
+            return playable;
+        }
     }
 }

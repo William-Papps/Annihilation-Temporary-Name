@@ -31,6 +31,8 @@ class MapActionRegionPolicyTest {
         assertFalse(blue.placeAllowed());
         assertFalse(red.abilityAllowed());
         assertFalse(blue.abilityAllowed());
+        assertTrue(red.interactionAllowed());
+        assertTrue(blue.interactionAllowed());
     }
 
     @Test
@@ -58,6 +60,7 @@ class MapActionRegionPolicyTest {
         assertFalse(decision.breakAllowed());
         assertFalse(decision.placeAllowed());
         assertFalse(decision.abilityAllowed());
+        assertFalse(decision.interactionAllowed());
     }
 
     @Test

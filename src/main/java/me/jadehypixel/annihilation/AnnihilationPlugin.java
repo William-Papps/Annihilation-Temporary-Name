@@ -4729,7 +4729,7 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         if ((action == Action.RIGHT_CLICK_BLOCK || action == Action.LEFT_CLICK_BLOCK)
                 && event.getClickedBlock() != null) {
             if (mapActionDecision(event.getClickedBlock().getLocation())
-                    .filter(decision -> !decision.placeAllowed())
+                    .filter(decision -> !decision.interactionAllowed())
                     .isPresent()) {
                 event.setCancelled(true);
                 return;

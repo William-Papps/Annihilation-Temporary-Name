@@ -2,6 +2,12 @@
 
 ## July 2026 kit polish follow-up
 
+Nexus and authored base-protection regions continue to reject breaking,
+placement, class abilities, and water flow, while allowing ordinary interaction
+with existing map blocks such as chests, anvils, crafting tables, and brewing
+stands. This uses a distinct map-policy interaction decision rather than
+loosening building protection.
+
 Self-issued `/kill` is treated as a voluntary reset and is excluded from death,
 kill, assist, and rank-reward accounting. Main lobby, Public voting, and Hosted
 pregame worlds now use Adventure mode with full generic-damage, hunger,

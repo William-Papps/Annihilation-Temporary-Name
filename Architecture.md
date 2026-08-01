@@ -3,7 +3,7 @@
 ## Unified map-action policy
 
 `MapActionRegionPolicy` is the authoritative decision layer for placement,
-breaking, class abilities, and water flow. It evaluates the active
+breaking, class abilities, water flow, and ordinary block interaction. It evaluates the active
 `GameMapDefinition` rather than a world-origin radius and returns a typed
 decision with the denial reason. The definition exposes global protection,
 team protection, Nexus ownership, playable bounds, and intentional voids.
