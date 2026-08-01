@@ -3,6 +3,7 @@ package me.jadehypixel.annihilation.classes.event;
 import me.jadehypixel.annihilation.classes.ClassRegistry;
 import me.jadehypixel.annihilation.classes.item.ClassItemId;
 import me.jadehypixel.annihilation.classes.item.ClassItemTagger;
+import me.jadehypixel.annihilation.classes.item.DropDestroyableClassItems;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -30,6 +31,10 @@ public final class ClassItemPolicyListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerDropItem(PlayerDropItemEvent event) {
+        ClassItemId id = tagger.identify(event.getItemDrop().getItemStack()).orElse(null);
+        if (id != null && DropDestroyableClassItems.contains(id)) {
+            return;
+        }
         if (isSoulbound(event.getItemDrop().getItemStack())) {
             event.setCancelled(true);
         }

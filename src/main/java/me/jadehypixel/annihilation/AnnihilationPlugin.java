@@ -12,6 +12,7 @@ import me.jadehypixel.annihilation.classes.OfficialClassIds;
 import me.jadehypixel.annihilation.classes.legacy.LegacyClassCatalog;
 import me.jadehypixel.annihilation.classes.lifecycle.UnequipReason;
 import me.jadehypixel.annihilation.classes.menu.ClassMenuItemFactory;
+import me.jadehypixel.annihilation.classes.item.DropDestroyableClassItems;
 import me.jadehypixel.annihilation.classes.unlock.PlayerClassAccess;
 import me.jadehypixel.annihilation.classes.unlock.ClassAccessProvider;
 import me.jadehypixel.annihilation.classes.unlock.RankOrPurchase;
@@ -5350,6 +5351,11 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
     @EventHandler
     public void onPlayerDropItem(PlayerDropItemEvent event) {
         ItemStack dropped = event.getItemDrop().getItemStack();
+        if (destroysWhenDropped(dropped)) {
+            event.getItemDrop().remove();
+            event.getPlayer().sendActionBar(Component.text("Kit item broke.", NamedTextColor.GRAY));
+            return;
+        }
         if (isKitAbilityItem(dropped)) {
             event.setCancelled(true);
             event.getPlayer()
@@ -5358,8 +5364,8 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
         }
 
         if (isKitDefaultItem(dropped)) {
-            event.getItemDrop().remove();
-            event.getPlayer().sendActionBar(Component.text("Kit item broke.", NamedTextColor.GRAY));
+            event.setCancelled(true);
+            event.getPlayer().sendActionBar(Component.text("Kit items cannot be dropped.", NamedTextColor.GRAY));
         }
     }
 
@@ -6717,6 +6723,12 @@ public final class AnnihilationPlugin extends JavaPlugin implements TabExecutor,
 
         Byte value = item.getItemMeta().getPersistentDataContainer().get(kitAbilityItemKey, PersistentDataType.BYTE);
         return value != null && value == (byte) 1;
+    }
+
+    private boolean destroysWhenDropped(ItemStack item) {
+        return classFramework != null && classFramework.itemTagger().identify(item)
+                .map(DropDestroyableClassItems::contains)
+                .orElse(false);
     }
 
     private boolean hasAutoSmelt(ItemStack item) {

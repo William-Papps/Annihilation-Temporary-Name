@@ -2,6 +2,11 @@
 
 ## July 2026 kit polish follow-up
 
+Player-approved soulbound kit items now support a controlled drop-to-destroy
+action. The drop key removes only the listed item instantly; it never creates
+a transferable world item and does not change death restoration or the
+protection of every unlisted soulbound item.
+
 Account purchases in `/shop` now only grant ownership: they never select or
 equip that kit. Each player enters a Public voting lobby as Civilian, then may
 choose an allowed kit for that next game. Farmer's special crop and tall-grass

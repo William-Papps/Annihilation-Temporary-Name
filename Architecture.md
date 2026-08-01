@@ -831,6 +831,12 @@ chosen during that voting session. Farmer reward delivery is a class listener
 boundary and intentionally creates world items, avoiding any inventory/stash
 side effect.
 
+`DropDestroyableClassItems` is the single explicit policy list for the narrow
+exception to soulbound drop protection. The class-policy listener permits only
+those IDs through the normal drop event; the plugin immediately removes their
+item entity. All other tagged soulbound items continue to be cancelled before
+they can leave a player's inventory.
+
 `PlayerClassService` owns selected and active class state and is the only component allowed to transition between them. A transition follows a fixed order:
 
 1. validate availability and round restrictions;
